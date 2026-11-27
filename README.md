@@ -148,62 +148,117 @@ src/
 
 ```mermaid
 flowchart TD
-    subgraph Client["Presentation Layer (Next.js 16 App Router)"]
-        PublicViews["Public Views\n(/, /browse, /listings/[slug])"]
-        AuthViews["Auth Pages\n(/auth/signin, /auth/signup)"]
-        ModulePortals["Role Portals (/module/*)\n(Buyer, Seller, Admin, Super Admin)"]
-        PayloadAdmin["Payload Admin UI\n(/admin)"]
+    subgraph Client["Client Browser / PWA"]
+        A[Public Marketplace / Browse]
+        B[Buyer Portal]
+        C[Seller Portal]
+        D[Admin & Super Admin Portals]
     end
 
-    subgraph Service["Application & API Layer"]
-        ServerActions["Server Actions\n(src/app/actions/kasafide.ts)"]
-        RouteHandlers["API Route Handlers\n(/api/app-auth, /api/xendit)"]
-        AuthLayer["Auth Guard & Session\n(src/lib/app-auth.ts, src/lib/portal-guard.ts)"]
+    subgraph AppServer["Next.js 16 Application Server (Turbopack)"]
+        subgraph AppRouter["Next.js App Router"]
+            FEnd["Frontend UI: (frontend)"]
+            APIRoutes["Route Handlers: /api/*"]
+            AdminUI["Payload CMS Admin: /admin"]
+        end
+
+        subgraph CoreLib["Core Business & Auth Layer"]
+            AppAuth["Unified Session Resolver (app-auth.ts)"]
+            PortalGuard["RBAC Guard (portal-guard.ts)"]
+            XenditLib["Payment SDK (xendit.ts)"]
+        end
     end
 
-    subgraph CMS["Data & ORM Layer (Payload CMS 4.0)"]
-        PayloadClient["Payload Local API\n(getPayloadClient())"]
-        Collections["Collections\n(Listings, Users, Barangays, Payments,\nMessages, ViewingRequests, Media, AuditLogs)"]
+    subgraph DataLayer["Payload CMS 4.0 Beta Layer"]
+        PayloadLocal["Payload Local API (getPayloadClient)"]
+        Collections["15 Schema Collections"]
     end
 
-    subgraph Database["Storage & Persistence"]
-        PostgresDB[("PostgreSQL Database\n(Hosted via Supabase / Pooler)")]
-        MediaStorage[("Media & Upload Storage")]
+    subgraph ExternalVPS["Self-Hosted Infrastructure (Hostinger VPS)"]
+        HostingerPG[("PostgreSQL 16 Engine (payload schema)")]
+        HostingerSB["Supabase Backend (Auth / GoTrue)"]
     end
 
-    subgraph External["External Integrations"]
-        XenditAPI["Xendit Payment Gateway\n(QRPh, Invoices, Webhooks)"]
-        SupabaseClient["Supabase Auth / Utilities"]
+    subgraph ThirdParty["External Services"]
+        GoogleOAuth["Google Cloud OAuth 2.0"]
+        XenditAPI["Xendit Payment Gateway (QR Ph / Invoices)"]
     end
 
-    %% Client to Services
-    PublicViews --> ServerActions
-    ModulePortals --> ServerActions
-    AuthViews --> RouteHandlers
-    ModulePortals --> RouteHandlers
+    %% Interactions
+    Client -->|HTTPS / Next.js SSR| AppRouter
+    AppRouter --> CoreLib
+    CoreLib --> PayloadLocal
+    PayloadLocal --> Collections
+    Collections -->|pg connection pool| HostingerPG
 
-    %% Services to CMS & Integrations
-    ServerActions --> AuthLayer
-    AuthLayer --> PayloadClient
-    RouteHandlers --> PayloadClient
-    RouteHandlers --> XenditAPI
-    ServerActions --> SupabaseClient
-
-    %% CMS to Storage
-    PayloadAdmin --> PayloadClient
-    PayloadClient --> Collections
-    Collections --> PostgresDB
-    Collections --> MediaStorage
+    AppAuth -->|OAuth Flow| GoogleOAuth
+    AppAuth -->|Auth verification| HostingerSB
+    XenditLib -->|Create Invoices / QR| XenditAPI
+    XenditAPI -->|Realtime Webhook POST| APIRoutes
 ```
 
-### Architecture Breakdown
-1. **Frontend Layer:** Built with React 19 and Next.js 16 Server and Client Components. Pages utilize cached server-side rendering for marketplace data and responsive client-side interactions for map exploration, messaging, and search filters.
-2. **Action & Controller Layer:** Server Actions (`src/app/actions/kasafide.ts`) provide secure, type-safe mutations with authentication verification, schema validation, and revalidation triggers.
-3. **Data Layer (Payload CMS):** Payload acts as the headless backend and type-safe data access layer. Collections define schema, validation rules, hooks, and role-based access control (RBAC).
-4. **Database:** PostgreSQL stores all relational application data (users, listings, viewing requests, audit logs).
-5. **Third-Party Integrations:**
-   * **Xendit:** Handles Philippine payment methods (GCash, Maya, QRPh, credit cards) and notifies the backend via webhook callbacks.
-   * **Supabase:** Provides helper connections and storage infrastructure.
+### Tri-Hybrid Authentication Model
+
+Kasafide features a unified authentication resolver (`src/lib/app-auth.ts`) that seamlessly supports three auth strategies:
+
+```mermaid
+flowchart LR
+    User([User Request]) --> AuthGate{Unified appAuth.getCurrentUser}
+    
+    AuthGate -->|1. Check JWT Cookie| LocalPayload["Payload Local Session (app-session)"]
+    AuthGate -->|2. Check SSR Token| SupabaseAuth["Supabase GoTrue (auth.users)"]
+    AuthGate -->|3. Check OAuth JWT| NextAuth["NextAuth.js (Google OAuth)"]
+    
+    LocalPayload --> Resolved[Unified User Document]
+    SupabaseAuth -->|Auto-Mirror by Email| Resolved
+    NextAuth -->|Auto-Sync by Email| Resolved
+```
+
+1. **Local Payload Auth:** Encrypted JWT stored in HTTP-only `app-session` cookies.
+2. **Supabase Auth (SSR):** Backed by `@supabase/ssr` connected to self-hosted GoTrue on Hostinger VPS (`srv1824055.hstgr.cloud`).
+3. **NextAuth (Google OAuth):** Google SSO mapping directly into the local `users` collection via `src/lib/oauth-user-sync.ts`.
+4. **Portal Guard (`src/lib/portal-guard.ts`):** Server-side RBAC guaranteeing role isolation for buyers, sellers, and administrators.
+
+### Financial & Payment Sequence (Xendit)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Buyer as Buyer / Tenant
+    participant App as Kasafide Next.js App
+    participant Xendit as Xendit Payment Gateway
+    participant DB as PostgreSQL (payments collection)
+
+    Buyer->>App: Clicks "Pay Rent / Deposit" or scans QR
+    App->>Xendit: POST /v2/invoices or /qr_codes
+    Xendit-->>App: Returns Checkout URL / QR Ph String
+    App->>DB: Creates 'pending' payment record with external_id
+    App-->>Buyer: Shows Dynamic QR Ph / Redirects to Xendit
+    Buyer->>Xendit: Pays via GCash / Maya / Bank Transfer
+    Xendit->>App: Real-time POST /api/xendit/webhook (x-callback-token)
+    App->>DB: Updates payment status to 'confirmed'
+    App->>DB: Generates receipt notification for Buyer & Seller
+```
+
+### 15 Core Payload Collections Overview
+
+| Collection Slug | Purpose | Key Relationships |
+| :--- | :--- | :--- |
+| `users` | All registered accounts (buyer, seller, admin, superadmin) | Has many `savedListings`, links to verifications and payments |
+| `admins` | Staff accounts for `/admin` panel access | Built-in Payload Admin Auth |
+| `listings` | Properties, apartments, rooms, and commercial rentals | Relates to `users` (seller) and `barangays` |
+| `barangays` | Geographic coverage in Sta. Maria, Bulacan | Referenced by listings for mapping and filtering |
+| `viewingRequests` | On-site property inspection appointments | Relates `buyer`, `seller`, and `listing` |
+| `messages` | Direct buyer-seller chat threads and payment requests | Relates `sender`, `recipient`, and optional `listing` |
+| `payments` | Transaction ledger (QR Ph, GCash, Maya, Invoices) | Relates `payer`, `recipient`, and `listing` |
+| `reviews` | Landlord & property reviews (1-5 stars) | Relates `buyer` to `listing` |
+| `verificationSubmissions` | Seller identity & property document verification | Relates to `users` and `media` (ID uploads) |
+| `listingReports` | User-flagged listings and dispute reports | Relates `reporter` to `listing` |
+| `notifications` | In-app alerts for chats, approvals, and payments | Belongs to `recipient` user |
+| `auditLogs` | Immutable log of administrative actions | Tracks actor, action, and target ID |
+| `media` | Uploaded images, ID photos, and property documents | Payload Upload collection |
+| `folders` | Media organization and asset grouping | Organizes media files |
+| `tags` | Listing amenities and feature tags | Categorizes listings |
 
 ---
 

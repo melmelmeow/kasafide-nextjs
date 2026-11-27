@@ -1,140 +1,324 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 
 const QUICK_PROMPTS = [
-  {
-    q: 'How do I get Verified as a Seller?',
-    a: 'Open Seller Portal → Verification, choose your valid government ID (PhilSys, Driver’s License, Passport, or UMID), capture your live selfie, and sign the Seller MOA. An Admin reviews your submission before any listing goes live!',
-  },
-  {
-    q: 'How do QR Ph, GCash, and Maya payments work?',
-    a: 'Payment amounts are always computed on the server from the verified listing price so nobody can alter totals. You can pay via QR Ph or upload a GCash/Maya reference, and the landowner confirms it in Payment Management.',
-  },
-  {
-    q: 'Which barangays are covered?',
-    a: 'All 24 official barangays of Sta. Maria, Bulacan — including Poblacion, Cay Pombo, Pulong Buhangin, Guyong, Bagbaguin, Santa Clara, San Jose Patag, Parada, Catmon, and more!',
-  },
-  {
-    q: 'Can I sign in with Google?',
-    a: 'Yes! Both Sign In and Sign Up pages include Google OAuth alongside standard email & password accounts.',
-  },
+  { q: 'How do I get Verified as a Seller?' },
+  { q: 'How do QR Ph, GCash, and Maya payments work?' },
+  { q: 'Which barangays are covered?' },
+  { q: 'Can I sign in with Google?' },
 ]
 
-// Keyword rules, not an AI model (same approach as the original chatbot-widget.js).
-// Each rule is a list of words; whole-word matching, so "id" does not fire on "paid" or "inside".
-const RULES: Array<{ words: string[]; answer: string }> = [
-  {
-    words: ['list', 'post', 'ilista', 'magbenta', 'benta', 'ipaupa', 'paupahan'],
-    answer:
-      'To list a property: 1) finish identity verification, 2) open Post a Property from your seller dashboard, 3) fill in the details and upload photos, 4) add the ownership document (TCT / Deed of Sale / Tax Declaration), 5) wait for an admin to approve it before it goes public.',
-  },
-  {
-    words: ['pay', 'paid', 'payment', 'payments', 'gcash', 'maya', 'qr', 'bayad', 'magbayad', 'bayaran', 'deposit', 'downpayment'],
-    answer: QUICK_PROMPTS[1].a,
-  },
-  {
-    words: ['verify', 'verified', 'verification', 'id', 'selfie', 'moa', 'beripika', 'patunay'],
-    answer: QUICK_PROMPTS[0].a,
-  },
-  {
-    words: ['message', 'messages', 'chat', 'contact', 'seller', 'owner', 'viewing', 'kausapin', 'mensahe', 'may-ari'],
-    answer:
-      'Open a listing and tap Message Seller to chat with the owner inside Kasafide. You can ask about the place and send a viewing request — no phone numbers needed.',
-  },
-  {
-    words: ['unit', 'units', 'multi', 'apartment', 'apartments'],
-    answer:
-      'For buildings with several units, turn on Multiple Units when posting and set the total and available units. You can adjust availability anytime from My Listings.',
-  },
-  {
-    words: ['close', 'closed', 'sold', 'rented', 'isara', 'nabenta'],
-    answer:
-      'Once a deal is done you can close the listing from My Listings so it leaves public browse. For multi-unit properties, lower the available units instead.',
-  },
-  { words: ['barangay', 'barangays', 'map', 'location', 'saan', 'lugar'], answer: QUICK_PROMPTS[2].a },
-  { words: ['google', 'signin', 'login', 'sign', 'mag-login'], answer: QUICK_PROMPTS[3].a },
-  {
-    words: ['hi', 'hello', 'hey', 'kumusta', 'kamusta', 'musta', 'meow'],
-    answer:
-      'Meow! I can help with listing a property, payments, verification, messaging sellers, and which barangays are covered. What would you like to know?',
-  },
-]
+type ChatMessage = {
+  from: 'bot' | 'me' | 'agent'
+  senderName?: string
+  text: string
+}
 
-const FALLBACK =
-  'Hmm, I’m not sure about that one yet. Try asking about listing a property, payments, verification, or messaging a seller — or check the FAQs page.'
+type SupportTicketMsg = {
+  senderType: 'user' | 'meowrie' | 'agent'
+  senderName: string
+  text: string
+}
 
-function answerFor(question: string) {
-  const words: string[] = question.toLowerCase().match(/[a-z0-9ñ-]+/g) ?? []
-  for (const rule of RULES) {
-    if (rule.words.some((w) => words.includes(w))) return rule.answer
-  }
-  return FALLBACK
+type SupportTicketDoc = {
+  id: string | number
+  status: 'open' | 'in_progress' | 'resolved'
+  assignedTo?: { fullName?: string } | string | number | null
+  messages?: SupportTicketMsg[]
+}
+
+function mapTicketMessages(ticket: SupportTicketDoc): ChatMessage[] {
+  return (ticket.messages ?? []).map((m) => ({
+    from: m.senderType === 'user' ? 'me' : m.senderType === 'agent' ? 'agent' : 'bot',
+    senderName: m.senderName,
+    text: m.text,
+  }))
 }
 
 export function MeowrieAssistant() {
-  const [messages, setMessages] = useState<Array<{ from: 'bot' | 'me'; text: string }>>([
+  const [messages, setMessages] = useState<ChatMessage[]>([
     {
       from: 'bot',
-      text: 'Meow! Hi, I’m Meowrie — Kasafide’s verification & housing assistant for Sta. Maria, Bulacan. Tap a topic below or ask me anything!',
+      senderName: 'Meowrie AI',
+      text: 'Meow! Hi, I’m Meowrie — Kasafide’s AI customer service assistant for Sta. Maria, Bulacan. Tap a topic below or ask me anything!',
     },
   ])
   const [input, setInput] = useState('')
+  const [sending, setSending] = useState(false)
+  const [showEscalateBanner, setShowEscalateBanner] = useState(false)
+  const [needsSignIn, setNeedsSignIn] = useState(false)
+  const [activeTicket, setActiveTicket] = useState<SupportTicketDoc | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
 
-  function ask(question: string, cannedAnswer?: string) {
+  // Auto-scroll to bottom on new messages
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+    }
+  }, [messages, showEscalateBanner])
+
+  // Check on mount if user already has an active open/in_progress live support ticket
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/support')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.ok || !Array.isArray(data.tickets)) return
+        const openTicket = (data.tickets as SupportTicketDoc[]).find(
+          (t) => t.status === 'open' || t.status === 'in_progress',
+        )
+        if (openTicket) {
+          setActiveTicket(openTicket)
+          setMessages(mapTicketMessages(openTicket))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Poll active ticket every 3s for Live Agent replies
+  useEffect(() => {
+    if (!activeTicket || activeTicket.status === 'resolved') return
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/support/${activeTicket.id}`)
+        if (!res.ok) return
+        const data = await res.json()
+        if (data?.ok && data.ticket) {
+          setActiveTicket(data.ticket)
+          setMessages(mapTicketMessages(data.ticket))
+        }
+      } catch {
+        // ignore transient poll errors
+      }
+    }, 3000)
+    return () => clearInterval(interval)
+  }, [activeTicket])
+
+  async function ask(question: string) {
     const q = question.trim()
-    if (!q) return
-    const reply = cannedAnswer || answerFor(q)
-
-    setMessages((prev) => [...prev, { from: 'me', text: q }, { from: 'bot', text: reply }])
+    if (!q || sending) return
     setInput('')
+    setSending(true)
+
+    const nextHistory: ChatMessage[] = [...messages, { from: 'me', text: q }]
+    setMessages(nextHistory)
+
+    try {
+      if (activeTicket && activeTicket.status !== 'resolved') {
+        const res = await fetch(`/api/support/${activeTicket.id}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: q }),
+        })
+        const data = await res.json()
+        if (data?.ok && data.ticket) {
+          setActiveTicket(data.ticket)
+          setMessages(mapTicketMessages(data.ticket))
+        }
+      } else {
+        const res = await fetch('/api/meowrie', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: q, history: messages }),
+        })
+        const data = await res.json()
+        const reply = data?.reply || 'Meow! Sorry, I had trouble reaching my server. Try connecting to a Live Agent!'
+        setMessages((prev) => [...prev, { from: 'bot', senderName: 'Meowrie AI', text: reply }])
+        if (data?.needsHuman) {
+          setShowEscalateBanner(true)
+        }
+      }
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          from: 'bot',
+          senderName: 'Meowrie AI',
+          text: 'Meow! Connection hiccup. You can try again or connect to a Live Agent below.',
+        },
+      ])
+      setShowEscalateBanner(true)
+    } finally {
+      setSending(false)
+    }
   }
 
+  async function escalateToLiveAgent() {
+    if (sending) return
+    setSending(true)
+    setNeedsSignIn(false)
+    try {
+      const res = await fetch('/api/support', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          escalatedReason: 'Escalated from Meowrie Assistant',
+          history: messages,
+        }),
+      })
+      if (res.status === 401) {
+        setNeedsSignIn(true)
+        return
+      }
+      const data = await res.json()
+      if (data?.ok && data.ticket) {
+        setActiveTicket(data.ticket)
+        setMessages(mapTicketMessages(data.ticket))
+        setShowEscalateBanner(false)
+      }
+    } finally {
+      setSending(false)
+    }
+  }
+
+  function resetToMeowrie() {
+    setActiveTicket(null)
+    setShowEscalateBanner(false)
+    setMessages([
+      {
+        from: 'bot',
+        senderName: 'Meowrie AI',
+        text: 'Meow! I’m back. Ask me anything else about Kasafide, or connect to a Live Agent anytime!',
+      },
+    ])
+  }
+
+  const isLiveMode = Boolean(activeTicket)
+  const isResolved = activeTicket?.status === 'resolved'
+  const assignedName =
+    activeTicket?.assignedTo && typeof activeTicket.assignedTo === 'object'
+      ? activeTicket.assignedTo.fullName
+      : null
+
   return (
-    <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-xl flex flex-col h-[540px]">
-      <div className="px-5 py-4 bg-[#5B3A8E] text-[#FBF6F0] flex items-center gap-3">
-        <div className="relative w-10 h-10 rounded-full bg-white/15 overflow-hidden flex items-center justify-center shrink-0">
-          <Image
-            src="/assets/img/kasafide-chatbot-avatar.svg"
-            alt="Meowrie Assistant"
-            width={34}
-            height={34}
-          />
+    <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-xl flex flex-col h-[560px]">
+      <div className="px-5 py-4 bg-[#5B3A8E] text-[#FBF6F0] flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="relative w-10 h-10 rounded-full bg-white/15 overflow-hidden flex items-center justify-center shrink-0">
+            <Image
+              src="/assets/img/kasafide-chatbot-avatar.svg"
+              alt="Meowrie Assistant"
+              width={34}
+              height={34}
+            />
+          </div>
+          <div className="min-w-0">
+            <div className="font-extrabold text-sm truncate">
+              {isLiveMode
+                ? assignedName
+                  ? `Live Agent · ${assignedName}`
+                  : 'Live Support · Kasafide Team'
+                : 'Meowrie · Kasafide Support'}
+            </div>
+            <div className="text-[11px] text-[#DDD0EA] truncate">
+              {isLiveMode
+                ? isResolved
+                  ? `Ticket #${activeTicket?.id} · Resolved`
+                  : activeTicket?.status === 'in_progress'
+                    ? `Ticket #${activeTicket?.id} · Agent Connected`
+                    : `Ticket #${activeTicket?.id} · Waiting for Admin / Super Admin`
+                : 'Online · Instant AI Help + Live Agent Handoff'}
+            </div>
+          </div>
         </div>
-        <div>
-          <div className="font-extrabold text-sm">Meowrie &middot; Kasafide Support</div>
-          <div className="text-[11px] text-[#DDD0EA]">Online &middot; Instant Sta. Maria Housing Help</div>
-        </div>
+
+        {!isLiveMode ? (
+          <button
+            type="button"
+            onClick={escalateToLiveAgent}
+            disabled={sending}
+            className="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold whitespace-nowrap transition cursor-pointer"
+          >
+            Talk to Live Agent
+          </button>
+        ) : (
+          isResolved && (
+            <button
+              type="button"
+              onClick={resetToMeowrie}
+              className="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold whitespace-nowrap transition cursor-pointer"
+            >
+              New AI Chat
+            </button>
+          )
+        )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-5 space-y-3">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto p-5 space-y-3">
         {messages.map((m, i) => (
-          <div
-            key={i}
-            className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-              m.from === 'me'
-                ? 'ml-auto bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
-                : 'bg-[var(--surface-soft)] text-[var(--text)]'
-            }`}
-          >
-            {m.text}
+          <div key={i} className={`flex flex-col ${m.from === 'me' ? 'items-end' : 'items-start'}`}>
+            {m.from !== 'me' && m.senderName && (
+              <span className="text-[10px] font-bold text-[var(--text-muted)] mb-1 px-1">
+                {m.senderName}
+              </span>
+            )}
+            <div
+              className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                m.from === 'me'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                  : m.from === 'agent'
+                    ? 'bg-emerald-600/15 border border-emerald-500/30 text-[var(--text)]'
+                    : 'bg-[var(--surface-soft)] text-[var(--text)]'
+              }`}
+            >
+              {m.text}
+            </div>
           </div>
         ))}
+
+        {showEscalateBanner && !isLiveMode && (
+          <div className="rounded-2xl border border-[var(--primary)]/30 bg-[var(--primary)]/5 p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs text-[var(--text)]">
+              <span className="font-bold block">Need human help?</span>
+              Connect directly with a Kasafide Admin or Super Admin.
+            </div>
+            <button
+              type="button"
+              onClick={escalateToLiveAgent}
+              disabled={sending}
+              className="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer"
+            >
+              Connect to Live Agent
+            </button>
+          </div>
+        )}
+
+        {needsSignIn && (
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs text-[var(--text)]">
+              Please sign in to your Buyer or Seller account to chat with a Live Agent.
+            </div>
+            <Link
+              href="/auth/signin"
+              className="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold"
+            >
+              Sign In
+            </Link>
+          </div>
+        )}
       </div>
 
-      <div className="px-4 py-2.5 border-t border-[var(--border)] flex gap-2 overflow-x-auto">
-        {QUICK_PROMPTS.map((p) => (
-          <button
-            key={p.q}
-            type="button"
-            onClick={() => ask(p.q, p.a)}
-            className="px-3 py-1.5 rounded-full bg-[var(--surface-soft)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)] text-xs font-bold whitespace-nowrap transition cursor-pointer"
-          >
-            {p.q}
-          </button>
-        ))}
-      </div>
+      {!isLiveMode && (
+        <div className="px-4 py-2.5 border-t border-[var(--border)] flex gap-2 overflow-x-auto">
+          {QUICK_PROMPTS.map((p) => (
+            <button
+              key={p.q}
+              type="button"
+              onClick={() => ask(p.q)}
+              disabled={sending}
+              className="px-3 py-1.5 rounded-full bg-[var(--surface-soft)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)] text-xs font-bold whitespace-nowrap transition cursor-pointer"
+            >
+              {p.q}
+            </button>
+          ))}
+        </div>
+      )}
 
       <form
         onSubmit={(e) => {
@@ -147,14 +331,22 @@ export function MeowrieAssistant() {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask Meowrie about listings, verification, or payments…"
-          className="flex-1 px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-sm"
+          disabled={sending || isResolved}
+          placeholder={
+            isResolved
+              ? 'This support ticket is resolved. Start a New AI Chat above.'
+              : isLiveMode
+                ? 'Type a message to the Live Agent…'
+                : 'Ask Meowrie about listings, verification, or payments…'
+          }
+          className="flex-1 px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-sm disabled:opacity-60"
         />
         <button
           type="submit"
-          className="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-sm cursor-pointer"
+          disabled={sending || isResolved}
+          className="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-sm cursor-pointer disabled:opacity-60"
         >
-          Send
+          {sending ? '…' : 'Send'}
         </button>
       </form>
     </div>
