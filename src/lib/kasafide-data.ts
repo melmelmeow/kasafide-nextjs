@@ -119,64 +119,77 @@ export function mapListingDoc(doc: Listing): ListingCardView {
 
 export const getCachedPublicMarketplace = unstable_cache(
   async () => {
-    const payload = await getPayloadClient()
-    const [listingsRes, barangaysRes, sellersCountRes] = await Promise.all([
-      payload
-        .find({
-          collection: 'listings',
-          overrideAccess: false,
-          where: { status: { equals: 'approved' } },
-          depth: 2,
-          limit: 100,
-          sort: '-featured,-createdAt',
-        })
-        .catch(() => ({ docs: [] })),
-      payload
-        .find({
-          collection: 'barangays',
-          overrideAccess: false,
-          depth: 0,
-          limit: 50,
-          sort: 'name',
-        })
-        .catch(() => ({ docs: [] })),
-      payload
-        .count({
-          collection: 'users',
-          overrideAccess: false,
-          where: {
-            and: [{ role: { equals: 'seller' } }, { accountStatus: { equals: 'verified' } }],
-          },
-        })
-        .catch(() => ({ totalDocs: 0 })),
-    ])
+    try {
+      const payload = await getPayloadClient()
+      const [listingsRes, barangaysRes, sellersCountRes] = await Promise.all([
+        payload
+          .find({
+            collection: 'listings',
+            overrideAccess: false,
+            where: { status: { equals: 'approved' } },
+            depth: 2,
+            limit: 100,
+            sort: '-featured,-createdAt',
+          })
+          .catch(() => ({ docs: [] })),
+        payload
+          .find({
+            collection: 'barangays',
+            overrideAccess: false,
+            depth: 0,
+            limit: 50,
+            sort: 'name',
+          })
+          .catch(() => ({ docs: [] })),
+        payload
+          .count({
+            collection: 'users',
+            overrideAccess: false,
+            where: {
+              and: [{ role: { equals: 'seller' } }, { accountStatus: { equals: 'verified' } }],
+            },
+          })
+          .catch(() => ({ totalDocs: 0 })),
+      ])
 
-    const listings = listingsRes.docs.map(mapListingDoc)
+      const listings = listingsRes.docs.map(mapListingDoc)
 
-    const countsByBarangaySlug: Record<string, number> = {}
-    for (const item of listings) {
-      countsByBarangaySlug[item.barangaySlug] = (countsByBarangaySlug[item.barangaySlug] || 0) + 1
-    }
+      const countsByBarangaySlug: Record<string, number> = {}
+      for (const item of listings) {
+        countsByBarangaySlug[item.barangaySlug] = (countsByBarangaySlug[item.barangaySlug] || 0) + 1
+      }
 
-    const barangays: BarangayPinView[] = barangaysRes.docs.map((b) => ({
-      id: String(b.id),
-      name: b.name,
-      slug: b.slug || b.name.toLowerCase().replace(/\s+/g, '-'),
-      mapX: b.mapX,
-      mapY: b.mapY,
-      featuredDescription: b.featuredDescription || '',
-      listingCount: countsByBarangaySlug[b.slug || ''] || 0,
-    }))
+      const barangays: BarangayPinView[] = barangaysRes.docs.map((b) => ({
+        id: String(b.id),
+        name: b.name,
+        slug: b.slug || b.name.toLowerCase().replace(/\s+/g, '-'),
+        mapX: b.mapX,
+        mapY: b.mapY,
+        featuredDescription: b.featuredDescription || '',
+        listingCount: countsByBarangaySlug[b.slug || ''] || 0,
+      }))
 
-    return {
-      listings,
-      barangays,
-      stats: {
-        barangaysCovered: barangays.length || 24,
-        listingsLive: listings.length,
-        verifiedSellers: sellersCountRes.totalDocs,
-        unverifiedListings: 0,
-      },
+      return {
+        listings,
+        barangays,
+        stats: {
+          barangaysCovered: barangays.length || 24,
+          listingsLive: listings.length,
+          verifiedSellers: sellersCountRes.totalDocs,
+          unverifiedListings: 0,
+        },
+      }
+    } catch {
+      return {
+        listings: [] as ListingCardView[],
+        barangays: [] as BarangayPinView[],
+        stats: {
+          barangaysCovered: 24,
+          listingsLive: 0,
+          verifiedSellers: 0,
+          unverifiedListings: 0,
+        },
+      }
     }
   },
   ['kasafide-public-marketplace'],

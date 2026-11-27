@@ -157,6 +157,7 @@ export interface Config {
     'listing-reports': ListingReport;
     notifications: Notification;
     'audit-logs': AuditLog;
+    'support-tickets': SupportTicket;
     media: Media;
     folders: Folder;
     tags: Tag;
@@ -180,6 +181,7 @@ export interface Config {
     'listing-reports': ListingReportsSelect<false> | ListingReportsSelect<true>;
     notifications: NotificationsSelect<false> | NotificationsSelect<true>;
     'audit-logs': AuditLogsSelect<false> | AuditLogsSelect<true>;
+    'support-tickets': SupportTicketsSelect<false> | SupportTicketsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     folders: FoldersSelect<false> | FoldersSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
@@ -874,6 +876,49 @@ export interface AuditLog {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "support-tickets".
+ */
+export interface SupportTicket {
+  id: number;
+  subject: string;
+  user: number | User;
+  userRole: 'buyer' | 'seller' | 'admin' | 'superadmin';
+  status: 'open' | 'in_progress' | 'resolved';
+  assignedTo?: (number | null) | User;
+  escalatedReason?: string | null;
+  messages?:
+    | {
+        senderType: 'user' | 'meowrie' | 'agent';
+        senderName: string;
+        senderUser?: (number | null) | User;
+        text: string;
+        sentAt: string;
+        id?: string | null;
+      }[]
+    | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -943,6 +988,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'audit-logs';
         value: number | AuditLog;
+      } | null)
+    | ({
+        relationTo: 'support-tickets';
+        value: number | SupportTicket;
       } | null)
     | ({
         relationTo: 'media';
@@ -1323,6 +1372,32 @@ export interface AuditLogsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "support-tickets_select".
+ */
+export interface SupportTicketsSelect<T extends boolean = true> {
+  subject?: T;
+  user?: T;
+  userRole?: T;
+  status?: T;
+  assignedTo?: T;
+  escalatedReason?: T;
+  messages?:
+    | T
+    | {
+        senderType?: T;
+        senderName?: T;
+        senderUser?: T;
+        text?: T;
+        sentAt?: T;
+        id?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
@@ -1482,6 +1557,7 @@ export interface CollectionQueryWidget {
       | 'listing-reports'
       | 'notifications'
       | 'audit-logs'
+      | 'support-tickets'
       | 'media'
       | 'folders'
       | 'tags';
@@ -1520,6 +1596,7 @@ export interface ActivityWidget {
           | 'listing-reports'
           | 'notifications'
           | 'audit-logs'
+          | 'support-tickets'
           | 'media'
           | 'folders'
           | 'tags'

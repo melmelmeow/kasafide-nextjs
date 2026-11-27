@@ -4,6 +4,8 @@ import { PublicNavbar } from '@/components/kasafide/PublicNavbar'
 import { BrowseCatalogClient } from '@/components/kasafide/BrowseCatalogClient'
 import { PublicFooter } from '@/components/kasafide/PublicFooter'
 
+export const dynamic = 'force-dynamic'
+
 export const metadata: Metadata = {
   title: 'Browse Verified Properties – Kasafide',
   description: 'Explore ID-verified houses, apartments, condos, commercial spaces, and titled lots in Sta. Maria, Bulacan.',
