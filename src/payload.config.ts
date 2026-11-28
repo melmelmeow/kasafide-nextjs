@@ -19,7 +19,6 @@ import { VerificationSubmissions } from './collections/VerificationSubmissions'
 import { ListingReports } from './collections/ListingReports'
 import { Notifications } from './collections/Notifications'
 import { AuditLogs } from './collections/AuditLogs'
-import { SupportTickets } from './collections/SupportTickets'
 import { migrations } from './migrations'
 
 const filename = fileURLToPath(import.meta.url)
@@ -49,7 +48,6 @@ export default buildConfig({
     ListingReports,
     Notifications,
     AuditLogs,
-    SupportTickets,
     Media,
     Folders,
     Tags,
