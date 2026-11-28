@@ -623,34 +623,42 @@ export async function adminModerateListingAction(input: {
   }
 
   const payload = await getPayloadClient()
-  const updated = await payload.update({
-    collection: 'listings',
-    id: input.listingId,
-    user,
-    overrideAccess: false,
-    context: { fromTransition: true },
-    data: {
-      status: input.status,
-      titleVerified: input.status === 'approved' ? true : Boolean(input.titleVerified),
-      rejectionReason: input.rejectionReason?.trim() || '',
-    },
-  })
+  try {
+    const updated = await payload.update({
+      collection: 'listings',
+      id: Number(input.listingId) || input.listingId,
+      user,
+      overrideAccess: false,
+      context: { fromTransition: true },
+      data: {
+        status: input.status,
+        titleVerified: input.status === 'approved' ? true : Boolean(input.titleVerified),
+        rejectionReason: input.rejectionReason?.trim() || '',
+      },
+    })
 
-  await payload.create({
-    collection: 'audit-logs',
-    user,
-    overrideAccess: false,
-    data: {
-      actorName: user.fullName,
-      actorEmail: user.email,
-      actorRole: user.role === 'admin' ? 'admin' : 'superadmin',
-      action: `${input.status === 'approved' ? 'Approved' : 'Updated'} Listing: ${updated.title}`,
-      status: input.status === 'rejected' ? 'warning' : 'success',
-      details: input.rejectionReason || `Status set to ${input.status}`,
-    },
-  })
+    await payload.create({
+      collection: 'audit-logs',
+      user,
+      overrideAccess: false,
+      data: {
+        actorName: user.fullName || user.email || 'Admin',
+        actorEmail: user.email,
+        actorRole: user.role === 'admin' ? 'admin' : 'superadmin',
+        action: `${input.status === 'approved' ? 'Approved' : 'Updated'} Listing: ${updated.title}`,
+        status: input.status === 'rejected' ? 'warning' : 'success',
+        details: input.rejectionReason || `Status set to ${input.status}`,
+      },
+    })
 
-  return { ok: true, message: `Listing marked as ${input.status}.` }
+    return { ok: true, message: `Listing marked as ${input.status}.` }
+  } catch (err) {
+    console.error('[adminModerateListingAction] failed:', err)
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to update listing.',
+    }
+  }
 }
 
 export async function adminModerateUserAction(input: {
