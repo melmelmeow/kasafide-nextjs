@@ -57,6 +57,10 @@ src/
     │   ├── StaMariaMapSection.tsx   # Interactive Santa Maria barangay map
     │   ├── MessengerWorkspace.tsx   # Live chat / messaging interface
     │   ├── PortalShell.tsx          # Reusable dashboard sidebar/header shell
+    │   ├── GuidedTour.tsx           # First-time onboarding spotlight tour
+    │   ├── MeowrieAssistant.tsx     # Meowrie assistant & live-agent escalation
+    │   ├── MoaDocument.tsx          # Seller Memorandum of Agreement document
+    │   ├── ThemeSetting.tsx         # Light/dark/system theme selector (in Settings)
     │   ├── SignInClient.tsx         # Sign-in form component
     │   └── SignUpClient.tsx         # Sign-up form component
     └── ui/                          # Reusable UI primitives (buttons, cards, dialogs)
@@ -103,7 +107,8 @@ src/
   * `/module/buyer/payments` — Transaction records & invoices
   * `/module/buyer/reviews` — Submitted seller & property reviews
   * `/module/buyer/verification` — ID and buyer profile verification
-  * `/module/buyer/profile` & `/settings` — Account preferences
+  * `/module/buyer/become-seller` — Upgrade buyer account to seller & sign MOA
+  * `/module/buyer/profile` & `/settings` — Account preferences & theme settings
 * **Seller Portal (`/module/seller`)**
   * `/module/seller` — Seller dashboard & analytics
   * `/module/seller/post` — Create new property listing
@@ -118,6 +123,7 @@ src/
   * `/module/admin` — Operations summary
   * `/module/admin/listings` — Review and approve/reject seller listings
   * `/module/admin/users` — Moderate users and manage account statuses
+  * `/module/admin/support` — Live-agent support inbox (escalated from Meowrie)
   * `/module/admin/reports` — Investigate flagged listings and disputes
   * `/module/admin/payments` — Monitor payment logs & transactions
   * `/module/admin/analytics` — Regional market activity and platform metrics
@@ -125,13 +131,16 @@ src/
   * `/module/super-admin` — High-level governance dashboard
   * `/module/super-admin/admins` — Staff role assignments and permissions
   * `/module/super-admin/audit-trail` — Immutable audit logs (`AuditLogs.ts`)
+  * `/module/super-admin/support` — Live-agent support inbox
   * `/module/super-admin/reports` & `/settings` — Global configuration
 
 ### ⚙️ Payload CMS Admin
 * `/admin` — Managed Payload CMS administration panel for direct database access and content management.
 
 ### 🔌 API Routes & Server Actions
-* **Server Actions:** `src/app/actions/kasafide.ts` (mutations for listings, appointments, messaging, reviews)
+* **Server Actions:**
+  * `src/app/actions/kasafide.ts` (listings, appointments, messaging, reviews)
+  * `src/app/actions/portal.ts` (seller payout accounts, in-chat payment requests & payments, live-agent support, onboarding tour, buyer-to-seller upgrade)
 * **Auth APIs:**
   * `/api/app-auth/login`
   * `/api/app-auth/signup`
@@ -244,13 +253,13 @@ sequenceDiagram
 
 | Collection Slug | Purpose | Key Relationships |
 | :--- | :--- | :--- |
-| `users` | All registered accounts (buyer, seller, admin, superadmin) | Has many `savedListings`, links to verifications and payments |
+| `users` | All registered accounts (buyer, seller, admin, superadmin) | Has many `savedListings`, payout accounts (`ewallet*`, `bank*`), `onboardingCompletedAt` |
 | `admins` | Staff accounts for `/admin` panel access | Built-in Payload Admin Auth |
 | `listings` | Properties, apartments, rooms, and commercial rentals | Relates to `users` (seller) and `barangays` |
 | `barangays` | Geographic coverage in Sta. Maria, Bulacan | Referenced by listings for mapping and filtering |
 | `viewingRequests` | On-site property inspection appointments | Relates `buyer`, `seller`, and `listing` |
-| `messages` | Direct buyer-seller chat threads and payment requests | Relates `sender`, `recipient`, and optional `listing` |
-| `payments` | Transaction ledger (QR Ph, GCash, Maya, Invoices) | Relates `payer`, `recipient`, and `listing` |
+| `messages` | Direct buyer-seller chat threads, in-chat payment requests, and live-agent `support` chats | Relates `sender`, `recipient`, and optional `listing` |
+| `payments` | Transaction ledger (QR Ph, GCash, Maya, E-Wallet, Bank Transfer, Invoices) | Relates `payer`, `payee`, `listing`, and optional `requestMessage` |
 | `reviews` | Landlord & property reviews (1-5 stars) | Relates `buyer` to `listing` |
 | `verificationSubmissions` | Seller identity & property document verification | Relates to `users` and `media` (ID uploads) |
 | `listingReports` | User-flagged listings and dispute reports | Relates `reporter` to `listing` |
@@ -273,12 +282,15 @@ sequenceDiagram
 # Install dependencies
 pnpm install
 
+# Apply pending Payload database migrations (needed for local dev since push: false)
+pnpm payload migrate
+
 # Start local development server (runs on http://localhost:3000)
 pnpm dev
 
 # Build for production
 pnpm build
 
-# Start production server
+# Start production server (auto-runs pending migrations via prodMigrations)
 pnpm start
 ```
