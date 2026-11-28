@@ -158,7 +158,6 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
         { id: 'support', label: 'Live Support', shortLabel: 'Support', href: '/module/admin/support', icon: 'headset' },
         { id: 'payments', label: 'Payments', shortLabel: 'Pay', href: '/module/admin/payments', icon: 'wallet' },
         { id: 'reports', label: 'Reports', shortLabel: 'Reports', href: '/module/admin/reports', icon: 'flag' },
-        { id: 'support', label: 'Live Support', shortLabel: 'Support', href: '/module/admin/support', icon: 'message' },
         { id: 'analytics', label: 'Analytics', shortLabel: 'Stats', href: '/module/admin/analytics', icon: 'chart' },
       ],
       secondary: [
@@ -175,7 +174,6 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
         { id: 'dashboard', label: 'Super Admin Panel', shortLabel: 'Control', href: '/module/super-admin', icon: 'shield' },
         { id: 'admins', label: 'Admin Management', shortLabel: 'Admins', href: '/module/super-admin/admins', icon: 'users' },
         { id: 'audit-trail', label: 'Audit Trail', shortLabel: 'Audit', href: '/module/super-admin/audit-trail', icon: 'flag' },
-        { id: 'support', label: 'Live Support', shortLabel: 'Support', href: '/module/super-admin/support', icon: 'message' },
         { id: 'reports', label: 'System Reports', shortLabel: 'Reports', href: '/module/super-admin/reports', icon: 'chart' },
         { id: 'support', label: 'Live Support', shortLabel: 'Support', href: '/module/super-admin/support', icon: 'headset' },
       ],
