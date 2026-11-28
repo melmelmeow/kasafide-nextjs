@@ -1,41 +1,19 @@
-import { getPayloadClient } from '@/lib/payload'
 import { requirePortalUser } from '@/lib/portal-guard'
+import { buildSupportThreadsForAdmin } from '@/lib/portal-threads'
 import { PortalShell } from '@/components/kasafide/PortalShell'
-import { SupportInboxClient, type SupportTicketItem } from '@/components/kasafide/SupportInboxClient'
+import { MessengerWorkspace } from '@/components/kasafide/MessengerWorkspace'
 
+/** Live-agent inbox: questions Meowrie couldn't answer. Shared by every admin. */
 export default async function AdminSupportPage() {
   const { rawUser, user, notifications, unreadMessageCount } = await requirePortalUser([
     'admin',
     'superadmin',
     'super_duper_admin',
   ])
-
-  const payload = await getPayloadClient()
-  const ticketsRes = await payload
-    .find({
-      collection: 'support-tickets',
-      user: rawUser,
-      overrideAccess: false,
-      depth: 1,
-      limit: 50,
-      sort: '-updatedAt',
-    })
-    .catch(() => ({ docs: [] }))
-
+  const threads = await buildSupportThreadsForAdmin(rawUser)
   return (
-    <PortalShell
-      user={user}
-      activePage="support"
-      notifications={notifications}
-      unreadMessageCount={unreadMessageCount}
-    >
-      <div className="mb-5">
-        <h1 className="text-2xl font-black text-[var(--text)]">Live Agent Support Inbox</h1>
-        <p className="text-sm text-[var(--text-muted)] mt-1">
-          Respond directly to buyers and sellers whose questions were escalated from Meowrie AI.
-        </p>
-      </div>
-      <SupportInboxClient initialTickets={ticketsRes.docs as unknown as SupportTicketItem[]} />
+    <PortalShell user={user} activePage="support" notifications={notifications} unreadMessageCount={unreadMessageCount}>
+      <MessengerWorkspace threads={threads} mode="admin-support" />
     </PortalShell>
   )
 }
