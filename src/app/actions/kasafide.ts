@@ -253,7 +253,8 @@ export async function createSellerListingAction(input: {
     }
   }
 
-  if (!input.title.trim() || !input.address.trim() || !input.barangayId || input.price <= 0) {
+  const barangayId = Number(input.barangayId)
+  if (!input.title.trim() || !input.address.trim() || !Number.isFinite(barangayId) || barangayId <= 0 || input.price <= 0) {
     return { ok: false, error: 'Please complete title, barangay, address, and a valid price.' }
   }
 
@@ -280,43 +281,51 @@ export async function createSellerListingAction(input: {
     .replace(/^-|-$/g, '')
   const uniqueSlug = `${slugBase}-${Date.now().toString(36).slice(-4)}`
 
-  const created = await payload.create({
-    collection: 'listings',
-    user,
-    overrideAccess: false,
-    context: { fromTransition: true },
-    data: {
-      title: input.title.trim(),
-      slug: uniqueSlug,
-      seller: user.id,
-      status: 'pending',
-      propertyType: input.propertyType,
-      listingType: input.listingType,
-      price: Number(input.price),
-      barangay: input.barangayId,
-      address: input.address.trim(),
-      city: 'Sta. Maria',
-      province: 'Bulacan',
-      bedrooms: Number(input.bedrooms) || 0,
-      bathrooms: Number(input.bathrooms) || 0,
-      floorAreaSqm: Number(input.floorAreaSqm) || 0,
-      lotAreaSqm: Number(input.lotAreaSqm) || 0,
-      description: input.description.trim() || 'Property submitted for Kasafide verification.',
-      amenities: input.amenities.filter(Boolean).map((label) => ({ label })),
-      priceNegotiable: Boolean(input.priceNegotiable),
-      hasMultipleUnits: Boolean(input.hasMultipleUnits),
-      totalUnits: Math.max(1, Number(input.totalUnits) || 1),
-      availableUnits: Math.max(1, Number(input.totalUnits) || 1),
-      ownershipDocType: input.ownershipDocType,
-      ownershipDocPath: input.ownershipDocPath,
-      photoUrls,
-    },
-  })
+  try {
+    const created = await payload.create({
+      collection: 'listings',
+      user,
+      overrideAccess: false,
+      context: { fromTransition: true },
+      data: {
+        title: input.title.trim(),
+        slug: uniqueSlug,
+        seller: user.id,
+        status: 'pending',
+        propertyType: input.propertyType,
+        listingType: input.listingType,
+        price: Number(input.price),
+        barangay: barangayId,
+        address: input.address.trim(),
+        city: 'Sta. Maria',
+        province: 'Bulacan',
+        bedrooms: Number(input.bedrooms) || 0,
+        bathrooms: Number(input.bathrooms) || 0,
+        floorAreaSqm: Number(input.floorAreaSqm) || 0,
+        lotAreaSqm: Number(input.lotAreaSqm) || 0,
+        description: input.description.trim() || 'Property submitted for Kasafide verification.',
+        amenities: input.amenities.filter(Boolean).map((label) => ({ label })),
+        priceNegotiable: Boolean(input.priceNegotiable),
+        hasMultipleUnits: Boolean(input.hasMultipleUnits),
+        totalUnits: Math.max(1, Number(input.totalUnits) || 1),
+        availableUnits: Math.max(1, Number(input.totalUnits) || 1),
+        ownershipDocType: input.ownershipDocType,
+        ownershipDocPath: input.ownershipDocPath,
+        photoUrls,
+      },
+    })
 
-  return {
-    ok: true,
-    slug: created.slug || String(created.id),
-    message: 'Listing submitted for Admin title & photo verification!',
+    return {
+      ok: true,
+      slug: created.slug || String(created.id),
+      message: 'Listing submitted for Admin title & photo verification!',
+    }
+  } catch (err) {
+    console.error('[createSellerListingAction] failed:', err)
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to submit listing. Please try again.',
+    }
   }
 }
 
