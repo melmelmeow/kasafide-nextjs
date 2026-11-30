@@ -204,10 +204,32 @@ export const Listings: CollectionConfig = {
       defaultValue: 'tct',
       options: [
         { label: 'Transfer Certificate of Title (TCT)', value: 'tct' },
+        { label: 'Condominium Certificate of Title (CCT)', value: 'cct' },
         { label: 'Deed of Absolute Sale', value: 'deed_of_sale' },
         { label: 'Tax Declaration', value: 'tax_declaration' },
+        { label: 'SPA / Authority to Sell or Lease', value: 'spa_authorization' },
       ],
       admin: { position: 'sidebar' },
+    },
+    {
+      name: 'ownershipVerificationStatus',
+      type: 'select',
+      defaultValue: 'pending',
+      options: [
+        { label: 'Unverified', value: 'unverified' },
+        { label: 'Pending Review', value: 'pending' },
+        { label: 'Action Required', value: 'action_required' },
+        { label: 'Verified', value: 'verified' },
+      ],
+      access: { update: isAppStaffField },
+      admin: { position: 'sidebar' },
+    },
+    {
+      type: 'row',
+      fields: [
+        { name: 'latitude', type: 'number' },
+        { name: 'longitude', type: 'number' },
+      ],
     },
     {
       // Supabase Storage path (private bucket) of the scanned title / deed / tax declaration the

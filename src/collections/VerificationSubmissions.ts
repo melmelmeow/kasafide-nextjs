@@ -40,6 +40,7 @@ export const VerificationSubmissions: CollectionConfig = {
     // Supabase Storage paths in the private bucket; admins view them through signed links.
     { name: 'idImagePath', type: 'text', admin: { readOnly: true } },
     { name: 'selfieImagePath', type: 'text', admin: { readOnly: true } },
+    { name: 'ocrExtracted', type: 'json', admin: { readOnly: true } },
     {
       name: 'status',
       type: 'select',
@@ -47,11 +48,17 @@ export const VerificationSubmissions: CollectionConfig = {
       defaultValue: 'pending',
       options: [
         { label: 'Pending Review', value: 'pending' },
+        { label: 'Action Required', value: 'action_required' },
         { label: 'Approved', value: 'approved' },
         { label: 'Rejected', value: 'rejected' },
       ],
       access: { update: isAppStaffField },
       admin: { position: 'sidebar' },
+    },
+    {
+      name: 'rejectionCode',
+      type: 'text',
+      access: { update: isAppStaffField },
     },
     {
       name: 'reviewerNotes',

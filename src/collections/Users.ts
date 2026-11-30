@@ -161,6 +161,7 @@ export const Users: CollectionConfig = {
       options: [
         { label: 'Unverified', value: 'unverified' },
         { label: 'Pending Review', value: 'pending' },
+        { label: 'Action Required', value: 'action_required' },
         { label: 'Verified', value: 'verified' },
         { label: 'Rejected', value: 'rejected' },
         { label: 'Suspended', value: 'suspended' },
@@ -176,6 +177,15 @@ export const Users: CollectionConfig = {
       access: {
         read: isSelfOrStaffField,
       },
+    },
+    {
+      name: 'phoneVerified',
+      type: 'checkbox',
+      defaultValue: false,
+      access: {
+        update: isAppStaffField,
+      },
+      admin: { position: 'sidebar' },
     },
     {
       name: 'bio',

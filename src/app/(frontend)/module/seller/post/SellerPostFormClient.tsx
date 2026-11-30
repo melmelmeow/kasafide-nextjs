@@ -44,7 +44,9 @@ export function SellerPostFormClient({
   const [floorAreaSqm, setFloorAreaSqm] = useState('65')
   const [lotAreaSqm, setLotAreaSqm] = useState('80')
   const [description, setDescription] = useState('')
-  const [ownershipDocType, setOwnershipDocType] = useState<'tct' | 'deed_of_sale' | 'tax_declaration'>('tct')
+  const [ownershipDocType, setOwnershipDocType] = useState<
+    'tct' | 'cct' | 'deed_of_sale' | 'tax_declaration' | 'spa_authorization'
+  >('tct')
   const [priceNegotiable, setPriceNegotiable] = useState(true)
   const [hasMultipleUnits, setHasMultipleUnits] = useState(false)
   const [totalUnits, setTotalUnits] = useState('1')
@@ -93,6 +95,15 @@ export function SellerPostFormClient({
     <form
       onSubmit={(e) => {
         e.preventDefault()
+        const numPrice = Number(price)
+        if (!price || isNaN(numPrice) || numPrice <= 0) {
+          setFeedback('Price must be a positive number.')
+          return
+        }
+        if (!barangayId) {
+          setFeedback('Please select a barangay.')
+          return
+        }
         if (photos.length === 0) {
           setFeedback('Please attach at least one photo of the property.')
           return
@@ -299,8 +310,10 @@ export function SellerPostFormClient({
           className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
         >
           <option value="tct">Transfer Certificate of Title (TCT)</option>
+          <option value="cct">Condominium Certificate of Title (CCT)</option>
           <option value="deed_of_sale">Notarized Deed of Absolute Sale</option>
           <option value="tax_declaration">Municipal Tax Declaration</option>
+          <option value="spa_authorization">SPA / Authority to Sell or Lease</option>
         </select>
         <label
           className={`mt-2 flex items-center gap-3 w-full px-4 py-3 rounded-xl border-2 border-dashed cursor-pointer transition ${

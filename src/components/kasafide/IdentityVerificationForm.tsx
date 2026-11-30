@@ -6,6 +6,7 @@ import { submitIdentityVerificationAction } from '@/app/actions/kasafide'
 import type { PortalUserSummary } from '@/lib/portal-guard'
 import { toast } from '@/lib/toast'
 import { uploadFile } from '@/lib/upload-client'
+import { VerificationStatusBadge } from './VerificationBadge'
 
 type IdType = 'drivers_license' | 'passport' | 'philid' | 'umid' | 'postal_id'
 type Stored = { path: string; preview: string }
@@ -55,19 +56,16 @@ export function IdentityVerificationForm({
 
   return (
     <div data-tour="verify-form" className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 w-full space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
           Current Verification Status
         </span>
-        <span
-          className={`px-3 py-1 rounded-full text-xs font-extrabold uppercase ${
-            currentStatus === 'verified'
-              ? 'bg-[var(--success)]/15 text-[var(--success)]'
-              : 'bg-[var(--warning)]/15 text-[var(--warning)]'
-          }`}
-        >
-          {currentStatus}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--text-soft)]">
+            Phone OTP: {currentStatus === 'verified' ? 'Verified' : 'Optional / SMS Ready'}
+          </span>
+          <VerificationStatusBadge status={currentStatus} />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

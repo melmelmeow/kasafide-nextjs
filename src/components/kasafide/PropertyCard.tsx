@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toggleSavedListingAction } from '@/app/actions/kasafide'
 import type { ListingCardView } from '@/lib/kasafide-data'
+import { TrustBadge } from './VerificationBadge'
 
 export function PropertyCard({
   property,
@@ -58,14 +59,15 @@ export function PropertyCard({
           {property.listingType === 'rent' ? 'For Rent' : 'For Sale'}
         </span>
 
-        {/* Verified Badge */}
+        {/* Verified Trust Badges */}
         {(property.titleVerified || property.sellerVerified) && (
-          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#2B1B3D]/85 text-[#6FD394] text-[11px] font-bold backdrop-blur-sm">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-            Verified
-          </span>
+          <div className="absolute bottom-3 left-3">
+            <TrustBadge
+              sellerVerified={property.sellerVerified}
+              titleVerified={property.titleVerified}
+              compact
+            />
+          </div>
         )}
 
         {showSaveButton && (

@@ -157,7 +157,6 @@ export interface Config {
     'listing-reports': ListingReport;
     notifications: Notification;
     'audit-logs': AuditLog;
-    'support-tickets': SupportTicket;
     media: Media;
     folders: Folder;
     tags: Tag;
@@ -181,7 +180,6 @@ export interface Config {
     'listing-reports': ListingReportsSelect<false> | ListingReportsSelect<true>;
     notifications: NotificationsSelect<false> | NotificationsSelect<true>;
     'audit-logs': AuditLogsSelect<false> | AuditLogsSelect<true>;
-    'support-tickets': SupportTicketsSelect<false> | SupportTicketsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     folders: FoldersSelect<false> | FoldersSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
@@ -315,8 +313,9 @@ export interface User {
   lastName: string;
   fullName: string;
   role: 'buyer' | 'seller' | 'admin' | 'superadmin' | 'super_duper_admin';
-  accountStatus: 'unverified' | 'pending' | 'verified' | 'rejected' | 'suspended';
+  accountStatus: 'unverified' | 'pending' | 'action_required' | 'verified' | 'rejected' | 'suspended';
   phone?: string | null;
+  phoneVerified?: boolean | null;
   bio?: string | null;
   avatar?: (number | null) | Media;
   avatarUrl?: string | null;
@@ -546,7 +545,10 @@ export interface Listing {
   hasMultipleUnits?: boolean | null;
   totalUnits?: number | null;
   availableUnits?: number | null;
-  ownershipDocType?: ('tct' | 'deed_of_sale' | 'tax_declaration') | null;
+  ownershipDocType?: ('tct' | 'cct' | 'deed_of_sale' | 'tax_declaration' | 'spa_authorization') | null;
+  ownershipVerificationStatus?: ('unverified' | 'pending' | 'action_required' | 'verified') | null;
+  latitude?: number | null;
+  longitude?: number | null;
   ownershipDocPath?: string | null;
   photoUrls?:
     | {
@@ -766,7 +768,17 @@ export interface VerificationSubmission {
   selfieCaptured?: boolean | null;
   idImagePath?: string | null;
   selfieImagePath?: string | null;
-  status: 'pending' | 'approved' | 'rejected';
+  ocrExtracted?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  status: 'pending' | 'action_required' | 'approved' | 'rejected';
+  rejectionCode?: string | null;
   reviewerNotes?: string | null;
   createdBy?:
     | ({
@@ -891,49 +903,6 @@ export interface AuditLog {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "support-tickets".
- */
-export interface SupportTicket {
-  id: number;
-  subject: string;
-  user: number | User;
-  userRole: 'buyer' | 'seller' | 'admin' | 'superadmin';
-  status: 'open' | 'in_progress' | 'resolved';
-  assignedTo?: (number | null) | User;
-  escalatedReason?: string | null;
-  messages?:
-    | {
-        senderType: 'user' | 'meowrie' | 'agent';
-        senderName: string;
-        senderUser?: (number | null) | User;
-        text: string;
-        sentAt: string;
-        id?: string | null;
-      }[]
-    | null;
-  createdBy?:
-    | ({
-        relationTo: 'admins';
-        value: number | Admin;
-      } | null)
-    | ({
-        relationTo: 'users';
-        value: number | User;
-      } | null);
-  updatedBy?:
-    | ({
-        relationTo: 'admins';
-        value: number | Admin;
-      } | null)
-    | ({
-        relationTo: 'users';
-        value: number | User;
-      } | null);
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1003,10 +972,6 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'audit-logs';
         value: number | AuditLog;
-      } | null)
-    | ({
-        relationTo: 'support-tickets';
-        value: number | SupportTicket;
       } | null)
     | ({
         relationTo: 'media';
@@ -1146,6 +1111,7 @@ export interface UsersSelect<T extends boolean = true> {
   role?: T;
   accountStatus?: T;
   phone?: T;
+  phoneVerified?: T;
   bio?: T;
   avatar?: T;
   avatarUrl?: T;
@@ -1250,6 +1216,9 @@ export interface ListingsSelect<T extends boolean = true> {
   totalUnits?: T;
   availableUnits?: T;
   ownershipDocType?: T;
+  ownershipVerificationStatus?: T;
+  latitude?: T;
+  longitude?: T;
   ownershipDocPath?: T;
   photoUrls?: T;
   rejectionReason?: T;
@@ -1344,7 +1313,9 @@ export interface VerificationSubmissionsSelect<T extends boolean = true> {
   selfieCaptured?: T;
   idImagePath?: T;
   selfieImagePath?: T;
+  ocrExtracted?: T;
   status?: T;
+  rejectionCode?: T;
   reviewerNotes?: T;
   createdBy?: T;
   updatedBy?: T;
@@ -1395,32 +1366,6 @@ export interface AuditLogsSelect<T extends boolean = true> {
   ipAddress?: T;
   status?: T;
   details?: T;
-  createdBy?: T;
-  updatedBy?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "support-tickets_select".
- */
-export interface SupportTicketsSelect<T extends boolean = true> {
-  subject?: T;
-  user?: T;
-  userRole?: T;
-  status?: T;
-  assignedTo?: T;
-  escalatedReason?: T;
-  messages?:
-    | T
-    | {
-        senderType?: T;
-        senderName?: T;
-        senderUser?: T;
-        text?: T;
-        sentAt?: T;
-        id?: T;
-      };
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1587,7 +1532,6 @@ export interface CollectionQueryWidget {
       | 'listing-reports'
       | 'notifications'
       | 'audit-logs'
-      | 'support-tickets'
       | 'media'
       | 'folders'
       | 'tags';
@@ -1626,7 +1570,6 @@ export interface ActivityWidget {
           | 'listing-reports'
           | 'notifications'
           | 'audit-logs'
-          | 'support-tickets'
           | 'media'
           | 'folders'
           | 'tags'

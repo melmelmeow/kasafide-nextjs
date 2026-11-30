@@ -1,4 +1,5 @@
 import 'server-only'
+import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { appAuth, getRoleHomePath } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
@@ -12,9 +13,11 @@ export type PortalUserSummary = {
   lastName: string
   email: string
   phone: string
+  phoneVerified: boolean
   bio: string
   role: User['role']
-  accountStatus: User['accountStatus']
+  portalMode: 'buyer' | 'seller'
+  accountStatus: User['accountStatus'] | 'action_required'
   moaSignedAt: string | null
   moaSignatureName: string
   ewalletProvider: string
@@ -44,7 +47,21 @@ export async function requirePortalUser(allowedRoles?: Array<User['role']>) {
   const user = await appAuth.getCurrentUser()
   // Not signed in: go and sign in. Signed in with the wrong role: go to your own portal.
   if (!user) redirect('/auth/signin')
-  if (allowedRoles && !allowedRoles.includes(user.role)) redirect(getRoleHomePath(user.role))
+  // Sellers can also browse/buy in Buyer Mode without losing their Seller role or listings.
+  const effectiveAllowed =
+    allowedRoles && allowedRoles.includes('buyer') && !allowedRoles.includes('seller')
+      ? [...allowedRoles, 'seller' as const]
+      : allowedRoles
+  if (effectiveAllowed && !effectiveAllowed.includes(user.role)) redirect(getRoleHomePath(user.role))
+
+  const cookieStore = await cookies().catch(() => null)
+  const modeCookie = cookieStore?.get('kf-portal-mode')?.value
+  const portalMode: 'buyer' | 'seller' =
+    user.role === 'seller' && modeCookie === 'buyer'
+      ? 'buyer'
+      : user.role === 'seller'
+        ? 'seller'
+        : 'buyer'
 
   // Ensure collection property is present for Payload access checks
   if (!('collection' in user) || !(user as unknown as { collection?: string }).collection) {
@@ -102,8 +119,10 @@ export async function requirePortalUser(allowedRoles?: Array<User['role']>) {
     lastName: user.lastName,
     email: user.email,
     phone: user.phone || '',
+    phoneVerified: Boolean((user as unknown as { phoneVerified?: boolean }).phoneVerified),
     bio: user.bio || '',
     role: user.role,
+    portalMode,
     accountStatus: user.accountStatus,
     moaSignedAt: user.moaSignedAt || null,
     moaSignatureName: user.moaSignatureName || '',

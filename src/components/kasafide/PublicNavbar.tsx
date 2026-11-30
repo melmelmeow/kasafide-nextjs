@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
+import { Compass, Heart, MapPin, MessageCircle, User as UserIcon } from 'lucide-react'
 import { authSession, signOutInPlace } from '@/lib/app-session-browser'
 import { KasafideLogo } from './KasafideLogo'
 
@@ -319,56 +320,50 @@ export function PublicNavbar({ activePage = 'home' }: { activePage?: string }) {
         )}
       </header>
 
-      {/* Mobile App Bottom Bar for Public Discovery */}
+      {/* Mobile App Bottom Bar for Public & Buyer Discovery */}
       <nav
         aria-label="Mobile quick bar"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--sidebar-bg)] border-t border-black/20 safe-bottom"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 kf-glass-pill rounded-none border-x-0 border-b-0 safe-bottom"
       >
-        <div className="grid grid-cols-4 h-[60px] text-[#FBF6F0]">
-          <Link
-            href="/"
-            className={`flex flex-col items-center justify-center gap-1 text-[10.5px] font-semibold ${
-              activePage === 'home' ? 'text-[#FF8A65]' : 'text-white/70'
-            }`}
-          >
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-              <polyline points="9 22 9 12 15 12 15 22" />
-            </svg>
-            <span>Home</span>
-          </Link>
+        <div className="grid grid-cols-5 h-[62px] text-[var(--text)]">
           <Link
             href="/browse"
-            className={`flex flex-col items-center justify-center gap-1 text-[10.5px] font-semibold ${
-              activePage === 'browse' ? 'text-[#FF8A65]' : 'text-white/70'
+            className={`flex flex-col items-center justify-center gap-1 text-[10px] font-bold ${
+              activePage === 'browse' || activePage === 'home' ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'
             }`}
           >
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <span>Browse</span>
+            <Compass className="w-[18px] h-[18px]" />
+            <span>Explore</span>
           </Link>
           <Link
-            href="/help"
-            className={`flex flex-col items-center justify-center gap-1 text-[10.5px] font-semibold ${
-              activePage === 'help' ? 'text-[#FF8A65]' : 'text-white/70'
+            href={signedInUser ? '/module/buyer/saved' : '/auth/signin?redirect=/module/buyer/saved'}
+            className="flex flex-col items-center justify-center gap-1 text-[10px] font-bold text-[var(--text-muted)]"
+          >
+            <Heart className="w-[18px] h-[18px]" />
+            <span>Saved</span>
+          </Link>
+          <Link
+            href="/#map"
+            className="flex flex-col items-center justify-center gap-1 text-[10px] font-bold text-[var(--text-muted)]"
+          >
+            <MapPin className="w-[18px] h-[18px]" />
+            <span>Map</span>
+          </Link>
+          <Link
+            href={signedInUser ? '/module/buyer/messages' : '/help'}
+            className={`flex flex-col items-center justify-center gap-1 text-[10px] font-bold ${
+              activePage === 'help' ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'
             }`}
           >
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            </svg>
-            <span>Meowrie</span>
+            <MessageCircle className="w-[18px] h-[18px]" />
+            <span>Messages</span>
           </Link>
           <Link
             href={signedInUser ? rolePortalHref(signedInUser.role) : '/auth/signin'}
-            className="flex flex-col items-center justify-center gap-1 text-[10.5px] font-semibold text-white/80"
+            className="flex flex-col items-center justify-center gap-1 text-[10px] font-bold text-[var(--text-muted)]"
           >
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
-            <span>{signedInUser ? 'Portal' : 'Sign In'}</span>
+            <UserIcon className="w-[18px] h-[18px]" />
+            <span>{signedInUser ? 'Profile' : 'Sign In'}</span>
           </Link>
         </div>
       </nav>

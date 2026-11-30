@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { KasafideLogo } from '../KasafideLogo'
 import type { BarangayPinView, ListingCardView } from '@/lib/kasafide-data'
+import { LandingPropertyCarousel } from './LandingPropertyCarousel'
 import './landing.css'
 
 // ── Shapes ─────────────────────────────────────────────────────────────────────
@@ -240,7 +241,7 @@ function usePointerEffects() {
 const HERO_ROTATE_MS = 6500
 const HERO_MAX_SLIDES = 6
 
-function Hero({ featured }: { featured: Card[] }) {
+function Hero({ featured, allListings }: { featured: Card[]; allListings: ListingCardView[] }) {
   usePointerEffects()
   const heroRef = useRef<HTMLElement>(null)
   const [idx, setIdx] = useState(0)
@@ -338,66 +339,7 @@ function Hero({ featured }: { featured: Card[] }) {
       </div>
 
       <div className="hero-side">
-        {cur && (
-          <div className="hero-feature">
-            <button
-              type="button"
-              className="hf-thumb-btn"
-              onClick={() => go(cur.href)}
-              aria-label={`Featured: ${cur.title}, ${cur.price}${cur.period}. View listing.`}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img key={'img-' + cur.id} className="hf-thumb" src={cur.image} alt="" />
-            </button>
-            <div className="hf-panel">
-              <div key={'text-' + cur.id} className="hf-text">
-                <span className="hf-kicker">{[cur.badge, cur.barangay].filter(Boolean).join(' · ')}</span>
-                <button type="button" className="hf-title" tabIndex={-1} onClick={() => go(cur.href)}>
-                  <span>{cur.title}</span>
-                </button>
-                <span className="hf-price">
-                  {cur.price}
-                  {cur.period && <small>{cur.period}</small>}
-                </span>
-              </div>
-              {n > 1 && (
-                <div className="hf-foot">
-                  <div className="hf-dots">
-                    {slides.map((s, i) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        className={`hf-dot${i === at ? ' is-active' : ''}`}
-                        aria-label={`Show featured listing ${i + 1} of ${n}`}
-                        aria-current={i === at ? 'true' : undefined}
-                        onClick={() => setIdx(i)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-        <div className="hero-brgy">
-          <div className="hero-brgy-head">Browse by category</div>
-          <div className="hero-brgy-chips">
-            {categories.map((c) => (
-              <a
-                key={c.type}
-                className="hero-brgy-chip"
-                href="#browse"
-                onClick={(e) => {
-                  e.preventDefault()
-                  showBrowse({ type: c.type })
-                }}
-              >
-                <Svg html={heroTypeIcons[c.type]} />
-                {c.name}
-              </a>
-            ))}
-          </div>
-        </div>
+        <LandingPropertyCarousel listings={allListings} />
       </div>
     </section>
   )
@@ -1666,7 +1608,7 @@ export function LandingSections({
   const featured = listings.slice(0, 8).map(toCard)
   return (
     <div className="kf-landing">
-      <Hero featured={featured} />
+      <Hero featured={featured} allListings={listings} />
       <Carousel featured={featured} />
       <Categories listings={listings} />
       <MapSection barangays={barangays} />

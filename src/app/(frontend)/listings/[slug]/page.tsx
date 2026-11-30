@@ -21,7 +21,15 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
   const { slug } = await params
-  const data = await getCachedListingDetail(slug)
+  let data = await getCachedListingDetail(slug)
+  if (!data && /^[0-9a-f-]{36}$/i.test(slug)) {
+    const { getPayloadClient } = await import('@/lib/payload')
+    const payload = await getPayloadClient()
+    const doc = await payload.findByID({ collection: 'listings', id: slug, depth: 2 }).catch(() => null)
+    if (doc && doc.slug) {
+      data = await getCachedListingDetail(doc.slug)
+    }
+  }
   if (!data) return { title: 'Property Not Found – Kasafide' }
   return {
     title: `${data.listing.title} – Kasafide`,
@@ -35,7 +43,15 @@ export default async function PublicListingDetailPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const data = await getCachedListingDetail(slug)
+  let data = await getCachedListingDetail(slug)
+  if (!data && /^[0-9a-f-]{36}$/i.test(slug)) {
+    const { getPayloadClient } = await import('@/lib/payload')
+    const payload = await getPayloadClient()
+    const doc = await payload.findByID({ collection: 'listings', id: slug, depth: 2 }).catch(() => null)
+    if (doc && doc.slug) {
+      data = await getCachedListingDetail(doc.slug)
+    }
+  }
   if (!data) notFound()
 
   return (

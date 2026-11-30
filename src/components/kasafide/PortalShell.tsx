@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { markAllNotificationsReadAction } from '@/app/actions/kasafide'
+import { switchPortalModeAction } from '@/app/actions/portal'
 import { signOutInPlace } from '@/lib/app-session-browser'
 import type { PortalNotificationItem, PortalUserSummary } from '@/lib/portal-guard'
 import { KasafideLogo } from './KasafideLogo'
@@ -129,11 +130,13 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
     return {
       folder: 'seller',
       primary: [
-        { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', href: '/module/seller', icon: 'grid' },
+        { id: 'dashboard', label: 'Dashboard', shortLabel: 'Dashboard', href: '/module/seller', icon: 'grid' },
         { id: 'listings', label: 'My Listings', shortLabel: 'Listings', href: '/module/seller/listings', icon: 'home' },
+        { id: 'post', label: 'Post Property', shortLabel: '+ Add', href: '/module/seller/post', icon: 'plus' },
+        { id: 'viewing-requests', label: 'Inquiries & Viewings', shortLabel: 'Inquiries', href: '/module/seller/viewing-requests', icon: 'calendar' },
+        { id: 'verification', label: 'Identity Verification', shortLabel: 'Verify', href: '/module/seller/verification', icon: 'shield' },
         { id: 'tenants', label: 'My Tenants', shortLabel: 'Tenants', href: '/module/seller/tenants', icon: 'users' },
         { id: 'messages', label: 'Messages', shortLabel: 'Chat', href: '/module/seller/messages', icon: 'message' },
-        { id: 'post', label: 'Post Property', shortLabel: 'Post', href: '/module/seller/post', icon: 'plus' },
         { id: 'payments', label: 'Payments', shortLabel: 'Pay', href: '/module/seller/payments', icon: 'wallet' },
       ],
       secondary: [
@@ -227,7 +230,9 @@ export function PortalShell({
   const [profileOpen, setProfileOpen] = useState(false)
   const [moreSheetOpen, setMoreSheetOpen] = useState(false)
 
-  const nav = getRoleNavigation(user.role)
+  const effectiveNavRole =
+    user.role === 'seller' && user.portalMode === 'buyer' ? 'buyer' : user.role
+  const nav = getRoleNavigation(effectiveNavRole)
   // The logo takes a signed-in user to their own dashboard, not to the public landing page
   // (which looked like being logged out).
   const homeHref = nav.primary[0].href
@@ -446,11 +451,39 @@ export function PortalShell({
                               : 'bg-[var(--primary)]/15 text-[var(--primary)]'
                           }`}
                         >
-                          {user.accountStatus}
+                          {user.accountStatus.replace('_', ' ')}
                         </span>
                       )}
                     </div>
                   </div>
+                  {(user.role === 'buyer' || user.role === 'seller') && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => {
+                        setProfileOpen(false)
+                        startTransition(async () => {
+                          const nextMode =
+                            user.role === 'buyer'
+                              ? 'seller'
+                              : user.portalMode === 'buyer'
+                                ? 'seller'
+                                : 'buyer'
+                          const res = await switchPortalModeAction(nextMode)
+                          if (res.ok && 'slug' in res && res.slug) {
+                            window.location.assign(res.slug)
+                          }
+                        })
+                      }}
+                      className="w-full text-left px-4 py-2.5 text-xs font-extrabold text-[var(--primary)] bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 border-b border-[var(--border)] cursor-pointer"
+                    >
+                      {user.role === 'buyer'
+                        ? 'Become a Seller →'
+                        : user.portalMode === 'buyer'
+                          ? 'Switch to Seller Portal →'
+                          : 'Switch to Buyer Mode →'}
+                    </button>
+                  )}
 
                   <div className="py-1.5 text-xs font-semibold">
                     {needsVerification && (
@@ -626,6 +659,34 @@ export function PortalShell({
               ))}
             </div>
 
+            {(user.role === 'buyer' || user.role === 'seller') && (
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => {
+                  setMoreSheetOpen(false)
+                  startTransition(async () => {
+                    const nextMode =
+                      user.role === 'buyer'
+                        ? 'seller'
+                        : user.portalMode === 'buyer'
+                          ? 'seller'
+                          : 'buyer'
+                    const res = await switchPortalModeAction(nextMode)
+                    if (res.ok && 'slug' in res && res.slug) {
+                      window.location.assign(res.slug)
+                    }
+                  })
+                }}
+                className="w-full py-3 rounded-xl bg-[#FF8A65] text-[#2B1B3D] font-black text-sm cursor-pointer"
+              >
+                {user.role === 'buyer'
+                  ? 'Become a Seller →'
+                  : user.portalMode === 'buyer'
+                    ? 'Switch to Seller Portal →'
+                    : 'Switch to Buyer Mode →'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

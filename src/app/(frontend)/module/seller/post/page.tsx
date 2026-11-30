@@ -49,7 +49,22 @@ export default async function SellerPostPage() {
         </p>
       </div>
       <div data-tour="post-form">
-      {user.role === 'seller' && !user.moaSignedAt ? (
+      {user.role === 'seller' && user.accountStatus !== 'verified' ? (
+        <div className="rounded-3xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-8 text-center">
+          <h2 className="text-lg font-black text-[var(--text)] mb-1">Identity Verification Required</h2>
+          <p className="text-sm text-[var(--text-soft)] mb-5">
+            {user.accountStatus === 'pending'
+              ? 'Your government ID and selfie are currently under Admin review. You will be able to post properties as soon as your account is approved.'
+              : 'You must complete government ID verification before you can post properties on Kasafide.'}
+          </p>
+          <Link
+            href="/module/seller/verification"
+            className="inline-block px-6 py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-sm"
+          >
+            {user.accountStatus === 'pending' ? 'View Verification Status' : 'Verify Your Identity'}
+          </Link>
+        </div>
+      ) : user.role === 'seller' && !user.moaSignedAt ? (
         <div className="rounded-3xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-8 text-center">
           <h2 className="text-lg font-black text-[var(--text)] mb-1">Sign the MOA first</h2>
           <p className="text-sm text-[var(--text-soft)] mb-5">

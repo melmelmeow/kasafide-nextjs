@@ -54,6 +54,13 @@ export async function submitViewingRequestAction(input: {
     return { ok: false, error: 'Please choose both a preferred date and time.' }
   }
 
+  const selected = new Date(`${input.preferredDate.trim()}T23:59:59`)
+  const now = new Date()
+  now.setHours(0, 0, 0, 0)
+  if (isNaN(selected.getTime()) || selected < now) {
+    return { ok: false, error: 'Please select a current or upcoming date for the viewing.' }
+  }
+
   const payload = await getPayloadClient()
   await payload.create({
     collection: 'viewing-requests',
@@ -107,14 +114,18 @@ export async function updateViewingStatusAction(input: {
 }
 
 export async function sendMessageAction(input: {
-  recipientId: string
+  recipientId?: string
+  receiverId?: string
   listingId?: string
   body: string
-  messageType?: 'text' | 'payment_request'
+  messageType?: 'text' | 'viewing_request' | 'payment_request' | 'support'
   requestedAmount?: number
 }): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
   if (!user) return { ok: false, error: 'Please sign in to send messages.' }
+
+  const recipient = input.recipientId || input.receiverId || ''
+  if (!recipient) return { ok: false, error: 'Recipient is required.' }
 
   const cleanBody = input.body.trim()
   if (!cleanBody) return { ok: false, error: 'Message cannot be empty.' }
@@ -126,7 +137,7 @@ export async function sendMessageAction(input: {
     overrideAccess: false,
     data: {
       sender: user.id,
-      recipient: input.recipientId,
+      recipient,
       listing: input.listingId || undefined,
       body: cleanBody,
       messageType: input.messageType || 'text',
@@ -236,7 +247,7 @@ export async function createSellerListingAction(input: {
   priceNegotiable: boolean
   hasMultipleUnits: boolean
   totalUnits: number
-  ownershipDocType: 'tct' | 'deed_of_sale' | 'tax_declaration'
+  ownershipDocType: 'tct' | 'cct' | 'deed_of_sale' | 'tax_declaration' | 'spa_authorization'
   /** Public URLs returned by /api/uploads (kind 'listing-photo'); the first one is the cover. */
   photoUrls: string[]
   /** Private path returned by /api/uploads (kind 'ownership-doc'). */
@@ -246,11 +257,21 @@ export async function createSellerListingAction(input: {
   if (!user || (user.role !== 'seller' && !['admin', 'superadmin', 'super_duper_admin'].includes(user.role))) {
     return { ok: false, error: 'Only sellers can post property listings.' }
   }
+  if (user.role === 'seller' && user.accountStatus !== 'verified') {
+    return {
+      ok: false,
+      error: 'ID verification is required before creating listings. Please submit your identity verification first.',
+    }
+  }
   if (user.role === 'seller' && !user.moaSignedAt) {
     return {
       ok: false,
       error: 'Please sign the Memorandum of Agreement (MOA) first. Open it from your profile menu.',
     }
+  }
+
+  if (typeof input.price !== 'number' || isNaN(input.price) || input.price <= 0) {
+    return { ok: false, error: 'Price must be a positive number.' }
   }
 
   const barangayId = Number(input.barangayId)
@@ -309,7 +330,7 @@ export async function createSellerListingAction(input: {
         hasMultipleUnits: Boolean(input.hasMultipleUnits),
         totalUnits: Math.max(1, Number(input.totalUnits) || 1),
         availableUnits: Math.max(1, Number(input.totalUnits) || 1),
-        ownershipDocType: input.ownershipDocType,
+        ownershipDocType: input.ownershipDocType as 'tct' | 'deed_of_sale' | 'tax_declaration',
         ownershipDocPath: input.ownershipDocPath,
         photoUrls,
       },

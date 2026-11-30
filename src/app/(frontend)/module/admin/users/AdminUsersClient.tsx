@@ -4,6 +4,8 @@ import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { adminModerateUserAction } from '@/app/actions/kasafide'
+import { AdminVerificationReviewDrawer } from '@/components/kasafide/AdminVerificationReviewDrawer'
+import { VerificationStatusBadge } from '@/components/kasafide/VerificationBadge'
 import { withToast } from '@/lib/toast'
 
 export type AdminUserRow = {
@@ -19,6 +21,7 @@ export function AdminUsersClient({ rows }: { rows: AdminUserRow[] }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [roleFilter, setRoleFilter] = useState('')
+  const [reviewUser, setReviewUser] = useState<AdminUserRow | null>(null)
 
   const shown = rows.filter((u) => (!roleFilter ? true : u.role === roleFilter))
 
@@ -74,33 +77,22 @@ export function AdminUsersClient({ rows }: { rows: AdminUserRow[] }) {
                   {u.role}
                 </td>
                 <td data-label="Status" className="py-3.5 px-5">
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase ${
-                      u.accountStatus === 'verified'
-                        ? 'bg-[var(--success)]/15 text-[var(--success)]'
-                        : u.accountStatus === 'suspended'
-                          ? 'bg-[var(--danger)]/15 text-[var(--danger)]'
-                          : 'bg-[var(--warning)]/15 text-[var(--warning)]'
-                    }`}
-                  >
-                    {u.accountStatus}
-                  </span>
+                  <VerificationStatusBadge status={u.accountStatus} />
                 </td>
                 <td data-label="Actions" className="py-3.5 px-5">
                   <div className="flex flex-wrap gap-1.5 justify-end md:justify-start">
-                    {/* Approve/reject happens on the detail page, next to the ID photo and
-                        selfie, so nobody is verified without the documents being looked at. */}
+                    <button
+                      type="button"
+                      onClick={() => setReviewUser(u)}
+                      className="px-3 py-1.5 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] text-xs font-extrabold cursor-pointer"
+                    >
+                      Split Review
+                    </button>
                     <Link
                       href={`/module/admin/users/${u.id}`}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-extrabold ${
-                        u.accountStatus === 'verified' || u.accountStatus === 'suspended'
-                          ? 'bg-[var(--surface-soft)] text-[var(--text)]'
-                          : 'bg-[var(--success)]/20 text-[var(--success)]'
-                      }`}
+                      className="px-3 py-1.5 rounded-xl bg-[var(--surface-soft)] text-[var(--text)] text-xs font-bold"
                     >
-                      {u.accountStatus === 'verified' || u.accountStatus === 'suspended'
-                        ? 'View'
-                        : 'Review ID'}
+                      Docs
                     </Link>
                     {u.accountStatus !== 'suspended' &&
                       !['admin', 'superadmin', 'super_duper_admin'].includes(u.role) && (
@@ -128,6 +120,49 @@ export function AdminUsersClient({ rows }: { rows: AdminUserRow[] }) {
           </tbody>
         </table>
       </div>
+
+      {reviewUser && (
+        <AdminVerificationReviewDrawer
+          open={Boolean(reviewUser)}
+          onOpenChange={(open) => {
+            if (!open) setReviewUser(null)
+          }}
+          title={reviewUser.fullName}
+          subtitle={`${reviewUser.email} · Role: ${reviewUser.role}`}
+          status={reviewUser.accountStatus}
+          ocrFields={[
+            { label: 'Full Name', value: reviewUser.fullName },
+            { label: 'Account Role', value: reviewUser.role },
+            { label: 'MOA Signed', value: reviewUser.moaSigned ? 'Yes' : 'No' },
+            { label: 'Email', value: reviewUser.email },
+          ]}
+          busy={isPending}
+          onApprove={() => {
+            startTransition(async () => {
+              await withToast(
+                adminModerateUserAction({
+                  targetUserId: reviewUser.id,
+                  accountStatus: 'verified',
+                }),
+              )
+              setReviewUser(null)
+              router.refresh()
+            })
+          }}
+          onReject={() => {
+            startTransition(async () => {
+              await withToast(
+                adminModerateUserAction({
+                  targetUserId: reviewUser.id,
+                  accountStatus: 'rejected',
+                }),
+              )
+              setReviewUser(null)
+              router.refresh()
+            })
+          }}
+        />
+      )}
     </div>
   )
 }

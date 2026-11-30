@@ -8,6 +8,7 @@
  * the browser; the Messages collection refuses member edits to anything but `read`.
  */
 
+import { cookies } from 'next/headers'
 import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
 import { ownsPath } from '@/lib/storage'
@@ -422,4 +423,33 @@ export async function upgradeToSellerAction(input: { signatureName: string; agre
     '/module/seller',
   )
   return { ok: true, message: 'Your account is now a Seller account!', slug: '/module/seller' }
+}
+
+/**
+ * Bidirectional Buyer <-> Seller mode switcher.
+ * Sellers keep their seller role & listings while browsing/buying in Buyer Mode;
+ * Buyers who haven't signed the MOA yet are directed to /module/buyer/become-seller.
+ */
+export async function switchPortalModeAction(
+  targetMode: 'buyer' | 'seller',
+): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Please sign in first.' }
+
+  if (targetMode === 'seller' && user.role === 'buyer') {
+    return { ok: true, slug: '/module/buyer/become-seller' }
+  }
+
+  const cookieStore = await cookies()
+  cookieStore.set('kf-portal-mode', targetMode, {
+    path: '/',
+    maxAge: 60 * 60 * 24 * 30,
+    sameSite: 'lax',
+  })
+
+  return {
+    ok: true,
+    message: targetMode === 'buyer' ? 'Switched to Buyer Mode' : 'Switched to Seller Portal',
+    slug: targetMode === 'buyer' ? '/module/buyer' : '/module/seller',
+  }
 }
