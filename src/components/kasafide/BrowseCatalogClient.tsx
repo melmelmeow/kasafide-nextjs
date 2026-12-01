@@ -35,6 +35,8 @@ export function BrowseCatalogClient({
     }
   }, [searchParams])
 
+  const savedSet = useMemo(() => new Set(savedIds.map(String)), [savedIds])
+
   const filtered = useMemo(
     () =>
       listings
@@ -58,6 +60,10 @@ export function BrowseCatalogClient({
           return true
         })
         .sort((a, b) => {
+          const aSaved = savedSet.has(String(a.id)) ? 1 : 0
+          const bSaved = savedSet.has(String(b.id)) ? 1 : 0
+          if (aSaved !== bSaved) return bSaved - aSaved
+
           if (filters.sortBy === 'price-asc') return a.price - b.price
           if (filters.sortBy === 'price-desc') return b.price - a.price
           if (filters.sortBy === 'newest') {
@@ -65,7 +71,7 @@ export function BrowseCatalogClient({
           }
           return Number(b.featured) - Number(a.featured)
         }),
-    [listings, filters],
+    [listings, filters, savedSet],
   )
 
   return (
@@ -85,7 +91,7 @@ export function BrowseCatalogClient({
               property={item}
               detailHrefPrefix={detailHrefPrefix}
               showSaveButton
-              isSaved={savedIds.includes(item.id)}
+              isSaved={savedSet.has(String(item.id))}
             />
           ))}
         </div>

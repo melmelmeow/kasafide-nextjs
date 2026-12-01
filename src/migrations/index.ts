@@ -3,6 +3,7 @@ import * as migration_20261127_094135_qa_uploads from './20261127_094135_qa_uplo
 import * as migration_20261127_113433_payments_support_onboarding from './20261127_113433_payments_support_onboarding';
 import * as migration_20261127_132105_payout_choices from './20261127_132105_payout_choices';
 import * as migration_20261129_182836_phase2_phase3_verification_maps from './20261129_182836_phase2_phase3_verification_maps';
+import * as migration_20261201_164138_add_moa_signature_png from './20261201_164138_add_moa_signature_png';
 
 export const migrations = [
   {
@@ -28,6 +29,11 @@ export const migrations = [
   {
     up: migration_20261129_182836_phase2_phase3_verification_maps.up,
     down: migration_20261129_182836_phase2_phase3_verification_maps.down,
-    name: '20261129_182836_phase2_phase3_verification_maps'
+    name: '20261129_182836_phase2_phase3_verification_maps',
+  },
+  {
+    up: migration_20261201_164138_add_moa_signature_png.up,
+    down: migration_20261201_164138_add_moa_signature_png.down,
+    name: '20261201_164138_add_moa_signature_png'
   },
 ];

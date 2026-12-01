@@ -1,4 +1,4 @@
-import 'server-only'
+﻿import 'server-only'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { appAuth, getRoleHomePath } from '@/lib/app-auth'
@@ -20,6 +20,7 @@ export type PortalUserSummary = {
   accountStatus: User['accountStatus'] | 'action_required'
   moaSignedAt: string | null
   moaSignatureName: string
+  moaSignaturePng: string | null
   ewalletProvider: string
   ewalletNumber: string
   ewalletName: string
@@ -126,6 +127,7 @@ export async function requirePortalUser(allowedRoles?: Array<User['role']>) {
     accountStatus: user.accountStatus,
     moaSignedAt: user.moaSignedAt || null,
     moaSignatureName: user.moaSignatureName || '',
+    moaSignaturePng: (user as unknown as { moaSignaturePng?: string | null }).moaSignaturePng || null,
     ewalletProvider: user.ewalletProvider || '',
     ewalletNumber: user.ewalletNumber || '',
     ewalletName: user.ewalletName || '',
@@ -146,3 +148,4 @@ export async function requirePortalUser(allowedRoles?: Array<User['role']>) {
     unreadMessageCount,
   }
 }
+

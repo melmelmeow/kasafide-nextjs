@@ -1,4 +1,4 @@
-import Link from 'next/link'
+﻿import Link from 'next/link'
 import { getPayloadClient } from '@/lib/payload'
 import { mapListingDoc } from '@/lib/kasafide-data'
 import { requirePortalUser } from '@/lib/portal-guard'
@@ -34,6 +34,7 @@ export default async function SellerListingsPage() {
       notifications={notifications}
       unreadMessageCount={unreadMessageCount}
     >
+      <div className="mx-auto w-full max-w-6xl">
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-[var(--text)]">My Listings</h1>
@@ -49,6 +50,7 @@ export default async function SellerListingsPage() {
         </Link>
       </div>
       <SellerListingsClient listings={listings} />
+      </div>
     </PortalShell>
   )
 }

@@ -4,6 +4,22 @@ import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
 import { ownsPath, ownsPublicUrl } from '@/lib/storage'
 
+function toRelId(value: string | number | null | undefined): string | number | undefined {
+  if (value === null || value === undefined || value === '') return undefined
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
+  const trimmed = String(value).trim()
+  if (!trimmed) return undefined
+  const num = Number(trimmed)
+  return Number.isInteger(num) && String(num) === trimmed ? num : trimmed
+}
+
+function extractIdValue(item: unknown): string | number | undefined {
+  if (item === null || item === undefined) return undefined
+  if (typeof item === 'object' && 'id' in item) {
+    return toRelId((item as { id: string | number }).id)
+  }
+  return toRelId(item as string | number)
+}
 export type ActionResult = {
   ok: boolean
   message?: string
@@ -11,20 +27,26 @@ export type ActionResult = {
   slug?: string
 }
 
-export async function toggleSavedListingAction(listingId: string): Promise<ActionResult> {
+export async function toggleSavedListingAction(listingId: string | number): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
   if (!user) {
     return { ok: false, error: 'Please sign in to save properties.' }
   }
 
+  const targetId = toRelId(listingId)
+  if (targetId === undefined) {
+    return { ok: false, error: 'Invalid listing ID.' }
+  }
+
   const payload = await getPayloadClient()
-  const currentIds = (user.savedListings ?? []).map((item) =>
-    typeof item === 'object' && item !== null ? String(item.id) : String(item),
-  )
-  const exists = currentIds.includes(String(listingId))
+  const currentIds = (user.savedListings ?? [])
+    .map(extractIdValue)
+    .filter((id): id is string | number => id !== undefined)
+
+  const exists = currentIds.some((id) => String(id) === String(targetId))
   const nextIds = exists
-    ? currentIds.filter((id) => id !== String(listingId))
-    : [...currentIds, String(listingId)]
+    ? currentIds.filter((id) => String(id) !== String(targetId))
+    : [...currentIds, targetId]
 
   await payload.update({
     collection: 'users',
@@ -67,9 +89,9 @@ export async function submitViewingRequestAction(input: {
     user,
     overrideAccess: false,
     data: {
-      listing: input.listingId,
+      listing: toRelId(input.listingId)!,
       buyer: user.id,
-      seller: input.sellerId,
+      seller: toRelId(input.sellerId)!,
       preferredDate: input.preferredDate.trim(),
       preferredTime: input.preferredTime.trim(),
       notes: input.notes?.trim() || '',
@@ -83,8 +105,8 @@ export async function submitViewingRequestAction(input: {
     overrideAccess: false,
     data: {
       sender: user.id,
-      recipient: input.sellerId,
-      listing: input.listingId,
+      recipient: toRelId(input.sellerId)!,
+      listing: toRelId(input.listingId)!,
       messageType: 'viewing_request',
       body: `Viewing requested for ${input.preferredDate} at ${input.preferredTime}. ${input.notes?.trim() || ''}`.trim(),
       read: false,
@@ -114,9 +136,9 @@ export async function updateViewingStatusAction(input: {
 }
 
 export async function sendMessageAction(input: {
-  recipientId?: string
-  receiverId?: string
-  listingId?: string
+  recipientId?: string | number
+  receiverId?: string | number
+  listingId?: string | number
   body: string
   messageType?: 'text' | 'viewing_request' | 'payment_request' | 'support'
   requestedAmount?: number
@@ -124,7 +146,8 @@ export async function sendMessageAction(input: {
   const user = await appAuth.getCurrentUser()
   if (!user) return { ok: false, error: 'Please sign in to send messages.' }
 
-  const recipient = input.recipientId || input.receiverId || ''
+  const rawRecipient = input.recipientId ?? input.receiverId
+  const recipient = toRelId(rawRecipient)
   if (!recipient) return { ok: false, error: 'Recipient is required.' }
 
   const cleanBody = input.body.trim()
@@ -138,7 +161,7 @@ export async function sendMessageAction(input: {
     data: {
       sender: user.id,
       recipient,
-      listing: input.listingId || undefined,
+      listing: toRelId(input.listingId),
       body: cleanBody,
       messageType: input.messageType || 'text',
       requestedAmount: input.requestedAmount || undefined,
@@ -193,7 +216,7 @@ export async function submitPaymentAction(input: {
       referenceCode: `KF-${prefix}-${suffix}`,
       listing: listing.id,
       payer: user.id,
-      payee: input.payeeId,
+      payee: toRelId(input.payeeId)!,
       paymentType: input.paymentType,
       method: input.method,
       amount: computedAmount,
@@ -377,7 +400,7 @@ export async function sellerUpdateListingAvailabilityAction(input: {
   }
 }
 
-export async function signSellerMoaAction(signatureName: string): Promise<ActionResult> {
+export async function signSellerMoaAction(signatureName: string, signaturePng?: string | null): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
   if (!user) return { ok: false, error: 'Unauthorized' }
   const clean = signatureName.trim()
@@ -392,6 +415,7 @@ export async function signSellerMoaAction(signatureName: string): Promise<Action
     data: {
       moaSignatureName: clean,
       moaSignedAt: new Date().toISOString(),
+      ...(typeof signaturePng === 'string' && signaturePng.startsWith('data:image/') ? { moaSignaturePng: signaturePng } : {}),
     },
   })
   return { ok: true, message: 'Memorandum of Agreement digitally signed and recorded.' }
@@ -454,9 +478,9 @@ export async function submitReviewAction(input: {
     overrideAccess: false,
     context: { fromTransition: true },
     data: {
-      listing: input.listingId,
+      listing: toRelId(input.listingId)!,
       reviewer: user.id,
-      seller: input.sellerId,
+      seller: toRelId(input.sellerId)!,
       rating: Math.min(5, Math.max(1, Math.round(input.rating))),
       comment: input.comment.trim(),
     },
@@ -479,7 +503,7 @@ export async function submitListingReportAction(input: {
     user,
     overrideAccess: false,
     data: {
-      listing: input.listingId,
+      listing: toRelId(input.listingId)!,
       reporter: user.id,
       reason: input.reason,
       details: input.details.trim(),
@@ -630,7 +654,7 @@ export async function markAllNotificationsReadAction(): Promise<ActionResult> {
   return { ok: true, message: 'All notifications marked as read.' }
 }
 
-// ── Admin & Super Admin Actions ─────────────────────────────────────────────
+// â”€â”€ Admin & Super Admin Actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export async function adminModerateListingAction(input: {
   listingId: string
@@ -841,3 +865,5 @@ export async function superAdminCreateAdminAction(input: {
 
   return { ok: true, message: `Admin ${created.fullName} created!` }
 }
+
+

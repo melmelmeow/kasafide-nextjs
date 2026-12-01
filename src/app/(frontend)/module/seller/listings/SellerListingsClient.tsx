@@ -1,9 +1,20 @@
-'use client'
+﻿'use client'
 
 import { useMemo, useState, useTransition } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import {
+  Bath,
+  BedDouble,
+  Check,
+  Copy,
+  Eye,
+  Home,
+  Maximize2,
+  Trash2,
+  UserCheck,
+} from 'lucide-react'
 import { sellerUpdateListingAvailabilityAction } from '@/app/actions/kasafide'
 import {
   DEFAULT_PROPERTY_FILTERS,
@@ -19,6 +30,7 @@ export function SellerListingsClient({ listings }: { listings: ListingCardView[]
   const [isPending, startTransition] = useTransition()
   const [tab, setTab] = useState<'all' | 'approved' | 'pending' | 'closed'>('all')
   const [filters, setFilters] = useState<PropertyFilterState>(DEFAULT_PROPERTY_FILTERS)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const barangays = useMemo(() => {
     const map = new Map<string, { id: string; name: string; slug: string }>()
@@ -68,6 +80,14 @@ export function SellerListingsClient({ listings }: { listings: ListingCardView[]
     [listings, tab, filters],
   )
 
+  function copyListingId(id: string) {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard.writeText(id)
+    }
+    setCopiedId(id)
+    setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1600)
+  }
+
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-2 mb-4">
@@ -76,10 +96,10 @@ export function SellerListingsClient({ listings }: { listings: ListingCardView[]
             key={t}
             type="button"
             onClick={() => setTab(t)}
-            className={`px-4 py-2 rounded-full text-xs font-extrabold capitalize cursor-pointer ${
+            className={`px-4 py-2 rounded-full text-xs font-extrabold capitalize cursor-pointer transition ${
               tab === t
                 ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                : 'bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)]'
+                : 'bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
             }`}
           >
             {t} ({t === 'all' ? listings.length : listings.filter((x) => x.status === t).length})
@@ -95,62 +115,151 @@ export function SellerListingsClient({ listings }: { listings: ListingCardView[]
       />
 
       {shown.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="flex flex-col gap-5">
           {shown.map((item) => {
             const detailHref = `/module/buyer/listing/${item.slug}`
+            const areaSqm = item.floorAreaSqm || item.lotAreaSqm
+            const addedFormatted = item.createdAt
+              ? new Date(item.createdAt).toLocaleDateString('en-GB', {
+                  day: '2-digit',
+                  month: 'short',
+                  year: 'numeric',
+                })
+              : ''
+
+            const statusBadgeStyle =
+              item.status === 'approved'
+                ? 'bg-emerald-500/12 text-emerald-600 border-emerald-500/30'
+                : item.status === 'pending'
+                  ? 'bg-amber-500/12 text-amber-600 border-amber-500/30'
+                  : item.status === 'rejected'
+                    ? 'bg-red-500/12 text-red-600 border-red-500/30'
+                    : 'bg-[var(--surface-soft)] text-[var(--text-muted)] border-[var(--border)]'
+
             return (
-              <div
+              <article
                 key={item.id}
-                className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden flex flex-col sm:flex-row hover:border-[var(--primary)] transition"
+                className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-sm hover:border-[var(--primary)] transition overflow-hidden"
               >
-                <Link
-                  href={detailHref}
-                  className="relative w-full sm:w-44 h-44 sm:h-auto shrink-0 bg-[var(--surface-soft)] block"
-                >
-                  <Image
-                    src={item.coverUrl}
-                    alt={item.coverAlt}
-                    fill
-                    sizes="180px"
-                    className="object-cover"
-                  />
-                </Link>
-                <div className="p-5 flex-1 min-w-0 flex flex-col justify-between gap-3">
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold uppercase ${
-                          item.status === 'approved'
-                            ? 'bg-[var(--success)]/15 text-[var(--success)]'
-                            : item.status === 'pending'
-                              ? 'bg-[var(--warning)]/15 text-[var(--warning)]'
-                              : 'bg-[var(--border)] text-[var(--text-muted)]'
-                        }`}
-                      >
-                        {item.status}
-                      </span>
-                      <span className="text-sm font-black text-[var(--primary)]">
-                        {item.priceFormatted}
-                        {item.periodLabel}
-                      </span>
-                    </div>
-                    <Link
-                      href={detailHref}
-                      className="font-extrabold text-base text-[var(--text)] hover:text-[var(--primary)] line-clamp-1 block"
-                    >
-                      {item.title}
-                    </Link>
-                    <p className="text-xs text-[var(--text-muted)] mt-0.5 mb-2">
-                      Brgy. {item.barangayName} &middot; {item.availableUnits}/{item.totalUnits} units open
-                    </p>
-                    <TrustBadge
-                      sellerVerified={item.sellerVerified}
-                      titleVerified={item.titleVerified}
-                      compact
+                {/* Upper Row: Rounded Thumbnail + Property Details + Price & Status */}
+                <div className="p-5 sm:p-6 flex flex-col md:flex-row md:items-start gap-5">
+                  {/* Left Rounded Square Thumbnail */}
+                  <Link
+                    href={detailHref}
+                    className="relative w-full md:w-44 h-44 md:h-36 shrink-0 rounded-2xl overflow-hidden bg-[var(--surface-soft)] block group"
+                  >
+                    <Image
+                      src={item.coverUrl}
+                      alt={item.coverAlt}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 176px"
+                      className="object-cover group-hover:scale-105 transition duration-500"
                     />
+                  </Link>
+
+                  {/* Center Info & Inline Metrics */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+                      <div className="min-w-0">
+                        <Link
+                          href={detailHref}
+                          className="text-lg font-extrabold text-[var(--text)] hover:text-[var(--primary)] transition line-clamp-1 block"
+                        >
+                          {item.title}
+                        </Link>
+                        <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1">
+                          {item.address ? `${item.address}, ` : ''}
+                          Brgy. {item.barangayName}, {item.city}, {item.province}
+                        </p>
+                        <p className="text-xs font-semibold text-[var(--text-muted)] capitalize mt-0.5">
+                          {item.propertyType} &middot;{' '}
+                          {item.listingType === 'rent' ? 'For Rent' : 'For Sale'}
+                        </p>
+                      </div>
+
+                      {/* Right Price + Status Pill */}
+                      <div className="flex flex-wrap items-center gap-3 shrink-0 lg:justify-end">
+                        <div className="text-xl sm:text-2xl font-black text-[var(--text)] tracking-tight">
+                          {item.priceFormatted}
+                          {item.periodLabel && (
+                            <span className="text-xs font-bold text-[var(--text-muted)] ml-1">
+                              {item.periodLabel}
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`inline-flex items-center px-3 py-1 rounded-xl border text-xs font-extrabold capitalize ${statusBadgeStyle}`}
+                        >
+                          {item.status}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Inline Compact Stats Row (Bundui Variant 01 style) */}
+                    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-[var(--text-muted)]">
+                      <span className="inline-flex items-center gap-1.5" title="Available units">
+                        <Home className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                        {item.availableUnits}/{item.totalUnits} units
+                      </span>
+                      {item.propertyType !== 'lot' && (
+                        <>
+                          <span className="inline-flex items-center gap-1.5" title="Bedrooms">
+                            <BedDouble className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                            {item.bedrooms}
+                          </span>
+                          <span className="inline-flex items-center gap-1.5" title="Bathrooms">
+                            <Bath className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                            {item.bathrooms}
+                          </span>
+                        </>
+                      )}
+                      {areaSqm > 0 && (
+                        <span className="inline-flex items-center gap-1.5" title="Area">
+                          <Maximize2 className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                          {areaSqm.toLocaleString()} sqm
+                        </span>
+                      )}
+                      {(item.titleVerified || item.sellerVerified) && (
+                        <TrustBadge
+                          sellerVerified={item.sellerVerified}
+                          titleVerified={item.titleVerified}
+                          compact
+                        />
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bottom Divider Bar: ID + Copy + Added Date | Action Buttons */}
+                <div className="px-5 sm:px-6 py-3.5 border-t border-[var(--border)] bg-[var(--bg)]/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
+                  {/* Left Metadata */}
+                  <div className="flex flex-wrap items-center gap-2.5 text-[var(--text-muted)] font-medium">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>ID: {item.id}</span>
+                      <button
+                        type="button"
+                        onClick={() => copyListingId(item.id)}
+                        title="Copy listing ID"
+                        aria-label="Copy listing ID"
+                        className="p-1 rounded-md hover:bg-[var(--surface-soft)] text-[var(--text-muted)] hover:text-[var(--text)] transition cursor-pointer"
+                      >
+                        {copiedId === item.id ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </span>
+                    {addedFormatted && (
+                      <>
+                        <span className="text-[var(--border)]">|</span>
+                        <span>Added {addedFormatted}</span>
+                      </>
+                    )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border)]">
+                  {/* Right Actions */}
+                  <div className="flex flex-wrap items-center gap-4">
                     {item.hasMultipleUnits && item.status !== 'closed' && (
                       <button
                         type="button"
@@ -167,11 +276,21 @@ export function SellerListingsClient({ listings }: { listings: ListingCardView[]
                             router.refresh()
                           })
                         }}
-                        className="px-3 py-1.5 rounded-xl bg-[var(--surface-soft)] text-xs font-bold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 font-bold text-[var(--text)] hover:text-[var(--primary)] transition cursor-pointer disabled:opacity-50"
                       >
-                        Mark 1 Unit Occupied
+                        <UserCheck className="h-3.5 w-3.5" />
+                        <span>Mark 1 Unit Occupied</span>
                       </button>
                     )}
+
+                    <Link
+                      href={detailHref}
+                      className="inline-flex items-center gap-1.5 font-bold text-[var(--text)] hover:text-[var(--primary)] transition"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      <span>Preview</span>
+                    </Link>
+
                     {item.status !== 'closed' && (
                       <button
                         type="button"
@@ -187,20 +306,15 @@ export function SellerListingsClient({ listings }: { listings: ListingCardView[]
                             router.refresh()
                           })
                         }}
-                        className="px-3 py-1.5 rounded-xl border border-[var(--danger)]/40 text-[var(--danger)] text-xs font-bold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 font-bold text-[var(--danger)] hover:opacity-80 transition cursor-pointer disabled:opacity-50"
                       >
-                        Close Listing
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Close Listing</span>
                       </button>
                     )}
-                    <Link
-                      href={detailHref}
-                      className="ml-auto text-xs font-extrabold text-[var(--primary)]"
-                    >
-                      View Details &rarr;
-                    </Link>
                   </div>
                 </div>
-              </div>
+              </article>
             )
           })}
         </div>

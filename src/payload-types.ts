@@ -325,6 +325,7 @@ export interface User {
   verificationExpiry?: string | null;
   moaSignedAt?: string | null;
   moaSignatureName?: string | null;
+  moaSignaturePng?: string | null;
   gcashNumber?: string | null;
   mayaNumber?: string | null;
   gcashName?: string | null;
@@ -1121,6 +1122,7 @@ export interface UsersSelect<T extends boolean = true> {
   verificationExpiry?: T;
   moaSignedAt?: T;
   moaSignatureName?: T;
+  moaSignaturePng?: T;
   gcashNumber?: T;
   mayaNumber?: T;
   gcashName?: T;

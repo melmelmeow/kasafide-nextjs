@@ -1,3 +1,4 @@
+﻿import { extractRelId, publishKasafideRealtime } from '../lib/realtime-bus'
 import type { CollectionConfig, Where } from 'payload'
 import { getReqUser, hasStaffReq, isAppStaff, isAppUser } from '../access/kasafideAccess'
 
@@ -28,6 +29,21 @@ export const Notifications: CollectionConfig = {
     },
     delete: isAppStaff,
   },
+  hooks: {
+    afterChange: [
+      ({ doc, operation }) => {
+        const recipientId = extractRelId(doc.recipient)
+        if (!recipientId) return
+        publishKasafideRealtime({
+          collection: 'notifications',
+          operation,
+          userIds: [recipientId],
+          docId: String(doc.id),
+          timestamp: Date.now(),
+        })
+      },
+    ],
+  },
   fields: [
     { name: 'recipient', type: 'relationship', relationTo: 'users', required: true, index: true },
     { name: 'title', type: 'text', required: true },
@@ -50,3 +66,4 @@ export const Notifications: CollectionConfig = {
   ],
   timestamps: true,
 }
+

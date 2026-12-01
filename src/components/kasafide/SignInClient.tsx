@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useState } from 'react'
 import Image from 'next/image'
@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { announceSessionChange } from '@/lib/app-session-browser'
 import { GoogleAuthButton } from './GoogleAuthButton'
 import { KasafideLogo } from './KasafideLogo'
+import { StarsBackground } from './StarsBackground'
 
 export function SignInClient() {
   const router = useRouter()
@@ -59,6 +60,7 @@ export function SignInClient() {
           className="object-cover opacity-25 blur-xl scale-110"
         />
         <div className="absolute inset-0 bg-gradient-to-br from-[var(--bg)]/90 via-[var(--surface)]/75 to-[var(--bg)]/90" />
+        <StarsBackground className="absolute inset-0" />
       </div>
 
       {/* Left Marketing Tagline (Desktop, preserved from signin.html) */}

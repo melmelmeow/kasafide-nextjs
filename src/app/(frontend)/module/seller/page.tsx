@@ -1,4 +1,4 @@
-import Link from 'next/link'
+﻿import Link from 'next/link'
 import { getPayloadClient } from '@/lib/payload'
 import { getCachedPublicMarketplace } from '@/lib/kasafide-data'
 import { requirePortalUser } from '@/lib/portal-guard'
@@ -39,6 +39,13 @@ export default async function SellerDashboardPage() {
   ])
 
   const activeCount = myActiveRes.totalDocs
+  const savedIds = (rawUser.savedListings ?? [])
+    .map((item: unknown) =>
+      typeof item === 'object' && item !== null && 'id' in item
+        ? String((item as { id: string | number }).id)
+        : String(item),
+    )
+    .filter(Boolean)
 
   return (
     <PortalShell
@@ -47,6 +54,7 @@ export default async function SellerDashboardPage() {
       notifications={notifications}
       unreadMessageCount={unreadMessageCount}
     >
+      <div className="mx-auto w-full max-w-6xl">
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-[var(--text)]">Seller Dashboard</h1>
@@ -131,7 +139,9 @@ export default async function SellerDashboardPage() {
         listings={marketplace.listings}
         barangays={marketplace.barangays}
         detailHrefPrefix="/module/buyer/listing"
+        savedIds={savedIds}
       />
+      </div>
     </PortalShell>
   )
 }

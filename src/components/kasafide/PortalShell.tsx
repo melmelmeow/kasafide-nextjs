@@ -1,6 +1,6 @@
-'use client'
+﻿'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { markAllNotificationsReadAction } from '@/app/actions/kasafide'
@@ -8,6 +8,7 @@ import { switchPortalModeAction } from '@/app/actions/portal'
 import { signOutInPlace } from '@/lib/app-session-browser'
 import type { PortalNotificationItem, PortalUserSummary } from '@/lib/portal-guard'
 import { KasafideLogo } from './KasafideLogo'
+import { StarsBackground } from './StarsBackground'
 import { GuidedTour, startGuidedTour } from './GuidedTour'
 import { Toaster } from './Toaster'
 import { withToast } from '@/lib/toast'
@@ -132,6 +133,7 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
       primary: [
         { id: 'dashboard', label: 'Dashboard', shortLabel: 'Dashboard', href: '/module/seller', icon: 'grid' },
         { id: 'listings', label: 'My Listings', shortLabel: 'Listings', href: '/module/seller/listings', icon: 'home' },
+        { id: 'saved', label: 'Saved Listings', shortLabel: 'Saved', href: '/module/seller/saved', icon: 'heart' },
         { id: 'post', label: 'Post Property', shortLabel: '+ Add', href: '/module/seller/post', icon: 'plus' },
         { id: 'viewing-requests', label: 'Inquiries & Viewings', shortLabel: 'Inquiries', href: '/module/seller/viewing-requests', icon: 'calendar' },
         { id: 'verification', label: 'Identity Verification', shortLabel: 'Verify', href: '/module/seller/verification', icon: 'shield' },
@@ -259,7 +261,8 @@ export function PortalShell({
   const initials = `${user.firstName?.[0] || ''}${user.lastName?.[0] || ''}`.toUpperCase() || 'K'
 
   return (
-    <div className="min-h-screen flex bg-[var(--bg)] text-[var(--text)]">
+    <div className="relative min-h-screen flex bg-[var(--bg)] text-[var(--text)]">
+      <StarsBackground className="fixed inset-0 z-0" />
       {/* ── Desktop Collapsible Hover Rail Sidebar (Preserved from sidebar.js) ── */}
       <aside className="hidden md:block kf-rail-slot relative z-40 shrink-0">
         <div className="kf-rail-panel fixed top-0 left-0 bottom-0 bg-[var(--sidebar-bg)] border-r border-black/20 flex flex-col py-5 px-3 overflow-x-hidden overflow-y-auto">
@@ -323,7 +326,7 @@ export function PortalShell({
       </aside>
 
       {/* ── Main Column ── */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
         {/* Topbar (Preserved from topbar.js) */}
         <header className="sticky top-0 z-30 h-15 px-4 sm:px-7 bg-[var(--surface)]/92 backdrop-blur-md border-b border-[var(--border)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">

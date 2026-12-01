@@ -1,3 +1,4 @@
+﻿import { extractRelId, publishKasafideRealtime } from '../lib/realtime-bus'
 import type { AccessResult, CollectionConfig } from 'payload'
 import { getReqUser, hasStaffReq, isAppStaff, isAppUser } from '../access/kasafideAccess'
 
@@ -41,6 +42,21 @@ export const Messages: CollectionConfig = {
         return { ...originalDoc, read: data?.read ?? originalDoc.read }
       },
     ],
+    afterChange: [
+      ({ doc, operation }) => {
+        const senderId = extractRelId(doc.sender)
+        const recipientId = extractRelId(doc.recipient)
+        const userIds = [senderId, recipientId].filter(Boolean)
+        if (doc.messageType === 'support') userIds.push('*staff*')
+        publishKasafideRealtime({
+          collection: 'messages',
+          operation,
+          userIds,
+          docId: String(doc.id),
+          timestamp: Date.now(),
+        })
+      },
+    ],
   },
   fields: [
     { name: 'sender', type: 'relationship', relationTo: 'users', required: true, index: true },
@@ -78,3 +94,4 @@ export const Messages: CollectionConfig = {
   ],
   timestamps: true,
 }
+

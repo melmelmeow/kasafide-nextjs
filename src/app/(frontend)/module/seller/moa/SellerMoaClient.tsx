@@ -1,53 +1,92 @@
-'use client'
+﻿'use client'
 
-import { useState, useTransition } from 'react'
+import { useCallback, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import { PenTool } from 'lucide-react'
 import { signSellerMoaAction } from '@/app/actions/kasafide'
 import { MoaDocument, formatMoaDate } from '@/components/kasafide/MoaDocument'
+import { SignaturePad, type SignatureResult } from '@/components/kasafide/SignaturePad'
 import { withToast } from '@/lib/toast'
 
 export function SellerMoaClient({
   fullName,
   signedAt,
   signatureName,
+  savedSignaturePng = null,
 }: {
   fullName: string
   signedAt: string | null
   signatureName: string
+  savedSignaturePng?: string | null
 }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [typedName, setTypedName] = useState(signatureName || fullName)
+  const [signatureData, setSignatureData] = useState<SignatureResult | null>(null)
   const [agreed, setAgreed] = useState(false)
+  const [isReSigning, setIsReSigning] = useState(false)
+
+  const handleSignatureChange = useCallback((result: SignatureResult | null) => {
+    setSignatureData(result)
+    if (result?.method === 'type' && result.name?.trim()) {
+      setTypedName(result.name.trim())
+    }
+  }, [])
+
+  const showSigningBox = !signedAt || isReSigning
+  const activeSignaturePng = signatureData?.png ?? savedSignaturePng ?? null
+  const canSubmit = agreed && typedName.trim().length >= 3 && Boolean(signatureData?.png)
 
   return (
-    <div className="space-y-5 w-full">
+    <article className="mx-auto w-full max-w-6xl space-y-6">
       {signedAt ? (
-        <div className="rounded-2xl border border-[var(--success)]/40 bg-[var(--success)]/10 p-5 flex gap-3">
-          <div className="text-[var(--success)] text-xl">✓</div>
-          <div>
-            <div className="font-extrabold text-[var(--text)]">MOA Successfully Signed</div>
-            <div className="text-sm text-[var(--text-soft)]">
-              You signed this Memorandum of Agreement on <strong>{formatMoaDate(signedAt)}</strong>. A copy is
-              kept on record by Kasafide. You can review the full document below.
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--success)]/40 bg-[var(--success)]/10 p-5">
+          <div className="flex items-start gap-3">
+            <span className="text-xl font-bold text-[var(--success)]">✓</span>
+            <div>
+              <div className="font-extrabold text-[var(--text)]">MOA Successfully Signed</div>
+              <p className="mt-0.5 text-sm text-[var(--text-soft)]">
+                Signed on <strong>{formatMoaDate(signedAt)}</strong> by{' '}
+                <strong>{signatureName || fullName}</strong>.
+              </p>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setIsReSigning((prev) => !prev)}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-extrabold text-[var(--text)] transition hover:border-[var(--primary)]"
+          >
+            <PenTool className="h-3.5 w-3.5 text-[var(--primary)]" />
+            {isReSigning ? 'Close Form' : 'Re-sign'}
+          </button>
         </div>
       ) : (
         <div className="rounded-2xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-5">
           <div className="font-extrabold text-[var(--text)]">Signature Required</div>
-          <div className="text-sm text-[var(--text-soft)]">
-            Please read the entire Memorandum of Agreement below. You must sign it before you can post a
-            property on Kasafide.
-          </div>
+          <p className="mt-0.5 text-sm text-[var(--text-soft)]">
+            Read the Memorandum of Agreement below and sign before posting a property on Kasafide.
+          </p>
         </div>
       )}
 
-      <MoaDocument signedAt={signedAt} signerName={signatureName} />
+      <MoaDocument
+        signedAt={signedAt}
+        signerName={typedName || signatureName}
+        signaturePng={activeSignaturePng}
+        scrollable={false}
+      />
 
-      {!signedAt && (
-        <div data-tour="moa-sign" className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4">
-          <label className="flex items-start gap-3 text-sm cursor-pointer">
+      {showSigningBox && (
+        <section
+          data-tour="moa-sign"
+          className="w-full space-y-5 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6"
+        >
+          <h2 className="text-base font-extrabold text-[var(--text)]">
+            {signedAt ? 'Update MOA Signature' : 'Sign Memorandum of Agreement'}
+          </h2>
+
+          <label className="flex cursor-pointer items-start gap-3 text-sm text-[var(--text-soft)]">
             <input
               type="checkbox"
               checked={agreed}
@@ -55,33 +94,53 @@ export function SellerMoaClient({
               className="mt-1 accent-[var(--primary)]"
             />
             <span>
-              I have fully read and understood this Memorandum of Agreement and I agree to be bound by its terms.
+              I have read and understood this Memorandum of Agreement and agree to its terms.
             </span>
           </label>
+
           <div>
-            <label className="block text-xs font-bold mb-1.5">Type your full legal name to sign</label>
+            <label className="mb-1.5 block text-xs font-bold text-[var(--text)]">
+              Full legal name
+            </label>
             <input
               type="text"
               value={typedName}
               onChange={(e) => setTypedName(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] font-bold text-sm"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-sm font-bold text-[var(--text)]"
             />
           </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-[var(--text)]">E-Signature</label>
+            <SignaturePad
+              defaultMethod="draw"
+              signerName={typedName}
+              onChange={handleSignatureChange}
+            />
+          </div>
+
           <button
             type="button"
-            disabled={isPending || !agreed || typedName.trim().length < 3}
+            disabled={isPending || !canSubmit}
             onClick={() => {
               startTransition(async () => {
-                const res = await withToast(signSellerMoaAction(typedName))
-                if (res.ok) router.refresh()
+                const res = await withToast(
+                  signSellerMoaAction(typedName, signatureData?.png ?? null),
+                )
+                if (res.ok) {
+                  setIsReSigning(false)
+                  setSignatureData(null)
+                  setAgreed(false)
+                  router.refresh()
+                }
               })
             }}
-            className="px-6 py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="cursor-pointer rounded-xl bg-[var(--primary)] px-6 py-3 text-sm font-extrabold text-[var(--on-primary)] transition disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isPending ? 'Signing…' : 'Sign MOA'}
+            {isPending ? 'Saving…' : signedAt ? 'Update MOA Signature' : 'Sign MOA'}
           </button>
-        </div>
+        </section>
       )}
-    </div>
+    </article>
   )
 }

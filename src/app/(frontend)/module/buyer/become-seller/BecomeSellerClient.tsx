@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { Heart, IdCard, MessageCircle, Receipt, Store } from 'lucide-react'
 import { upgradeToSellerAction } from '@/app/actions/portal'
 import { MoaDocument } from '@/components/kasafide/MoaDocument'
+import { SignaturePad } from '@/components/kasafide/SignaturePad'
 import { withToast } from '@/lib/toast'
 
 const KEEPS = [
@@ -29,6 +30,9 @@ export function BecomeSellerClient({
   const [isPending, startTransition] = useTransition()
   const [agreed, setAgreed] = useState(false)
   const [name, setName] = useState(fullName)
+  const [signatureDataUrl, setSignatureDataUrl] = useState<string | null>(null)
+
+  const canSign = agreed && name.trim().length >= 3 && Boolean(signatureDataUrl)
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
@@ -44,7 +48,9 @@ export function BecomeSellerClient({
         </div>
 
         <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)] mb-3">You keep</div>
+          <div className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)] mb-3">
+            You keep
+          </div>
           <ul className="space-y-2">
             {KEEPS.map((k) => (
               <li key={k.text} className="flex items-center gap-2.5 text-sm">
@@ -58,9 +64,13 @@ export function BecomeSellerClient({
         </div>
 
         <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)] mb-3">After upgrading</div>
+          <div className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)] mb-3">
+            After upgrading
+          </div>
           <ol className="space-y-2 list-decimal pl-5 text-sm text-[var(--text-soft)]">
-            {accountStatus !== 'verified' && <li>Finish identity verification (sellers must be verified)</li>}
+            {accountStatus !== 'verified' && (
+              <li>Finish identity verification (sellers must be verified)</li>
+            )}
             {NEXT.map((n) => (
               <li key={n}>{n}</li>
             ))}
@@ -87,8 +97,9 @@ export function BecomeSellerClient({
               I have fully read and understood this Memorandum of Agreement and I agree to be bound by its terms.
             </span>
           </label>
+
           <div>
-            <label className="block text-xs font-bold mb-1.5">Type your full legal name to sign</label>
+            <label className="block text-xs font-bold mb-1.5">Type your full legal name</label>
             <input
               type="text"
               value={name}
@@ -96,14 +107,18 @@ export function BecomeSellerClient({
               className="w-full px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] font-bold text-sm"
             />
           </div>
+
+          <div>
+            <label className="block text-xs font-bold mb-1.5">Draw your e-signature</label>
+            <SignaturePad onChange={setSignatureDataUrl} />
+          </div>
+
           <button
             type="button"
-            disabled={isPending || !agreed || name.trim().length < 3}
+            disabled={isPending || !canSign}
             onClick={() =>
               startTransition(async () => {
                 const res = await withToast(upgradeToSellerAction({ signatureName: name, agreed }))
-                // Full page load: the whole portal (nav, role badge) changes to the seller one.
-                // The seller guide should open next, even if the buyer guide was closed this session.
                 if (res.ok) {
                   sessionStorage.removeItem('kf-guide-done')
                   sessionStorage.removeItem('kf-tour')

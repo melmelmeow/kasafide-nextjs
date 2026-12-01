@@ -1,6 +1,6 @@
-import { requirePortalUser } from '@/lib/portal-guard'
+﻿import { requirePortalUser } from '@/lib/portal-guard'
 import { PortalShell } from '@/components/kasafide/PortalShell'
-import { IdentityVerificationForm } from '@/components/kasafide/ProfileSettingsForms'
+import { IdentityVerificationForm } from '@/components/kasafide/IdentityVerificationForm'
 
 export default async function SellerVerificationPage() {
   const { user, notifications, unreadMessageCount } = await requirePortalUser([
@@ -16,15 +16,23 @@ export default async function SellerVerificationPage() {
       notifications={notifications}
       unreadMessageCount={unreadMessageCount}
     >
-      <div className="mb-6">
-        <h1 className="text-2xl sm:text-3xl font-black text-[var(--text)]">
-          Seller Identity Verification
-        </h1>
-        <p className="text-sm text-[var(--text-muted)] mt-1">
-          Submit your valid government ID and live selfie so a Kasafide administrator can verify your landowner account.
-        </p>
+      <div className="mx-auto w-full max-w-6xl py-2">
+        <div className="text-center mb-6">
+          <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-muted)] mb-1">
+            Seller Account
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black text-[var(--text)]">
+            Seller identity verification
+          </h1>
+          <p className="text-sm text-[var(--text-muted)] mt-1 max-w-2xl mx-auto">
+            A Kasafide administrator compares your government ID, live selfie and account details by hand. Clear photos and exact details prevent a second review.
+          </p>
+        </div>
+        <IdentityVerificationForm
+          currentStatus={user.accountStatus}
+          phoneVerified={Boolean(user.phone)}
+        />
       </div>
-      <IdentityVerificationForm currentStatus={user.accountStatus} />
     </PortalShell>
   )
 }

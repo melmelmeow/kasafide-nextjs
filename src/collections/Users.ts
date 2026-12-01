@@ -1,4 +1,4 @@
-import type { AccessResult, CollectionConfig } from 'payload'
+﻿import type { AccessResult, CollectionConfig } from 'payload'
 import {
   getReqUser,
   hasStaffReq,
@@ -247,6 +247,11 @@ export const Users: CollectionConfig = {
       access: { read: isSelfOrStaffField },
     },
     {
+      name: 'moaSignaturePng',
+      type: 'textarea',
+      access: { read: isSelfOrStaffField },
+    },
+    {
       type: 'row',
       fields: [
         {
@@ -320,3 +325,5 @@ export const Users: CollectionConfig = {
   ],
   timestamps: true,
 }
+
+

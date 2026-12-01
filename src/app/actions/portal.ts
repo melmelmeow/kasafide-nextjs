@@ -1,4 +1,4 @@
-'use server'
+﻿'use server'
 
 /**
  * Server actions for: seller payment accounts, in-chat payment requests and paying them,
@@ -53,9 +53,9 @@ function folderFor(role?: string | null) {
   return role === 'seller' ? 'seller' : role === 'admin' ? 'admin' : isStaff(role) ? 'super-admin' : 'buyer'
 }
 
-// ── Seller payment accounts ─────────────────────────────────────────────────
+// â”€â”€ Seller payment accounts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-/** "0917 123 4567", "+63 917…", "917…" → "09171234567"; '' when blank; null when not a PH mobile. */
+/** "0917 123 4567", "+63 917â€¦", "917â€¦" â†’ "09171234567"; '' when blank; null when not a PH mobile. */
 function normalizeMobile(raw: string): string | null {
   const digits = String(raw || '').replace(/\D/g, '')
   if (!digits) return ''
@@ -118,7 +118,7 @@ export async function savePayoutAccountsAction(input: {
   return { ok: true, message: 'Payout settings saved. Buyers will see them when they pay your requests.' }
 }
 
-// ── In-chat payment request (seller → buyer) ─────────────────────────────────
+// â”€â”€ In-chat payment request (seller â†’ buyer) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export async function requestPaymentAction(input: {
   recipientId: string
@@ -141,7 +141,7 @@ export async function requestPaymentAction(input: {
   if (!user.ewalletNumber && !user.bankAccountNumber) {
     return {
       ok: false,
-      error: 'Add your e-wallet or bank account in Payments → Payout Settings first, so the buyer knows where to pay.',
+      error: 'Add your e-wallet or bank account in Payments â†’ Payout Settings first, so the buyer knows where to pay.',
     }
   }
 
@@ -174,7 +174,7 @@ export async function requestPaymentAction(input: {
   await notify(
     input.recipientId,
     'New payment request',
-    `${user.fullName} sent a ${PAY_TYPE_LABEL[input.paymentType].toLowerCase()} request of ₱${amount.toLocaleString('en-PH')} for ${listing.title}.`,
+    `${user.fullName} sent a ${PAY_TYPE_LABEL[input.paymentType].toLowerCase()} request of â‚±${amount.toLocaleString('en-PH')} for ${listing.title}.`,
     'payment',
     `/module/buyer/messages?thread=${user.id}`,
   )
@@ -182,7 +182,7 @@ export async function requestPaymentAction(input: {
   return { ok: true, message: 'Payment request sent to the chat.' }
 }
 
-// ── Paying a request (buyer) ─────────────────────────────────────────────────
+// â”€â”€ Paying a request (buyer) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export async function payRequestAction(input: {
   messageId: string
@@ -274,8 +274,8 @@ export async function payRequestAction(input: {
 
   await notify(
     seller.id,
-    'Payment received — please confirm',
-    `${user.fullName} paid ₱${Number(msg.requestedAmount).toLocaleString('en-PH')} via ${isBank ? `bank transfer (${methodLabel})` : methodLabel} (ref ${reference}). Check your account, then confirm it in Payments.`,
+    'Payment received â€” please confirm',
+    `${user.fullName} paid â‚±${Number(msg.requestedAmount).toLocaleString('en-PH')} via ${isBank ? `bank transfer (${methodLabel})` : methodLabel} (ref ${reference}). Check your account, then confirm it in Payments.`,
     'payment',
     '/module/seller/payments',
   )
@@ -283,9 +283,9 @@ export async function payRequestAction(input: {
   return { ok: true, message: 'Payment sent! The seller will confirm once it reaches their account.' }
 }
 
-// ── Live agent (member ↔ admins) ─────────────────────────────────────────────
+// â”€â”€ Live agent (member â†” admins) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-/** A member writes to Kasafide support. Any admin can answer from Admin → Live Support. */
+/** A member writes to Kasafide support. Any admin can answer from Admin â†’ Live Support. */
 export async function contactSupportAction(input: { body: string }): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
   if (!user) return { ok: false, error: 'Please sign in so an admin can reply to you.' }
@@ -360,7 +360,7 @@ export async function replySupportAction(input: { memberId: string; body: string
   return { ok: true, message: 'Reply sent.' }
 }
 
-// ── First-time guide ─────────────────────────────────────────────────────────
+// â”€â”€ First-time guide â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export async function completeOnboardingAction(): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
@@ -376,9 +376,9 @@ export async function completeOnboardingAction(): Promise<ActionResult> {
   return { ok: true }
 }
 
-// ── Buyer → Seller upgrade ───────────────────────────────────────────────────
+// â”€â”€ Buyer â†’ Seller upgrade â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-export async function upgradeToSellerAction(input: { signatureName: string; agreed: boolean }): Promise<ActionResult> {
+export async function upgradeToSellerAction(input: { signatureName: string; signaturePng?: string | null; agreed: boolean }): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
   if (!user) return { ok: false, error: 'Please sign in first.' }
   if (user.role !== 'buyer') return { ok: false, error: 'Only buyer accounts can be upgraded.' }
@@ -398,6 +398,7 @@ export async function upgradeToSellerAction(input: { signatureName: string; agre
       role: 'seller',
       moaSignatureName: name,
       moaSignedAt: new Date().toISOString(),
+      ...(typeof input.signaturePng === 'string' && input.signaturePng.startsWith('data:image/') ? { moaSignaturePng: input.signaturePng } : {}),
       onboardingCompletedAt: null,
     },
   })
@@ -409,7 +410,7 @@ export async function upgradeToSellerAction(input: { signatureName: string; agre
         actorName: user.fullName,
         actorEmail: user.email,
         actorRole: 'buyer',
-        action: 'Upgraded account: Buyer → Seller',
+        action: 'Upgraded account: Buyer â†’ Seller',
         status: 'success',
         details: `MOA signed as "${name}"`,
       },
@@ -453,3 +454,4 @@ export async function switchPortalModeAction(
     slug: targetMode === 'buyer' ? '/module/buyer' : '/module/seller',
   }
 }
+

@@ -1,4 +1,4 @@
-import { requirePortalUser } from '@/lib/portal-guard'
+﻿import { requirePortalUser } from '@/lib/portal-guard'
 import { PortalShell } from '@/components/kasafide/PortalShell'
 import { SellerMoaClient } from './SellerMoaClient'
 
@@ -16,7 +16,7 @@ export default async function SellerMoaPage() {
       notifications={notifications}
       unreadMessageCount={unreadMessageCount}
     >
-      <div className="mb-6">
+      <div className="mx-auto mb-6 w-full max-w-6xl text-center">
         <h1 className="text-2xl sm:text-3xl font-black text-[var(--text)]">
           Memorandum of Agreement
         </h1>
@@ -28,6 +28,7 @@ export default async function SellerMoaPage() {
         fullName={user.fullName}
         signedAt={user.moaSignedAt}
         signatureName={user.moaSignatureName}
+        savedSignaturePng={user.moaSignaturePng}
       />
     </PortalShell>
   )

@@ -83,14 +83,24 @@ export function formatMoaDate(d: string | null | undefined) {
 export function MoaDocument({
   signedAt,
   signerName,
-  scrollable = true,
+  signaturePng,
+  scrollable = false,
 }: {
   signedAt?: string | null
   signerName?: string
+  signaturePng?: string | null
   scrollable?: boolean
 }) {
+  const showSignatures = Boolean(signedAt || signaturePng || signerName)
+  const displayDate = signedAt
+    ? formatMoaDate(signedAt)
+    : formatMoaDate(new Date().toISOString())
+
   return (
-    <div data-tour="moa-doc" className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+    <div
+      data-tour="moa-doc"
+      className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden"
+    >
       <div className="flex items-center gap-3 px-6 py-5 border-b border-[var(--border)] bg-[var(--surface-soft)]">
         <div className="w-11 h-11 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0">
           <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -106,7 +116,7 @@ export function MoaDocument({
         </div>
       </div>
 
-      <div className={`px-6 py-5 space-y-5 ${scrollable ? 'max-h-[420px] overflow-y-auto' : ''}`}>
+      <div className={`px-6 py-6 space-y-6 ${scrollable ? 'max-h-[420px] overflow-y-auto' : ''}`}>
         {MOA_SECTIONS.map((s) => (
           <section key={s.title}>
             <h3 className="text-xs font-black tracking-wider text-[var(--primary)] mb-2">{s.title}</h3>
@@ -126,23 +136,44 @@ export function MoaDocument({
         ))}
       </div>
 
-      {signedAt && (
+      {showSignatures && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 px-6 py-6 border-t border-[var(--border)]">
-          {[
-            { name: 'Kasafide Platform', label: 'Authorized Representative' },
-            { name: signerName || '—', label: 'Seller / Property Owner' },
-          ].map((sig) => (
-            <div key={sig.label} className="text-center">
-              <div className="font-extrabold text-sm text-[var(--text)] italic">{sig.name}</div>
-              <div className="h-px bg-[var(--text-muted)]/50 my-2" />
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                {sig.label}
-              </div>
-              <div className="text-[11px] text-[var(--text-muted)] mt-0.5">Date: {formatMoaDate(signedAt)}</div>
+          <div className="flex flex-col justify-end text-center">
+            <div className="flex h-14 items-end justify-center">
+              <span className="font-extrabold text-sm text-[var(--text)] italic">
+                Kasafide Platform
+              </span>
             </div>
-          ))}
+            <div className="h-px bg-[var(--text-muted)]/50 my-2" />
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              Authorized Representative
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)] mt-0.5">Date: {displayDate}</div>
+          </div>
+
+          <div className="flex flex-col justify-end text-center">
+            <div className="flex h-14 flex-col items-center justify-end">
+              {signaturePng && (
+                <img
+                  src={signaturePng}
+                  alt={`${signerName || 'Seller'} signature`}
+                  className="max-h-12 max-w-[200px] object-contain"
+                />
+              )}
+              <span className="font-extrabold text-sm text-[var(--text)] italic">
+                {signerName || '—'}
+              </span>
+            </div>
+            <div className="h-px bg-[var(--text-muted)]/50 my-2" />
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              Seller / Property Owner
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)] mt-0.5">Date: {displayDate}</div>
+          </div>
         </div>
       )}
     </div>
   )
 }
+
+
