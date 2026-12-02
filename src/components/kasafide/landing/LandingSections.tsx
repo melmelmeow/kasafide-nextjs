@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 // The landing page from LhennaV/Kasafide (public/index.html + assets/js/index.js), ported to TSX
 // one section at a time with the same markup and class names, so landing.css (the original
@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { KasafideLogo } from '../KasafideLogo'
+import { StarsBackground } from '../StarsBackground'
 import type { BarangayPinView, ListingCardView } from '@/lib/kasafide-data'
 import { LandingPropertyCarousel } from './LandingPropertyCarousel'
 import './landing.css'
@@ -1022,49 +1023,162 @@ function StepPreview({ name }: { name: string }) {
 }
 
 function HowItWorks() {
-  const [ref, visible] = useReveal<HTMLElement>()
-  const stepsRef = useRef<HTMLDivElement>(null)
-  const pathRef = useRef<SVGPathElement>(null)
-  useCurvedSpine(stepsRef, pathRef)
+  const [activeStep, setActiveStep] = useState(0)
+  const current = steps[activeStep] || steps[0]
 
   return (
-    <section id="how-it-works" className={`section reveal-section${visible ? ' in-view' : ''}`} ref={ref}>
-      <span className="section-label">How It Works</span>
-      <h2 className="section-title">Simple Steps to Your Next Home</h2>
-      <p className="section-sub">Get started in minutes — no complicated process</p>
-      <div className="how-steps" ref={stepsRef}>
-        <svg className="tl-spine" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="tl-spine-fade" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" style={{ stopColor: 'rgb(var(--primary-rgb) / 0)' }} />
-              <stop offset="0.09" style={{ stopColor: 'rgb(var(--primary-rgb) / 0.34)' }} />
-              <stop offset="0.91" style={{ stopColor: 'rgb(var(--primary-rgb) / 0.34)' }} />
-              <stop offset="1" style={{ stopColor: 'rgb(var(--primary-rgb) / 0)' }} />
-            </linearGradient>
-          </defs>
-          <path className="tl-spine-path" ref={pathRef} fill="none" />
-        </svg>
-        {steps.map((s, i) => (
-          <div key={s.num} className={`how-step tl-step${i % 2 ? ' tl-flip' : ''}`}>
-            <div className="tl-preview">
-              <StepPreview name={s.screen} />
-            </div>
-            <div className="tl-dot" aria-hidden="true" />
-            <div className="tl-text">
-              <div className="tl-head">
-                <span className="tl-num">{s.num}</span>
-                <span className="tl-label">{s.label}</span>
+    <section
+      id="how-it-works"
+      className="relative py-20 sm:py-24 px-4 sm:px-6 bg-[var(--bg)] text-[var(--text)] overflow-hidden"
+    >
+      <StarsBackground className="absolute inset-0 z-0" />
+
+      <div className="relative z-10 mx-auto w-full max-w-6xl">
+        {/* Section Header */}
+        <div className="text-center max-w-2xl mx-auto mb-12">
+          <span className="inline-block px-3.5 py-1 rounded-full bg-[var(--primary)]/12 text-[var(--primary)] text-[11px] font-extrabold uppercase tracking-wider mb-3">
+            How It Works
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-[var(--text)]">
+            Simple Steps to Your Next Home
+          </h2>
+          <p className="text-sm sm:text-base text-[var(--text-muted)] mt-2.5">
+            Get started in minutes across Sta. Maria, Bulacan — verified, transparent, and built for trust.
+          </p>
+        </div>
+
+        {/* Interactive Step Selector Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
+          {steps.map((s, index) => {
+            const isActive = index === activeStep
+            return (
+              <button
+                key={s.num}
+                type="button"
+                onClick={() => setActiveStep(index)}
+                className={`text-left rounded-2xl border p-4 transition cursor-pointer ${
+                  isActive
+                    ? 'border-[var(--primary)] bg-[var(--surface)] shadow-md ring-2 ring-[var(--primary)]/20'
+                    : 'border-[var(--border)] bg-[var(--surface)]/80 hover:border-[var(--primary)]/50'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <span
+                    className={`text-xs font-black px-2.5 py-0.5 rounded-full ${
+                      isActive
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                        : 'bg-[var(--surface-soft)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {s.num}
+                  </span>
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
+                    {s.label}
+                  </span>
+                </div>
+                <div className="text-sm font-extrabold text-[var(--text)] line-clamp-1">
+                  {s.title}
+                </div>
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Active Step Spotlight Card + All 4 Steps Overview */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          {/* Left: Step List */}
+          <div className="lg:col-span-6 flex flex-col gap-3">
+            {steps.map((s, index) => {
+              const isActive = index === activeStep
+              return (
+                <div
+                  key={s.num}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setActiveStep(index)}
+                  onKeyDown={onEnter(() => setActiveStep(index))}
+                  className={`rounded-3xl border p-5 transition cursor-pointer ${
+                    isActive
+                      ? 'border-[var(--primary)] bg-[var(--surface)] shadow-sm'
+                      : 'border-[var(--border)] bg-[var(--surface)]/75 hover:border-[var(--primary)]/45'
+                  }`}
+                >
+                  <div className="flex items-start gap-4">
+                    <div
+                      className={`w-10 h-10 rounded-2xl shrink-0 flex items-center justify-center text-xs font-black ${
+                        isActive
+                          ? 'bg-[#FF8A65] text-[#2B1B3D]'
+                          : 'bg-[var(--primary)]/12 text-[var(--primary)]'
+                      }`}
+                    >
+                      {s.num}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--primary)]">
+                        {s.label}
+                      </div>
+                      <h3 className="text-base font-extrabold text-[var(--text)] mt-0.5">
+                        {s.title}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1 leading-relaxed">
+                        {s.desc}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          {/* Right: Interactive UI Window Preview */}
+          <div className="lg:col-span-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 shadow-sm flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between gap-2 pb-4 mb-5 border-b border-[var(--border)]">
+                <div>
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--primary)]">
+                    Step {current.num} &middot; {current.label}
+                  </span>
+                  <h3 className="text-xl font-black text-[var(--text)] mt-0.5">
+                    {current.title}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {steps.map((st, idx) => (
+                    <button
+                      key={st.num}
+                      type="button"
+                      aria-label={`View step ${st.num}`}
+                      onClick={() => setActiveStep(idx)}
+                      className={`h-2.5 rounded-full transition-all cursor-pointer ${
+                        idx === activeStep
+                          ? 'w-7 bg-[var(--primary)]'
+                          : 'w-2.5 bg-[var(--border)] hover:bg-[var(--text-muted)]'
+                      }`}
+                    />
+                  ))}
+                </div>
               </div>
-              <h3 className="tl-title">{s.title}</h3>
-              <p className="tl-desc">{s.desc}</p>
+
+              <StepPreview name={current.screen} />
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-[var(--text-muted)]">
+                Every seller is ID-checked &amp; every listing is reviewed before going live.
+              </p>
+              <a
+                href="/auth/signup"
+                className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold hover:opacity-95 transition"
+              >
+                Get Started &rarr;
+              </a>
             </div>
           </div>
-        ))}
+        </div>
       </div>
     </section>
   )
 }
-
 // ── Trust ──────────────────────────────────────────────────────────────────────
 
 function TrustBanner() {

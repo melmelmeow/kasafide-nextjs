@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { GlassButton } from '@/components/kasafide/GlassButton'
 import { createClient } from '@/lib/supabase/client'
 
 export function GoogleAuthButton({
@@ -44,10 +44,10 @@ export function GoogleAuthButton({
 
   return (
     <div className="w-full flex flex-col items-center gap-2">
-      <Button
+      <GlassButton
         type="button"
-        variant="outline"
-        className={`w-full py-5 text-sm font-semibold flex items-center justify-center gap-3 border-[var(--border)] bg-[var(--surface-soft)] hover:bg-[var(--surface)] text-[var(--text)] transition-all ${className ?? ''}`}
+        variant="secondary"
+        className={`w-full py-3 gap-3 ${className ?? ''}`}
         onClick={handleGoogleAuth}
         disabled={loading}
       >
@@ -70,7 +70,7 @@ export function GoogleAuthButton({
           />
         </svg>
         <span>{loading ? 'Connecting to Google...' : label}</span>
-      </Button>
+      </GlassButton>
 
       {errorMsg && (
         <p className="text-xs text-[var(--danger)] text-center mt-1">

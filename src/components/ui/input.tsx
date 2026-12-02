@@ -1,24 +1,26 @@
-import * as React from "react"
-import { cn } from "@/lib/utils"
+import * as React from 'react'
 
-export interface InputProps
-  extends React.InputHTMLAttributes<HTMLInputElement> {}
+export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, ...props }, ref) => {
+  ({ className = '', type, ...props }, ref) => {
     return (
       <input
         type={type}
-        className={cn(
-          "flex h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
-          className
-        )}
         ref={ref}
+        className={[
+          'flex h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm text-[var(--text)]',
+          'placeholder:text-[var(--text-muted)] shadow-2xs transition-[color,border-color,box-shadow] duration-150 outline-none',
+          'hover:border-[var(--primary)]/50',
+          'focus-visible:border-[var(--primary)] focus-visible:ring-[3px] focus-visible:ring-[var(--primary)]/25 focus-visible:shadow-[0_0_16px_-2px_color-mix(in_srgb,var(--primary)_32%,transparent)]',
+          'disabled:cursor-not-allowed disabled:opacity-50',
+          className,
+        ].join(' ')}
         {...props}
       />
     )
   }
 )
-Input.displayName = "Input"
+Input.displayName = 'Input'
 
 export { Input }

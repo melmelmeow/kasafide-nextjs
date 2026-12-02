@@ -1,12 +1,19 @@
-﻿'use client'
+'use client'
 
-import { useState } from 'react'
+import { useState , useRef} from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { announceSessionChange } from '@/lib/app-session-browser'
 import { GoogleAuthButton } from './GoogleAuthButton'
+import { DynamicWeightText } from './DynamicWeightText'
+import { GlassButton } from './GlassButton'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { KasafideLogo } from './KasafideLogo'
+import { SlowAmbientGlow } from './SlowAmbientGlow'
+import { FlashEntrain } from './FlashEntrain'
+import { ShaderBackground } from './ShaderBackground'
 import { StarsBackground } from './StarsBackground'
 
 export function SignInClient() {
@@ -60,7 +67,10 @@ export function SignInClient() {
           className="object-cover opacity-25 blur-xl scale-110"
         />
         <div className="absolute inset-0 bg-gradient-to-br from-[var(--bg)]/90 via-[var(--surface)]/75 to-[var(--bg)]/90" />
+        <SlowAmbientGlow className="absolute inset-0" />
         <StarsBackground className="absolute inset-0" />
+        <ShaderBackground className="absolute inset-0 opacity-75" />
+        <FlashEntrain className="absolute inset-0" />
       </div>
 
       {/* Left Marketing Tagline (Desktop, preserved from signin.html) */}
@@ -68,7 +78,7 @@ export function SignInClient() {
         <h2 className="text-4xl font-black leading-tight text-[var(--text)] mb-4">
           No hidden listings.
           <br />
-          <span className="text-[var(--primary)]">No unverified sellers.</span>
+          <span className="text-[var(--primary)]"><DynamicWeightText text="No unverified sellers." minWeight={400} maxWeight={900} sigma={100} /></span>
         </h2>
         <p className="text-sm text-[var(--text-soft)] leading-relaxed">
           Kasafide connects buyers and renters with verified property owners across all 24 barangays of Sta. Maria, Bulacan.
@@ -85,7 +95,7 @@ export function SignInClient() {
           <span>Kasafide</span>
         </Link>
 
-        <h1 className="text-2xl font-black text-center text-[var(--text)] mb-1">Welcome Back</h1>
+        <h1 className="text-2xl font-black text-center text-[var(--text)] mb-1"><DynamicWeightText text="Welcome Back" minWeight={450} maxWeight={900} sigma={80} /></h1>
         <p className="text-xs sm:text-sm text-center text-[var(--text-muted)] mb-4">
           Sign in to continue to Kasafide
         </p>
@@ -98,27 +108,34 @@ export function SignInClient() {
 
         <form onSubmit={submitCredentials} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-[var(--text)] mb-1.5">Email</label>
-            <input
+            <Label htmlFor="signin-email" className="block mb-1.5">Email</Label>
+            <Input
               type="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                const v = e.target.value
+                setEmail(v)
+              }}
+              id="signin-email"
               placeholder="Enter your email"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[var(--text)] mb-1.5">Password</label>
+            <Label htmlFor="signin-password" className="block mb-1.5">Password</Label>
             <div className="relative">
-              <input
+              <Input
                 type={showPw ? 'text' : 'password'}
                 required
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  const v = e.target.value
+                  setPassword(v)
+                }}
+                id="signin-password"
                 placeholder="Enter your password"
-                className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)]"
+                className="pr-10"
               />
               <button
                 type="button"
@@ -138,14 +155,13 @@ export function SignInClient() {
               </Link>
             </div>
           </div>
-
-          <button
+<GlassButton
             type="submit"
             disabled={busy}
             className="w-full py-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-extrabold text-sm transition cursor-pointer disabled:opacity-60"
           >
             {busy ? 'Signing in…' : 'Sign in'}
-          </button>
+          </GlassButton>
         </form>
 
         <div className="flex items-center gap-3 my-4">

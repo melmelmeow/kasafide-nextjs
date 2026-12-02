@@ -1,12 +1,20 @@
-﻿'use client'
+'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState , useRef} from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { announceSessionChange } from '@/lib/app-session-browser'
 import { GoogleAuthButton } from './GoogleAuthButton'
+import { DynamicWeightText } from './DynamicWeightText'
+import { GlassButton } from './GlassButton'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { KasafideLogo } from './KasafideLogo'
+import { SlowAmbientGlow } from './SlowAmbientGlow'
+import { FlashEntrain } from './FlashEntrain'
+import { ShaderBackground } from './ShaderBackground'
 import { StarsBackground } from './StarsBackground'
 
 export function SignUpClient() {
@@ -88,7 +96,8 @@ export function SignUpClient() {
           className="object-cover opacity-25 blur-xl scale-110"
         />
         <div className="absolute inset-0 bg-gradient-to-br from-[var(--bg)]/90 via-[var(--surface)]/75 to-[var(--bg)]/90" />
-              <StarsBackground className="absolute inset-0" />
+              <SlowAmbientGlow className="absolute inset-0" />
+        <StarsBackground className="absolute inset-0" />`n        <ShaderBackground className="absolute inset-0 opacity-75" />`n        <FlashEntrain className="absolute inset-0" />
       </div>
 
       {/* Left Tagline (Preserved from signup.html) */}
@@ -96,7 +105,7 @@ export function SignUpClient() {
         <h2 className="text-4xl font-black leading-tight text-[var(--text)] mb-4">
           Find your home,
           <br />
-          <span className="text-[var(--primary)]">the verified way.</span>
+          <span className="text-[var(--primary)]"><DynamicWeightText text="the verified way." minWeight={400} maxWeight={900} sigma={100} /></span>
         </h2>
         <p className="text-sm text-[var(--text-soft)] leading-relaxed">
           Every seller is ID-checked and every listing is reviewed before it ever reaches public browse.
@@ -114,7 +123,7 @@ export function SignUpClient() {
         </Link>
 
         <h1 className="text-2xl font-black text-center text-[var(--text)] mb-1">
-          Create an account
+          <DynamicWeightText text="Create an account" minWeight={450} maxWeight={900} sigma={80} />
         </h1>
         <p className="text-xs sm:text-sm text-center text-[var(--text-muted)] mb-4">
           Join Kasafide to rent, buy, or list verified properties.
@@ -130,31 +139,42 @@ export function SignUpClient() {
           {/* Role Toggle: Buyer / Renter vs Seller / Lister */}
           <div>
             <label className="block text-xs font-bold text-[var(--text)] mb-1.5">
-              I am registering as a…
+              I am registering as a{'\u2026'}
             </label>
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg)] border border-[var(--border)]">
-              <button
+            <div className="relative grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg)] border border-[var(--border)]">
+              <span
+                aria-hidden="true"
+                className={[
+                  'pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-0.375rem)] rounded-lg',
+                  'bg-[var(--primary)] shadow-[0_6px_18px_-4px_rgb(var(--primary-rgb)/0.55)]',
+                  'transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                  role === 'seller' ? 'translate-x-[calc(100%+0.375rem)]' : 'translate-x-0',
+                ].join(' ')}
+              />
+              <GlassButton
+                variant="secondary"
                 type="button"
                 onClick={() => setRole('buyer')}
-                className={`py-2.5 px-3 rounded-lg text-xs font-extrabold transition cursor-pointer ${
-                  role === 'buyer'
-                    ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                    : 'text-[var(--text-muted)]'
-                }`}
+                className={[
+                  'relative z-10 py-2.5 px-3 rounded-lg text-xs !font-extrabold cursor-pointer',
+                  '!bg-transparent !border-transparent !shadow-none hover:!bg-transparent',
+                  role === 'buyer' ? '!text-[var(--on-primary)]' : 'text-[var(--text-muted)]',
+                ].join(' ')}
               >
-                ✓ Buyer / Renter
-              </button>
-              <button
+                Buyer / Renter
+              </GlassButton>
+              <GlassButton
+                variant="secondary"
                 type="button"
                 onClick={() => setRole('seller')}
-                className={`py-2.5 px-3 rounded-lg text-xs font-extrabold transition cursor-pointer ${
-                  role === 'seller'
-                    ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                    : 'text-[var(--text-muted)]'
-                }`}
+                className={[
+                  'relative z-10 py-2.5 px-3 rounded-lg text-xs !font-extrabold cursor-pointer',
+                  '!bg-transparent !border-transparent !shadow-none hover:!bg-transparent',
+                  role === 'seller' ? '!text-[var(--on-primary)]' : 'text-[var(--text-muted)]',
+                ].join(' ')}
               >
                 Seller / Lister
-              </button>
+              </GlassButton>
             </div>
           </div>
 
@@ -162,29 +182,29 @@ export function SignUpClient() {
           <div>
             <label className="block text-xs font-bold text-[var(--text)] mb-1.5">Name</label>
             <div className="grid grid-cols-12 gap-2">
-              <input
+              <Input
                 type="text"
                 required
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 placeholder="Surname"
-                className="col-span-5 px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                className="col-span-5 px-3"
               />
-              <input
+              <Input
                 type="text"
                 required
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 placeholder="First Name"
-                className="col-span-5 px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                className="col-span-5 px-3"
               />
-              <input
+              <Input
                 type="text"
                 maxLength={2}
                 value={middleInitial}
                 onChange={(e) => setMiddleInitial(e.target.value)}
                 placeholder="M.I."
-                className="col-span-2 px-2.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-center"
+                className="col-span-2 px-2.5 text-center"
               />
             </div>
           </div>
@@ -193,24 +213,23 @@ export function SignUpClient() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-[var(--text)] mb-1.5">Email</label>
-              <input
+              <Input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email"
-                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                
               />
             </div>
             <div>
               <label className="block text-xs font-bold text-[var(--text)] mb-1.5">
                 Phone Number
               </label>
-              <div className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--bg)] overflow-hidden">
-                <span className="pl-3 pr-1.5 text-xs font-extrabold text-[var(--text-muted)] select-none">
+              <div className="flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--bg)] overflow-hidden transition-[color,border-color,box-shadow] duration-150 hover:border-[var(--primary)]/50 focus-within:border-[var(--primary)] focus-within:ring-[3px] focus-within:ring-[var(--primary)]/25 focus-within:shadow-[0_0_16px_-2px_color-mix(in_srgb,var(--primary)_32%,transparent)]"><span className="pl-3 pr-1.5 text-xs font-extrabold text-[var(--text-muted)] select-none">
                   +63
                 </span>
-                <input
+                <Input
                   type="tel"
                   inputMode="numeric"
                   maxLength={10}
@@ -227,26 +246,26 @@ export function SignUpClient() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-[var(--text)] mb-1.5">Password</label>
-              <input
+              <Input
                 type="password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Create password"
-                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                
               />
             </div>
             <div>
               <label className="block text-xs font-bold text-[var(--text)] mb-1.5">
                 Confirm Password
               </label>
-              <input
+              <Input
                 type="password"
                 required
                 value={confirmPw}
                 onChange={(e) => setConfirmPw(e.target.value)}
                 placeholder="Re-enter password"
-                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                
               />
             </div>
           </div>
@@ -255,12 +274,7 @@ export function SignUpClient() {
           </p>
 
           <label className="flex items-start gap-2.5 text-xs text-[var(--text-muted)] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={agreed}
-              onChange={(e) => setAgreed(e.target.checked)}
-              className="mt-0.5 accent-[var(--primary)]"
-            />
+            <Checkbox id="signup-terms" checked={agreed} onCheckedChange={setAgreed} className="mt-0.5" />
             <span>
               I have read and agree to Kasafide&apos;s{' '}
               <Link href="/terms" className="font-bold text-[var(--primary)] hover:underline">
@@ -276,14 +290,13 @@ export function SignUpClient() {
               .
             </span>
           </label>
-
-          <button
+<GlassButton
             type="submit"
             disabled={busy || !agreed}
             className="w-full py-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-extrabold text-sm transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
           >
             {busy ? 'Creating Account…' : 'Create Account'}
-          </button>
+          </GlassButton>
         </form>
 
         <div className="flex items-center gap-3 my-4">
