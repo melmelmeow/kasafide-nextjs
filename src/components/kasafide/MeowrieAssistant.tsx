@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { contactSupportAction } from '@/app/actions/portal'
+import { GlassButton } from './GlassButton'
 
 const QUICK_PROMPTS = [
   {
@@ -186,14 +187,7 @@ export function MeowrieAssistant() {
           <div className="font-extrabold text-sm">Meowrie &middot; Kasafide Support</div>
           <div className="text-[11px] text-[#DDD0EA]">Online &middot; Instant Sta. Maria Housing Help</div>
         </div>
-        <button
-          type="button"
-          onClick={openAgent}
-          data-tour="live-agent"
-          className="px-3 py-1.5 rounded-full bg-[#FF8A65] text-[#2B1B3D] text-[11px] font-black whitespace-nowrap cursor-pointer hover:brightness-105"
-        >
-          Live agent
-        </button>
+        <GlassButton type="button" variant="primary" onClick={openAgent} data-tour="live-agent" className="!px-3.5 !py-1.5 !rounded-full !text-[11px] !font-black whitespace-nowrap">Live agent</GlassButton>
       </div>
 
       <div className="flex-1 overflow-y-auto p-5 space-y-3">
@@ -215,13 +209,7 @@ export function MeowrieAssistant() {
           </div>
         ))}
         {lastUnanswered && !agentOpen && (
-          <button
-            type="button"
-            onClick={openAgent}
-            className="px-4 py-2 rounded-full border-2 border-[#FF8A65] text-[var(--text)] text-xs font-extrabold cursor-pointer hover:bg-[#FF8A65] hover:text-[#2B1B3D] transition"
-          >
-            Talk to a live agent
-          </button>
+          <GlassButton type="button" variant="secondary" onClick={openAgent} className="!px-4 !py-2 !rounded-full !text-xs !font-extrabold">Talk to a live agent</GlassButton>
         )}
       </div>
 
@@ -282,12 +270,7 @@ export function MeowrieAssistant() {
           placeholder="Ask Meowrie about listings, verification, or payments…"
           className="flex-1 px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-sm"
         />
-        <button
-          type="submit"
-          className="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-sm cursor-pointer"
-        >
-          Send
-        </button>
+        <GlassButton type="submit" variant="primary" className="!px-5 !py-2.5 !rounded-full !font-extrabold !text-sm">Send</GlassButton>
       </form>
     </div>
   )

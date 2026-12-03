@@ -1,14 +1,14 @@
-﻿'use client'
+'use client'
 
+import { GlassButton } from '@/components/kasafide/GlassButton'
 // The landing page from LhennaV/Kasafide (public/index.html + assets/js/index.js), ported to TSX
 // one section at a time with the same markup and class names, so landing.css (the original
 // index.css + responsive.css, scoped under .kf-landing) styles it exactly as before.
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { KasafideLogo } from '../KasafideLogo'
-import { StarsBackground } from '../StarsBackground'
+import { VerticalPropertyCarousel, type PropertyCarouselCard } from '../VerticalPropertyCarousel'
 import type { BarangayPinView, ListingCardView } from '@/lib/kasafide-data'
-import { LandingPropertyCarousel } from './LandingPropertyCarousel'
 import './landing.css'
 
 // ── Shapes ─────────────────────────────────────────────────────────────────────
@@ -242,7 +242,7 @@ function usePointerEffects() {
 const HERO_ROTATE_MS = 6500
 const HERO_MAX_SLIDES = 6
 
-function Hero({ featured, allListings }: { featured: Card[]; allListings: ListingCardView[] }) {
+function Hero({ featured, allCards }: { featured: Card[]; allCards?: Card[] }) {
   usePointerEffects()
   const heroRef = useRef<HTMLElement>(null)
   const [idx, setIdx] = useState(0)
@@ -323,24 +323,94 @@ function Hero({ featured, allListings }: { featured: Card[]; allListings: Listin
           </span>
         </div>
         <div className="hero-ctas">
-          <button className="hero-btn-primary hero-btn-browse" onClick={() => showBrowse()}>
+          <GlassButton
+            type="button"
+            variant="primary"
+            className="hero-btn-primary hero-btn-browse !rounded-full"
+            onClick={() => showBrowse()}
+          >
             <span>Browse Listings</span>
             <Svg className="hero-btn-arrow" html={heroArrowIcon} />
-          </button>
-          <button className="hero-btn-secondary hero-btn-list" onClick={() => go('/auth/signup?role=seller')}>
+          </GlassButton>
+          <GlassButton
+            type="button"
+            variant="secondary"
+            className="hero-btn-secondary hero-btn-list kf-hero-glass-btn !rounded-full"
+            onClick={() => go('/auth/signup?role=seller')}
+          >
             <span>List Your Property</span>
-          </button>
-          <button className="hero-btn-mobile-signin" onClick={() => go('/auth/signin')}>
+          </GlassButton>
+          <GlassButton
+            type="button"
+            variant="primary"
+            className="hero-btn-mobile-signin !rounded-full"
+            onClick={() => go('/auth/signin')}
+          >
             Sign In
-          </button>
-          <button className="hero-btn-mobile-signup" onClick={() => go('/auth/signup')}>
+          </GlassButton>
+          <GlassButton
+            type="button"
+            variant="secondary"
+            className="hero-btn-mobile-signup !rounded-full !text-white !bg-white/10 !border-white/25 hover:!bg-white/18"
+            onClick={() => go('/auth/signup')}
+          >
             Sign Up
-          </button>
+          </GlassButton>
         </div>
-      </div>
+              </div>
 
-      <div className="hero-side">
-        <LandingPropertyCarousel listings={allListings} />
+      <div className="hero-side w-full flex flex-col justify-center items-end">
+        <VerticalPropertyCarousel
+          onActiveSlideChange={(idx) => { if (typeof setSlide === 'function') setSlide(idx); }}
+          duration={22}
+          durationOnHover={999999}
+          gap={18}
+          items={((allCards && allCards.length > 0 ? allCards : featured).length > 0 ? (allCards && allCards.length > 0 ? allCards : featured).map((item): PropertyCarouselCard => ({
+                  id: item.id,
+                  title: item.title,
+                  location: item.location,
+                  priceLabel: `${item.price}${item.period || ''}`,
+                  specs: [item.beds ? `${item.beds} bed${item.beds === 1 ? '' : 's'}` : '', item.baths ? `${item.baths} bath${item.baths === 1 ? '' : 's'}` : '']
+                    .filter(Boolean)
+                    .join(' • ') || 'Verified Listing',
+                  imageUrl: item.image || PLACEHOLDER,
+                  href: item.href,
+                  badge: item.verified ? 'Verified' : item.badge,
+                }))
+              : [
+                  {
+                    id: 'fallback-1',
+                    title: '2BR Modern Family House in Pulong Yantoks',
+                    location: 'Pulong Yantoks, Sta. Maria',
+                    priceLabel: '₱4.5M',
+                    specs: '3 Beds • 2 Baths • 100 sqm',
+                    imageUrl: PLACEHOLDER,
+                    href: '/listings',
+                    badge: 'Verified',
+                  },
+                  {
+                    id: 'fallback-2',
+                    title: 'Apartment Unit in Caypombo',
+                    location: 'Caypombo, Sta. Maria',
+                    priceLabel: '₱15,000/mo.',
+                    specs: '1 Bed • 1 Bath • 40 sqm',
+                    imageUrl: PLACEHOLDER,
+                    href: '/listings',
+                    badge: 'Verified',
+                  },
+                  {
+                    id: 'fallback-3',
+                    title: 'Residential Lot in Poblacion',
+                    location: 'Poblacion, Sta. Maria',
+                    priceLabel: '₱2.2M',
+                    specs: '150 sqm • Clean Title',
+                    imageUrl: PLACEHOLDER,
+                    href: '/listings',
+                    badge: 'Verified',
+                  },
+                ]
+          )}
+        />
       </div>
     </section>
   )
@@ -438,19 +508,20 @@ function Carousel({ featured }: { featured: Card[] }) {
   if (!featured.length) {
     return (
       <section id="featured" className={cls} ref={ref}>
-        {header}
-        <p className="section-sub">No approved listings yet — check back soon, or be the first to list.</p>
-      </section>
-    )
-  }
-
-  const scrollable = !(edges.start && edges.end)
-
-  return (
-    <section id="featured" className={cls} ref={ref}>
       {header}
       <p className="section-sub">Approved listings from verified sellers in Sta. Maria, Bulacan</p>
-      <div className="fp-stage">
+      <div
+        className="fp-stage"
+        onMouseMove={(e) => {
+          const track = trackRef.current
+          if (!track) return
+          const maxScroll = track.scrollWidth - track.clientWidth
+          if (maxScroll <= 0) return
+          const rect = e.currentTarget.getBoundingClientRect()
+          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+          track.scrollLeft = ratio * maxScroll
+        }}
+      >
         {scrollable && (
           <button
             className="fp-arrow fp-arrow-left"
@@ -475,7 +546,56 @@ function Carousel({ featured }: { featured: Card[] }) {
           />
         )}
       </div>
-      <a className="fp-all" href="#browse">
+      <a className="fp-all" href="/browse">
+        Browse all properties →
+      </a>
+    </section>
+    )
+  }
+
+  const scrollable = !(edges.start && edges.end)
+
+  return (
+    <section id="featured" className={cls} ref={ref}>
+      {header}
+      <p className="section-sub">Approved listings from verified sellers in Sta. Maria, Bulacan</p>
+      <div
+        className="fp-stage"
+        onMouseMove={(e) => {
+          const track = trackRef.current
+          if (!track) return
+          const maxScroll = track.scrollWidth - track.clientWidth
+          if (maxScroll <= 0) return
+          const rect = e.currentTarget.getBoundingClientRect()
+          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+          track.scrollLeft = ratio * maxScroll
+        }}
+      >
+        {scrollable && (
+          <button
+            className="fp-arrow fp-arrow-left"
+            aria-label="Previous listings"
+            disabled={edges.start}
+            onClick={() => scrollByCard(-1)}
+            dangerouslySetInnerHTML={{ __html: chevronLeft }}
+          />
+        )}
+        <div className={`fp-track${scrollable ? '' : ' fp-track-fits'}`} ref={trackRef}>
+          {featured.map((p) => (
+            <FeaturedCard key={p.id} prop={p} />
+          ))}
+        </div>
+        {scrollable && (
+          <button
+            className="fp-arrow fp-arrow-right"
+            aria-label="More listings"
+            disabled={edges.end}
+            onClick={() => scrollByCard(1)}
+            dangerouslySetInnerHTML={{ __html: chevronRight }}
+          />
+        )}
+      </div>
+      <a className="fp-all" href="/browse">
         Browse all properties →
       </a>
     </section>
@@ -512,7 +632,7 @@ function Categories({ listings }: { listings: ListingCardView[] }) {
         {categories.map((c) => {
           const n = counts[c.type] || 0
           const sources = (photos[c.type] ? [photos[c.type]] : []).concat(c.fallbacks)
-          const open = () => showBrowse({ type: c.type })
+          const open = () => go(`/browse?type=${encodeURIComponent(c.type)}`)
           return (
             <div
               key={c.type}
@@ -1023,162 +1143,49 @@ function StepPreview({ name }: { name: string }) {
 }
 
 function HowItWorks() {
-  const [activeStep, setActiveStep] = useState(0)
-  const current = steps[activeStep] || steps[0]
+  const [ref, visible] = useReveal<HTMLElement>()
+  const stepsRef = useRef<HTMLDivElement>(null)
+  const pathRef = useRef<SVGPathElement>(null)
+  useCurvedSpine(stepsRef, pathRef)
 
   return (
-    <section
-      id="how-it-works"
-      className="relative py-20 sm:py-24 px-4 sm:px-6 bg-[var(--bg)] text-[var(--text)] overflow-hidden"
-    >
-      <StarsBackground className="absolute inset-0 z-0" />
-
-      <div className="relative z-10 mx-auto w-full max-w-6xl">
-        {/* Section Header */}
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <span className="inline-block px-3.5 py-1 rounded-full bg-[var(--primary)]/12 text-[var(--primary)] text-[11px] font-extrabold uppercase tracking-wider mb-3">
-            How It Works
-          </span>
-          <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-[var(--text)]">
-            Simple Steps to Your Next Home
-          </h2>
-          <p className="text-sm sm:text-base text-[var(--text-muted)] mt-2.5">
-            Get started in minutes across Sta. Maria, Bulacan — verified, transparent, and built for trust.
-          </p>
-        </div>
-
-        {/* Interactive Step Selector Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
-          {steps.map((s, index) => {
-            const isActive = index === activeStep
-            return (
-              <button
-                key={s.num}
-                type="button"
-                onClick={() => setActiveStep(index)}
-                className={`text-left rounded-2xl border p-4 transition cursor-pointer ${
-                  isActive
-                    ? 'border-[var(--primary)] bg-[var(--surface)] shadow-md ring-2 ring-[var(--primary)]/20'
-                    : 'border-[var(--border)] bg-[var(--surface)]/80 hover:border-[var(--primary)]/50'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span
-                    className={`text-xs font-black px-2.5 py-0.5 rounded-full ${
-                      isActive
-                        ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                        : 'bg-[var(--surface-soft)] text-[var(--text-muted)]'
-                    }`}
-                  >
-                    {s.num}
-                  </span>
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
-                    {s.label}
-                  </span>
-                </div>
-                <div className="text-sm font-extrabold text-[var(--text)] line-clamp-1">
-                  {s.title}
-                </div>
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Active Step Spotlight Card + All 4 Steps Overview */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          {/* Left: Step List */}
-          <div className="lg:col-span-6 flex flex-col gap-3">
-            {steps.map((s, index) => {
-              const isActive = index === activeStep
-              return (
-                <div
-                  key={s.num}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setActiveStep(index)}
-                  onKeyDown={onEnter(() => setActiveStep(index))}
-                  className={`rounded-3xl border p-5 transition cursor-pointer ${
-                    isActive
-                      ? 'border-[var(--primary)] bg-[var(--surface)] shadow-sm'
-                      : 'border-[var(--border)] bg-[var(--surface)]/75 hover:border-[var(--primary)]/45'
-                  }`}
-                >
-                  <div className="flex items-start gap-4">
-                    <div
-                      className={`w-10 h-10 rounded-2xl shrink-0 flex items-center justify-center text-xs font-black ${
-                        isActive
-                          ? 'bg-[#FF8A65] text-[#2B1B3D]'
-                          : 'bg-[var(--primary)]/12 text-[var(--primary)]'
-                      }`}
-                    >
-                      {s.num}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--primary)]">
-                        {s.label}
-                      </div>
-                      <h3 className="text-base font-extrabold text-[var(--text)] mt-0.5">
-                        {s.title}
-                      </h3>
-                      <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1 leading-relaxed">
-                        {s.desc}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-
-          {/* Right: Interactive UI Window Preview */}
-          <div className="lg:col-span-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 shadow-sm flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between gap-2 pb-4 mb-5 border-b border-[var(--border)]">
-                <div>
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--primary)]">
-                    Step {current.num} &middot; {current.label}
-                  </span>
-                  <h3 className="text-xl font-black text-[var(--text)] mt-0.5">
-                    {current.title}
-                  </h3>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {steps.map((st, idx) => (
-                    <button
-                      key={st.num}
-                      type="button"
-                      aria-label={`View step ${st.num}`}
-                      onClick={() => setActiveStep(idx)}
-                      className={`h-2.5 rounded-full transition-all cursor-pointer ${
-                        idx === activeStep
-                          ? 'w-7 bg-[var(--primary)]'
-                          : 'w-2.5 bg-[var(--border)] hover:bg-[var(--text-muted)]'
-                      }`}
-                    />
-                  ))}
-                </div>
+    <section id="how-it-works" className={`section reveal-section${visible ? ' in-view' : ''}`} ref={ref}>
+      <span className="section-label">How It Works</span>
+      <h2 className="section-title">Simple Steps to Your Next Home</h2>
+      <p className="section-sub">Get started in minutes — no complicated process</p>
+      <div className="how-steps" ref={stepsRef}>
+        <svg className="tl-spine" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="tl-spine-fade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style={{ stopColor: 'rgb(var(--primary-rgb) / 0)' }} />
+              <stop offset="0.09" style={{ stopColor: 'rgb(var(--primary-rgb) / 0.34)' }} />
+              <stop offset="0.91" style={{ stopColor: 'rgb(var(--primary-rgb) / 0.34)' }} />
+              <stop offset="1" style={{ stopColor: 'rgb(var(--primary-rgb) / 0)' }} />
+            </linearGradient>
+          </defs>
+          <path className="tl-spine-path" ref={pathRef} fill="none" />
+        </svg>
+        {steps.map((s, i) => (
+          <div key={s.num} className={`how-step tl-step${i % 2 ? ' tl-flip' : ''}`}>
+            <div className="tl-preview">
+              <StepPreview name={s.screen} />
+            </div>
+            <div className="tl-dot" aria-hidden="true" />
+            <div className="tl-text">
+              <div className="tl-head">
+                <span className="tl-num">{s.num}</span>
+                <span className="tl-label">{s.label}</span>
               </div>
-
-              <StepPreview name={current.screen} />
-            </div>
-
-            <div className="mt-6 pt-4 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-[var(--text-muted)]">
-                Every seller is ID-checked &amp; every listing is reviewed before going live.
-              </p>
-              <a
-                href="/auth/signup"
-                className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold hover:opacity-95 transition"
-              >
-                Get Started &rarr;
-              </a>
+              <h3 className="tl-title">{s.title}</h3>
+              <p className="tl-desc">{s.desc}</p>
             </div>
           </div>
-        </div>
+        ))}
       </div>
     </section>
   )
 }
+
 // ── Trust ──────────────────────────────────────────────────────────────────────
 
 function TrustBanner() {
@@ -1359,7 +1366,7 @@ const highlights = [
     title: 'Admin-Verified Listings',
     desc: 'Every listing reviewed before publishing',
     color: 'var(--primary)',
-    badge: 'VERIFIED',
+    badge: 'Verified',
   },
   {
     icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3v-8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>`,
@@ -1638,12 +1645,22 @@ function CTA() {
         <h2 className="cta-title">Ready to Find Your Next Home?</h2>
         <p className="cta-sub">Join verified buyers and sellers finding trusted properties in Sta. Maria, Bulacan</p>
         <div className="cta-btns">
-          <button className="cta-btn-white" onClick={() => go('/auth/signup?role=buyer')}>
+          <GlassButton
+            type="button"
+            variant="primary"
+            className="cta-btn-white !rounded-full !px-7 !py-3.5 !text-[14.5px] !font-bold"
+            onClick={() => go('/auth/signup?role=buyer')}
+          >
             Sign Up as Buyer
-          </button>
-          <button className="cta-btn-ghost" onClick={() => go('/auth/signup?role=seller')}>
+          </GlassButton>
+          <GlassButton
+            type="button"
+            variant="secondary"
+            className="cta-btn-ghost !rounded-full !px-7 !py-3.5 !text-[14.5px] !font-bold"
+            onClick={() => go('/auth/signup?role=seller')}
+          >
             List Your Property
-          </button>
+          </GlassButton>
         </div>
       </div>
     </div>
@@ -1655,7 +1672,7 @@ function Footer() {
     [
       'Platform',
       [
-        ['Browse Listings', '#browse'],
+        ['Browse Listings', '/browse'],
         ['List Your Property', '/auth/signup?role=seller'],
         ['About Us', '/about'],
       ],
@@ -1719,10 +1736,30 @@ export function LandingSections({
   barangays: BarangayPinView[]
   stats: LandingStats
 }) {
-  const featured = listings.slice(0, 8).map(toCard)
+  const cleanListings = listings.filter((l) => {
+    const t = (l.title || '').trim().toLowerCase()
+    const img = (l.coverUrl || '').toLowerCase()
+    if (!t || ['asd', 'test', 'sample', 'dummy', 'asdf', 'qwer'].includes(t) || t.length < 3) return false
+    if (
+      img.includes('verification') ||
+      img.includes('id-photo') ||
+      img.includes('id_photo') ||
+      img.includes('ownership') ||
+      img.includes('payment-proof') ||
+      img.includes('payment_proof') ||
+      img.includes('selfie') ||
+      img.includes('document') ||
+      img.includes('signature') ||
+      img.endsWith('.pdf')
+    ) return false
+    return true
+  })
+  const sourceListings = listings
+  const featured = sourceListings.slice(0, 8).map(toCard)
+  const allCards = sourceListings.map(toCard)
   return (
     <div className="kf-landing">
-      <Hero featured={featured} allListings={listings} />
+      <Hero featured={featured} allCards={allCards} />
       <Carousel featured={featured} />
       <Categories listings={listings} />
       <MapSection barangays={barangays} />
@@ -1733,9 +1770,10 @@ export function LandingSections({
       <FeatureHighlights />
       <PlatformFeatures />
       <Stats stats={stats} />
-      <BrowseSection listings={listings} />
       <CTA />
       <Footer />
     </div>
   )
 }
+
+

@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useCallback, useEffect, useRef, useState, type TouchEvent } from 'react'
 import Image from 'next/image'
@@ -186,13 +186,14 @@ export function LandingPropertyCarousel({
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
-        className="group relative w-full overflow-hidden rounded-2xl border border-[rgba(251,246,240,0.15)] bg-[rgba(43,27,61,0.72)] p-3 shadow-2xl backdrop-blur-xl transition-all duration-300 hover:border-[#F97316]/50 hover:shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+        style={{ backgroundColor: 'var(--glass-bg)', borderColor: 'var(--glass-border)' }}
+        className="group relative w-full overflow-hidden rounded-2xl border p-3 shadow-xl backdrop-blur-xl transition-all duration-300 hover:border-[var(--primary)]"
       >
         <div className="flex flex-row items-center gap-3.5">
           {/* Left Side: Rounded Photo Thumbnail with 4:3 ratio & Verified Badge */}
           <Link
             href={`/listings/${current.slug || current.id}`}
-            className="relative h-24 w-32 shrink-0 overflow-hidden rounded-xl bg-[rgba(91,58,142,0.3)] block focus:outline-none focus:ring-2 focus:ring-[#F97316]"
+            className="relative h-24 w-32 shrink-0 overflow-hidden rounded-xl bg-[var(--surface-soft)] block focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
             aria-label={`View ${current.title}`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -204,8 +205,8 @@ export function LandingPropertyCarousel({
               loading="eager"
             />
             {/* ✓ Verified Pill Badge */}
-            <div className="absolute top-1.5 left-1.5 flex items-center gap-1 rounded-full bg-[rgba(43,27,61,0.85)] px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-[#FBF6F0] shadow-sm backdrop-blur-md border border-[rgba(255,255,255,0.15)]">
-              <span className="flex h-3 w-3 items-center justify-center rounded-full bg-[#10B981] text-[#2B1B3D]">
+            <div className="absolute top-1.5 left-1.5 flex items-center gap-1 rounded-full bg-[var(--surface)]/95 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-[var(--text)] shadow-sm backdrop-blur-md border border-[var(--border)]">
+              <span className="flex h-3 w-3 items-center justify-center rounded-full bg-[var(--success)] text-[var(--on-primary)]">
                 <Check className="h-2 w-2 stroke-[3]" />
               </span>
               <span>Verified</span>
@@ -216,7 +217,7 @@ export function LandingPropertyCarousel({
           <div className="flex flex-1 min-w-0 flex-col justify-between py-0.5">
             {/* Barangay + Property Type Tag */}
             <div className="flex items-center gap-1.5">
-              <span className="truncate text-[10px] font-black tracking-wider text-[#FF8A65] uppercase">
+              <span className="truncate text-[10px] font-black tracking-wider text-[var(--primary)] uppercase">
                 {categoryLabel}
               </span>
             </div>
@@ -224,24 +225,24 @@ export function LandingPropertyCarousel({
             {/* 1-Line Truncated Property Title */}
             <Link
               href={`/listings/${current.slug || current.id}`}
-              className="mt-0.5 truncate text-[13px] font-bold text-[#FBF6F0] hover:text-[#FF8A65] transition-colors"
+              className="mt-0.5 truncate text-[13px] font-bold text-[var(--text)] hover:text-[var(--primary)] transition-colors"
               title={current.title}
             >
               {current.title}
             </Link>
 
-            {/* Warm Orange Price */}
-            <div className="mt-1 flex items-baseline gap-1 text-[14px] font-extrabold text-[#F97316]">
+            {/* Primary Brand Price */}
+            <div className="mt-1 flex items-baseline gap-1 text-[14px] font-extrabold text-[var(--primary)]">
               <span>{current.priceFormatted}</span>
               {current.periodLabel && (
-                <span className="text-[11px] font-semibold text-[#FBF6F0]/60">
+                <span className="text-[11px] font-semibold text-[var(--text-muted)]">
                   {current.periodLabel}
                 </span>
               )}
             </div>
 
             {/* Bottom Controls: Arrow buttons & Slide dots */}
-            <div className="mt-2 flex items-center justify-between pt-1 border-t border-[rgba(255,255,255,0.08)]">
+            <div className="mt-2 flex items-center justify-between pt-1 border-t border-[var(--border)]">
               {/* Slim Slide Indicator Dots */}
               <div className="flex items-center gap-1">
                 {slides.map((_, i) => (
@@ -252,8 +253,8 @@ export function LandingPropertyCarousel({
                     aria-label={`Slide ${i + 1}`}
                     className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                       i === currentIndex
-                        ? 'w-4 bg-[#F97316]'
-                        : 'w-1.5 bg-white/25 hover:bg-white/40'
+                        ? 'w-4 bg-[var(--primary)]'
+                        : 'w-1.5 bg-[var(--border)] hover:bg-[var(--text-muted)]'
                     }`}
                   />
                 ))}
@@ -269,7 +270,7 @@ export function LandingPropertyCarousel({
                     handlePrev()
                   }}
                   aria-label="Previous property"
-                  className="flex h-6 w-6 items-center justify-center rounded-lg border border-[rgba(251,246,240,0.15)] bg-[rgba(255,255,255,0.06)] text-[#FBF6F0] transition-colors hover:bg-[#F97316] hover:text-[#2B1B3D] hover:border-transparent active:scale-95 cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)]/80 text-[var(--text)] transition-colors hover:bg-[var(--primary)] hover:text-[var(--on-primary)] hover:border-transparent active:scale-95 cursor-pointer"
                 >
                   <ChevronLeft className="h-3.5 w-3.5 stroke-[2.5]" />
                 </button>
@@ -281,7 +282,7 @@ export function LandingPropertyCarousel({
                     handleNext()
                   }}
                   aria-label="Next property"
-                  className="flex h-6 w-6 items-center justify-center rounded-lg border border-[rgba(251,246,240,0.15)] bg-[rgba(255,255,255,0.06)] text-[#FBF6F0] transition-colors hover:bg-[#F97316] hover:text-[#2B1B3D] hover:border-transparent active:scale-95 cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)]/80 text-[var(--text)] transition-colors hover:bg-[var(--primary)] hover:text-[var(--on-primary)] hover:border-transparent active:scale-95 cursor-pointer"
                 >
                   <ChevronRight className="h-3.5 w-3.5 stroke-[2.5]" />
                 </button>
@@ -295,26 +296,28 @@ export function LandingPropertyCarousel({
       <div className="grid grid-cols-3 gap-2 w-full">
         <Link
           href="/listings?category=house"
-          className="group flex items-center justify-center gap-1.5 rounded-xl border border-[rgba(251,246,240,0.14)] bg-[rgba(43,27,61,0.65)] px-2.5 py-2 text-xs font-bold text-[#FBF6F0] shadow-sm backdrop-blur-md transition-all duration-200 hover:border-[#F97316]/50 hover:bg-[#F97316] hover:text-[#2B1B3D] hover:shadow-md cursor-pointer"
+          style={{ backgroundColor: 'var(--glass-bg)', borderColor: 'var(--glass-border)' }}
+          className="group flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold text-[var(--text)] shadow-sm backdrop-blur-md transition-all duration-200 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)] hover:shadow-md cursor-pointer"
         >
-          <Home className="h-3.5 w-3.5 text-[#FF8A65] group-hover:text-[#2B1B3D] transition-colors" />
+          <Home className="h-3.5 w-3.5 text-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors" />
           <span>Houses</span>
         </Link>
         <Link
           href="/listings?category=apartment"
-          className="group flex items-center justify-center gap-1.5 rounded-xl border border-[rgba(251,246,240,0.14)] bg-[rgba(43,27,61,0.65)] px-2.5 py-2 text-xs font-bold text-[#FBF6F0] shadow-sm backdrop-blur-md transition-all duration-200 hover:border-[#F97316]/50 hover:bg-[#F97316] hover:text-[#2B1B3D] hover:shadow-md cursor-pointer"
+          style={{ backgroundColor: 'var(--glass-bg)', borderColor: 'var(--glass-border)' }}
+          className="group flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold text-[var(--text)] shadow-sm backdrop-blur-md transition-all duration-200 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)] hover:shadow-md cursor-pointer"
         >
-          <Building2 className="h-3.5 w-3.5 text-[#FF8A65] group-hover:text-[#2B1B3D] transition-colors" />
+          <Building2 className="h-3.5 w-3.5 text-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors" />
           <span>Apartments</span>
         </Link>
         <Link
           href="/listings?category=lot"
-          className="group flex items-center justify-center gap-1.5 rounded-xl border border-[rgba(251,246,240,0.14)] bg-[rgba(43,27,61,0.65)] px-2.5 py-2 text-xs font-bold text-[#FBF6F0] shadow-sm backdrop-blur-md transition-all duration-200 hover:border-[#F97316]/50 hover:bg-[#F97316] hover:text-[#2B1B3D] hover:shadow-md cursor-pointer"
+          style={{ backgroundColor: 'var(--glass-bg)', borderColor: 'var(--glass-border)' }}
+          className="group flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold text-[var(--text)] shadow-sm backdrop-blur-md transition-all duration-200 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)] hover:shadow-md cursor-pointer"
         >
-          <Trees className="h-3.5 w-3.5 text-[#FF8A65] group-hover:text-[#2B1B3D] transition-colors" />
+          <Trees className="h-3.5 w-3.5 text-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors" />
           <span>Lots & Land</span>
         </Link>
-      </div>
-    </div>
+      </div>    </div>
   )
 }

@@ -212,29 +212,35 @@
 
 /* Desktop Hover-to-Expand Dashboard Sidebar (from Kasafide sidebar.js) */
 @media (min-width: 769px) {
-  .kf-rail-slot {
-    width: 68px;
-    min-width: 68px;
+      .kf-rail-slot,
+  .kf-rail-slot[data-open="true"] {
+    width: 232px;
+    min-width: 232px;
   }
-  .kf-rail-panel {
-    width: 68px;
+  .kf-rail-panel,
+  .kf-rail-slot[data-open="true"] .kf-rail-panel {
+    width: 232px;
     transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
   }
-  .kf-rail-slot:hover .kf-rail-panel {
-    width: 232px;
-    box-shadow: 12px 0 36px rgb(0 0 0 / 0.32);
-  }
-  .kf-rail-slot:not(:hover) .kf-rail-label {
-    max-width: 0;
-    opacity: 0;
-    transform: translateX(-6px);
-  }
-  .kf-rail-slot:hover .kf-rail-label {
+  .kf-rail-label,
+  .kf-rail-slot[data-open="true"] .kf-rail-label {
     max-width: 170px;
     opacity: 1;
     transform: translateX(0);
   }
-  .kf-rail-slot:not(:hover) .kf-rail-submenu {
+  .kf-rail-slot[data-open="false"] {
+    width: 68px;
+    min-width: 68px;
+  }
+  .kf-rail-slot[data-open="false"] .kf-rail-panel {
+    width: 68px;
+  }
+  .kf-rail-slot[data-open="false"] .kf-rail-label {
+    max-width: 0;
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  .kf-rail-slot[data-open="false"] .kf-rail-submenu {
     display: none;
   }
 }

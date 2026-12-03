@@ -261,6 +261,8 @@ export async function createSellerListingAction(input: {
   price: number
   barangayId: string
   address: string
+  latitude?: number
+  longitude?: number
   bedrooms: number
   bathrooms: number
   floorAreaSqm: number
@@ -341,6 +343,8 @@ export async function createSellerListingAction(input: {
         price: Number(input.price),
         barangay: barangayId,
         address: input.address.trim(),
+        ...(typeof input.latitude === 'number' && Number.isFinite(input.latitude) ? { latitude: input.latitude } : {}),
+        ...(typeof input.longitude === 'number' && Number.isFinite(input.longitude) ? { longitude: input.longitude } : {}),
         city: 'Sta. Maria',
         province: 'Bulacan',
         bedrooms: Number(input.bedrooms) || 0,

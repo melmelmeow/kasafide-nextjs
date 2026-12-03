@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { uploadFile } from '@/lib/upload-client'
+import { GoogleMapPinPicker } from '@/components/kasafide/GoogleMapPinPicker'
 
 const MAX_PHOTOS = 10
 
@@ -39,6 +40,7 @@ export function SellerPostFormClient({
   const [price, setPrice] = useState('15000')
   const [barangayId, setBarangayId] = useState(barangays[0]?.id || '')
   const [address, setAddress] = useState('')
+  const [pinnedCoords, setPinnedCoords] = useState<{ lat: number; lng: number } | null>(null)
   const [bedrooms, setBedrooms] = useState('2')
   const [bathrooms, setBathrooms] = useState('1')
   const [floorAreaSqm, setFloorAreaSqm] = useState('65')
@@ -135,6 +137,8 @@ export function SellerPostFormClient({
             price: numPrice,
             barangayId,
             address,
+            latitude: pinnedCoords?.lat,
+            longitude: pinnedCoords?.lng,
             bedrooms: Number(bedrooms),
             bathrooms: Number(bathrooms),
             floorAreaSqm: Number(floorAreaSqm),
@@ -330,6 +334,14 @@ export function SellerPostFormClient({
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)]"
               />
             </div>
+          </div>
+
+          <div className="pt-2">
+            <GoogleMapPinPicker
+              barangayName={barangays.find((b) => b.id === barangayId)?.name}
+              value={pinnedCoords}
+              onChange={setPinnedCoords}
+            />
           </div>
         </section>
 

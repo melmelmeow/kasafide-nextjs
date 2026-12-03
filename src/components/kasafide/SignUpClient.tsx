@@ -97,8 +97,19 @@ export function SignUpClient() {
         />
         <div className="absolute inset-0 bg-gradient-to-br from-[var(--bg)]/90 via-[var(--surface)]/75 to-[var(--bg)]/90" />
               <SlowAmbientGlow className="absolute inset-0" />
-        <StarsBackground className="absolute inset-0" />`n        <ShaderBackground className="absolute inset-0 opacity-75" />`n        <FlashEntrain className="absolute inset-0" />
+        <StarsBackground className="absolute inset-0" />
+        <ShaderBackground className="absolute inset-0 opacity-75" />
+        <FlashEntrain className="absolute inset-0" />
       </div>
+
+      {/* Desktop pinned Back to Home */}
+      <Link
+        href="/"
+        className="hidden lg:inline-flex fixed top-6 left-6 z-20 items-center gap-2 px-3.5 py-2 rounded-full border border-[var(--border)] bg-[var(--surface)]/85 hover:bg-[var(--surface)] text-sm font-bold text-[var(--text)] backdrop-blur-md shadow-lg transition"
+      >
+        <span aria-hidden="true">←</span>
+        <span>Back to Home</span>
+      </Link>
 
       {/* Left Tagline (Preserved from signup.html) */}
       <div className="hidden lg:block relative z-10 max-w-sm mr-14">
@@ -113,7 +124,17 @@ export function SignUpClient() {
       </div>
 
       {/* Wide Frosted Glass Sign-Up Card */}
-      <div className="relative z-10 w-full max-w-[520px] rounded-3xl border border-[var(--border)] bg-[var(--surface)]/92 backdrop-blur-xl p-6 sm:p-8 shadow-2xl">
+      <div className="relative z-10 w-full max-w-[520px]">
+        <div className="mb-3 flex items-center lg:hidden">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-[var(--border)] bg-[var(--surface)]/85 hover:bg-[var(--surface)] text-xs font-bold text-[var(--text)] backdrop-blur-md shadow-md transition"
+          >
+            <span aria-hidden="true">←</span>
+            <span>Back to Home</span>
+          </Link>
+        </div>
+        <div className="w-full rounded-3xl border border-[var(--border)] bg-[var(--surface)]/92 backdrop-blur-xl p-6 sm:p-8 shadow-2xl">
         <Link
           href="/"
           className="flex items-center justify-center gap-2 font-extrabold text-lg text-[var(--text)] mb-4"
@@ -314,6 +335,7 @@ export function SignUpClient() {
             Sign in
           </Link>
         </p>
+      </div>
       </div>
     </div>
   )

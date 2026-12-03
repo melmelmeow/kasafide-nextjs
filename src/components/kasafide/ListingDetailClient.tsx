@@ -18,6 +18,7 @@ import {
   Car,
   ChefHat,
   Cigarette,
+  ExternalLink,
   Home,
   MapPin,
   Maximize,
@@ -28,6 +29,7 @@ import {
 } from 'lucide-react'
 import type { ListingCardView } from '@/lib/kasafide-data'
 import { TrustBadge } from './VerificationBadge'
+import { getBarangayLatLng } from './GooglePropertyMap'
 
 type ReviewView = {
   id: string
@@ -328,6 +330,41 @@ export function ListingDetailClient({
               )}
             </div>
           </div>
+
+          {/* Property Location & Map */}
+          {(() => {
+            const fallback = getBarangayLatLng(listing.barangaySlug || listing.barangayName || 'poblacion')
+            const lat = typeof listing.latitude === 'number' && Number.isFinite(listing.latitude) ? listing.latitude : fallback.lat
+            const lng = typeof listing.longitude === 'number' && Number.isFinite(listing.longitude) ? listing.longitude : fallback.lng
+            const embedUrl = `https://maps.google.com/maps?q=${lat},${lng}&t=k&z=16&output=embed`
+            const openUrl = `https://www.google.com/maps?q=${lat},${lng}`
+            return (
+              <div className="space-y-3">
+                <h2 className="flex items-center gap-2 text-base font-bold text-[var(--text)]">
+                  <MapPin className="h-4 w-4 text-[var(--primary)]" />
+                  <span>Property Location &amp; Map</span>
+                </h2>
+                <div className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+                  <a
+                    href={openUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-lg border border-black/15 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 shadow-md hover:bg-slate-50 transition"
+                  >
+                    <span>Open in Maps</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                  <iframe
+                    title={`Map for ${listing.title}`}
+                    src={embedUrl}
+                    className="h-72 w-full border-0"
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                </div>
+              </div>
+            )
+          })()}
 
           {/* Areas & Lot Card */}
           <div className="space-y-4">

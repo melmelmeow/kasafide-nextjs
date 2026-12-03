@@ -431,11 +431,11 @@ export function HomeLandingClient({
             Not a marketing promise — four checks enforced by the platform
           </p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {VERIFY_STEPS.map((step) => (
             <div
               key={step.tag}
-              className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 flex flex-col"
+              className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 flex flex-col min-w-[275px] sm:min-w-0 snap-start shrink-0"
             >
               <span className="self-start px-2.5 py-1 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] text-xs font-extrabold mb-4">
                 {step.tag}
@@ -456,11 +456,11 @@ export function HomeLandingClient({
             Built for Trust &amp; Transparency
           </h2>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-16">
+        <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-5 overflow-x-auto snap-x snap-mandatory pb-4 -mx-4 px-4 scrollbar-none mb-16">
           {PLATFORM_FEATURES.map((feat) => (
             <div
               key={feat.title}
-              className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 hover:border-[var(--primary)] transition"
+              className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 hover:border-[var(--primary)] transition min-w-[275px] sm:min-w-0 snap-start shrink-0"
             >
               <h3 className="font-extrabold text-base text-[var(--text)] mb-2">{feat.title}</h3>
               <p className="text-sm text-[var(--text-muted)] leading-relaxed">{feat.desc}</p>
@@ -541,7 +541,7 @@ export function HomeLandingClient({
           )}
         </div>
 
-        <div className="hidden md:grid grid-cols-4 gap-3 mb-6 p-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+        <div className="hidden md:grid grid-cols-4 gap-3 mb-6 p-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] min-w-[275px] sm:min-w-0 snap-start shrink-0">
           <select
             aria-label="Property type"
             value={filterType}
@@ -690,13 +690,13 @@ export function HomeLandingClient({
         </div>
 
         {filteredListings.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-6 overflow-x-auto snap-x snap-mandatory pb-4 -mx-4 px-4 scrollbar-none">
             {filteredListings.map((item) => (
               <PropertyCard key={item.id} property={item} showSaveButton />
             ))}
           </div>
         ) : (
-          <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-12 text-center">
+          <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-12 text-center min-w-[275px] sm:min-w-0 snap-start shrink-0">
             <p className="font-bold text-base text-[var(--text)] mb-1">No listings match those filters</p>
             <p className="text-sm text-[var(--text-muted)]">Try choosing another barangay or clearing your search.</p>
           </div>

@@ -20,6 +20,12 @@ function savedTheme(): 'light' | 'dark' | null {
   }
 }
 
+if (typeof document !== 'undefined') {
+  const initialTheme =
+    savedTheme() ?? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+  document.documentElement.setAttribute('data-theme', initialTheme)
+}
+
 export function SystemTheme() {
   const pathname = usePathname() || '/'
 

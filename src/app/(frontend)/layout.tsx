@@ -1,4 +1,4 @@
-﻿import React from "react"
+import React from "react"
 import type { Metadata, Viewport } from "next"
 import { Plus_Jakarta_Sans } from "next/font/google"
 import Script from "next/script"
@@ -66,15 +66,6 @@ export default function RootLayout({
       className={plusJakartaSans.variable}
       suppressHydrationWarning
     >
-      <head>
-        <Script
-          id="theme-init"
-          strategy="beforeInteractive"
-          dangerouslySetInnerHTML={{
-            __html: THEME_INIT_SCRIPT,
-          }}
-        />
-      </head>
       <body className="min-h-screen antialiased bg-[var(--bg)] text-[var(--text)]">
         <a className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:p-3 focus:bg-[var(--primary)] focus:text-[var(--on-primary)] focus:rounded-md" href="#root">
           Skip to content

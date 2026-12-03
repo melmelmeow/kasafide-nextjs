@@ -73,6 +73,15 @@ export function SignInClient() {
         <FlashEntrain className="absolute inset-0" />
       </div>
 
+      {/* Desktop pinned Back to Home */}
+      <Link
+        href="/"
+        className="hidden lg:inline-flex fixed top-6 left-6 z-20 items-center gap-2 px-3.5 py-2 rounded-full border border-[var(--border)] bg-[var(--surface)]/85 hover:bg-[var(--surface)] text-sm font-bold text-[var(--text)] backdrop-blur-md shadow-lg transition"
+      >
+        <span aria-hidden="true">←</span>
+        <span>Back to Home</span>
+      </Link>
+
       {/* Left Marketing Tagline (Desktop, preserved from signin.html) */}
       <div className="hidden lg:block relative z-10 max-w-sm mr-16">
         <h2 className="text-4xl font-black leading-tight text-[var(--text)] mb-4">
@@ -86,7 +95,17 @@ export function SignInClient() {
       </div>
 
       {/* Floating Glass Auth Card */}
-      <div className="relative z-10 w-full max-w-[430px] rounded-3xl border border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-xl p-7 sm:p-8 shadow-2xl">
+      <div className="relative z-10 w-full max-w-[430px]">
+        <div className="mb-3 flex items-center lg:hidden">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-[var(--border)] bg-[var(--surface)]/85 hover:bg-[var(--surface)] text-xs font-bold text-[var(--text)] backdrop-blur-md shadow-md transition"
+          >
+            <span aria-hidden="true">←</span>
+            <span>Back to Home</span>
+          </Link>
+        </div>
+        <div className="w-full rounded-3xl border border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-xl p-7 sm:p-8 shadow-2xl">
         <Link
           href="/"
           className="flex items-center justify-center gap-2 font-extrabold text-lg text-[var(--text)] mb-5"
@@ -181,6 +200,7 @@ export function SignInClient() {
             Sign up
           </Link>
         </p>
+      </div>
       </div>
 
       <footer className="relative z-10 lg:absolute lg:bottom-5 mt-8 lg:mt-0 flex items-center gap-6 text-xs text-[var(--text-muted)]">
