@@ -17,13 +17,13 @@ export const ListingReports: CollectionConfig = {
       }
       return false
     },
-    create: isAppUser,
+    create: () => true,
     update: isAppStaff,
     delete: isAppStaff,
   },
   fields: [
     { name: 'listing', type: 'relationship', relationTo: 'listings', required: true, index: true },
-    { name: 'reporter', type: 'relationship', relationTo: 'users', required: true, index: true },
+    { name: 'reporter', type: 'relationship', relationTo: 'users', required: false, index: true },
     {
       name: 'reason',
       type: 'select',

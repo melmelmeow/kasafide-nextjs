@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { CalendarDays, CreditCard, Headset, House, Landmark, Wallet } from 'lucide-react'
+import { CalendarDays, CreditCard, Headset, House, Landmark, Reply, Trash2, Wallet, X } from 'lucide-react'
 import { ewalletLogo } from '@/lib/payout-options'
-import { sendMessageAction } from '@/app/actions/kasafide'
+import { deleteMessageAction, sendMessageAction } from '@/app/actions/kasafide'
+import { ChatComposerBar, type ChatAttachmentItem } from './ChatComposer'
 import {
   contactSupportAction,
   payRequestAction,
@@ -108,6 +109,7 @@ export function MessengerWorkspace({
   const [reqType, setReqType] = useState<PaymentType>('rent')
   const [reqPeriod, setReqPeriod] = useState('')
   const [payingId, setPayingId] = useState<string | null>(null)
+  const [replyTo, setReplyTo] = useState<ThreadView['messages'][number] | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
 
   // Open the thread named in ?thread= (links from notifications / Meowrie).
@@ -127,26 +129,50 @@ export function MessengerWorkspace({
     bottomRef.current?.scrollIntoView({ block: 'end' })
   }, [selectedId, activeThread?.messages.length])
 
-  function sendText(e: React.FormEvent) {
-    e.preventDefault()
-    if (!activeThread || !draft.trim()) return
-    const text = draft
+  function sendText(attachments: ChatAttachmentItem[] = []) {
+    if (!activeThread || (!draft.trim() && attachments.length === 0)) return
+    const rawDraft = draft.trim()
+    const currentReply = replyTo
     setDraft('')
+    setReplyTo(null)
+
     startTransition(async () => {
+      const uploadedUrls: string[] = []
+      for (const att of attachments) {
+        const up = await uploadFile('payment-proof', att.file)
+        if (up.ok) uploadedUrls.push(`${att.name}: ${up.path}`)
+      }
+
+      const replyPrefix = currentReply
+        ? `↪ Replying to "${currentReply.body.slice(0, 70)}${currentReply.body.length > 70 ? '…' : ''}"\n\n`
+        : ''
+      const attachmentSuffix = uploadedUrls.length > 0 ? `\n\n📎 Attachments:\n${uploadedUrls.join('\n')}` : ''
+      const fullBody = `${replyPrefix}${rawDraft}${attachmentSuffix}`.trim()
+
       const call =
         mode === 'admin-support'
-          ? replySupportAction({ memberId: activeThread.partnerId, body: text })
+          ? replySupportAction({ memberId: activeThread.partnerId, body: fullBody })
           : activeThread.partnerId === SUPPORT_ID
-            ? contactSupportAction({ body: text })
+            ? contactSupportAction({ body: fullBody })
             : sendMessageAction({
                 recipientId: activeThread.partnerId,
                 listingId: activeThread.listingId,
-                body: text,
+                body: fullBody,
                 messageType: 'text',
               })
       const res = await withToast(call, { quiet: true })
-      if (!res.ok) setDraft(text)
+      if (!res.ok) {
+        setDraft(rawDraft)
+        setReplyTo(currentReply)
+      }
       router.refresh()
+    })
+  }
+
+  function handleDeleteMessage(messageId: string) {
+    startTransition(async () => {
+      const res = await withToast(deleteMessageAction(messageId))
+      if (res.ok) router.refresh()
     })
   }
 
@@ -294,23 +320,32 @@ export function MessengerWorkspace({
               )}
             </div>
 
-            {showRequestForm && !isSupportThread && (
-              <div className="p-3 bg-[var(--surface-soft)] border-b border-[var(--border)] space-y-2">
+            <Dialog open={showRequestForm && !isSupportThread} onOpenChange={setShowRequestForm}>
+              <DialogContent className="sm:max-w-md rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">
+                <DialogHeader>
+                  <DialogTitle className="text-lg font-black text-[var(--text)] flex items-center gap-2">
+                    <CreditCard className="w-5 h-5 text-[var(--primary)]" />
+                    Request Payment
+                  </DialogTitle>
+                  <DialogDescription className="text-xs text-[var(--text-muted)]">
+                    {activeThread.listingId
+                      ? `Bill ${activeThread.partnerName} for ${activeThread.listingTitle}. They will receive a payment card with a Pay Now button.`
+                      : 'This conversation is not linked to a property listing yet.'}
+                  </DialogDescription>
+                </DialogHeader>
+
                 {!activeThread.listingId ? (
-                  <p className="text-xs text-[var(--danger)] font-bold">
-                    This chat isn&apos;t about one of your listings yet, so there&apos;s nothing to bill.
-                  </p>
+                  <div className="rounded-2xl bg-[var(--danger)]/10 border border-[var(--danger)]/30 p-3.5 text-xs font-bold text-[var(--danger)]">
+                    This chat isn&apos;t linked to one of your listings yet, so there&apos;s nothing to bill.
+                  </div>
                 ) : (
-                  <>
-                    <div className="text-[11px] font-bold text-[var(--text-muted)]">
-                      Bill {activeThread.partnerName} for {activeThread.listingTitle}. They&apos;ll get a card with a
-                      Pay now button.
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="space-y-4 pt-2">
+                    <div>
+                      <label className="block text-xs font-extrabold text-[var(--text)] mb-1.5">Payment Type</label>
                       <select
                         value={reqType}
                         onChange={(e) => setReqType(e.target.value as PaymentType)}
-                        className="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-xs font-bold"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-xs font-bold text-[var(--text)]"
                       >
                         {(Object.keys(TYPE_LABEL) as PaymentType[]).map((k) => (
                           <option key={k} value={k}>
@@ -318,37 +353,54 @@ export function MessengerWorkspace({
                           </option>
                         ))}
                       </select>
-                      <input
-                        type="number"
-                        min={1}
-                        inputMode="decimal"
-                        value={reqAmount}
-                        onChange={(e) => setReqAmount(e.target.value)}
-                        placeholder="Amount (₱)"
-                        className="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-xs"
-                      />
-                      <input
-                        type="text"
-                        value={reqPeriod}
-                        onChange={(e) => setReqPeriod(e.target.value)}
-                        placeholder="Period (e.g. December 2026)"
-                        className="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-xs"
-                      />
                     </div>
-                    <div className="flex justify-end">
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-extrabold text-[var(--text)] mb-1.5">Amount (₱)</label>
+                        <input
+                          type="number"
+                          min={1}
+                          inputMode="decimal"
+                          value={reqAmount}
+                          onChange={(e) => setReqAmount(e.target.value)}
+                          placeholder="e.g. 15000"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-xs font-bold text-[var(--text)]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-extrabold text-[var(--text)] mb-1.5">Billing Period</label>
+                        <input
+                          type="text"
+                          value={reqPeriod}
+                          onChange={(e) => setReqPeriod(e.target.value)}
+                          placeholder="e.g. December 2026"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowRequestForm(false)}
+                        className="px-4 py-2.5 rounded-xl border border-[var(--border)] text-xs font-bold text-[var(--text)] cursor-pointer hover:bg-[var(--surface-soft)]"
+                      >
+                        Cancel
+                      </button>
                       <button
                         type="button"
                         disabled={isPending || !(Number(reqAmount) > 0)}
                         onClick={sendPaymentRequest}
-                        className="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                        className="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer disabled:opacity-50"
                       >
                         Send payment request
                       </button>
                     </div>
-                  </>
+                  </div>
                 )}
-              </div>
-            )}
+              </DialogContent>
+            </Dialog>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
               {activeThread.messages.length === 0 && isSupportThread && (
@@ -358,56 +410,113 @@ export function MessengerWorkspace({
                 </div>
               )}
 
-              {activeThread.messages.map((m) =>
-                m.messageType === 'payment_request' ? (
-                  <PaymentCard
-                    key={m.id}
-                    m={m}
-                    onPay={() => setPayingId(m.id)}
-                  />
-                ) : (
-                  <div key={m.id} className={`max-w-[82%] ${m.fromMe ? 'ml-auto' : ''}`}>
-                    {m.senderName && (
-                      <div className={`text-[10.5px] font-bold text-[var(--text-muted)] mb-0.5 ${m.fromMe ? 'text-right' : ''}`}>
-                        {m.senderName}
+              {activeThread.messages.map((m) => {
+                const canDelete = m.fromMe && (m.messageType !== 'payment_request' || m.paymentStatus === 'unpaid' || !m.paymentStatus)
+                return (
+                  <div key={m.id} className={`group flex items-end gap-2 ${m.fromMe ? 'justify-end' : 'justify-start'}`}>
+                    {m.fromMe && (
+                      <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 mb-1">
+                        <button
+                          type="button"
+                          title="Reply"
+                          onClick={() => setReplyTo(m)}
+                          className="p-1.5 rounded-lg bg-[var(--surface-soft)] border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+                        >
+                          <Reply className="w-3.5 h-3.5" />
+                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            title="Delete"
+                            disabled={isPending}
+                            onClick={() => handleDeleteMessage(m.id)}
+                            className="p-1.5 rounded-lg bg-[var(--surface-soft)] border border-[var(--border)] text-[var(--danger)] hover:bg-[var(--danger)]/10 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     )}
-                    <div
-                      className={`rounded-2xl p-3.5 text-sm whitespace-pre-wrap break-words ${
-                        m.fromMe
-                          ? 'bg-[var(--primary)] text-[var(--on-primary)] font-medium'
-                          : 'bg-[var(--surface-soft)] text-[var(--text)]'
-                      }`}
-                    >
-                      {m.messageType === 'viewing_request' && (
-                        <div className="text-[10.5px] font-black uppercase tracking-wider mb-1 opacity-85">
-                          <CalendarDays className="w-3.5 h-3.5 inline-block -mt-0.5 mr-1" />Viewing Request
+
+                    {m.messageType === 'payment_request' ? (
+                      <PaymentCard m={m} onPay={() => setPayingId(m.id)} />
+                    ) : (
+                      <div className="max-w-[82%]">
+                        {m.senderName && (
+                          <div className={`text-[10.5px] font-bold text-[var(--text-muted)] mb-0.5 ${m.fromMe ? 'text-right' : ''}`}>
+                            {m.senderName}
+                          </div>
+                        )}
+                        <div
+                          className={`rounded-2xl p-3.5 text-sm whitespace-pre-wrap break-words ${
+                            m.fromMe
+                              ? 'bg-[var(--primary)] text-[var(--on-primary)] font-medium'
+                              : 'bg-[var(--surface-soft)] text-[var(--text)]'
+                          }`}
+                        >
+                          {m.messageType === 'viewing_request' && (
+                            <div className="text-[10.5px] font-black uppercase tracking-wider mb-1 opacity-85">
+                              <CalendarDays className="w-3.5 h-3.5 inline-block -mt-0.5 mr-1" />Viewing Request
+                            </div>
+                          )}
+                          {m.body}
                         </div>
-                      )}
-                      {m.body}
-                    </div>
+                      </div>
+                    )}
+
+                    {!m.fromMe && (
+                      <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 mb-1">
+                        <button
+                          type="button"
+                          title="Reply"
+                          onClick={() => setReplyTo(m)}
+                          className="p-1.5 rounded-lg bg-[var(--surface-soft)] border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+                        >
+                          <Reply className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
-                ),
-              )}
+                )
+              })}
               <div ref={bottomRef} />
             </div>
 
-            <form onSubmit={sendText} className="p-3 border-t border-[var(--border)] flex items-center gap-2 bg-[var(--bg)]">
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder={isSupportThread && mode === 'member' ? 'Ask a Kasafide admin…' : 'Write a message…'}
-                className="flex-1 px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-sm"
-              />
-              <button
-                type="submit"
-                disabled={isPending}
-                className="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-sm cursor-pointer"
-              >
-                Send
-              </button>
-            </form>
+            {replyTo && (
+              <div className="mx-3 mt-2 px-3.5 py-2 rounded-2xl bg-[var(--surface-soft)] border border-[var(--primary)]/35 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0 text-xs">
+                  <Reply className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+                  <span className="truncate text-[var(--text-muted)]">
+                    Replying to: <strong className="text-[var(--text)]">{replyTo.body}</strong>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReplyTo(null)}
+                  className="p-1 rounded-full hover:bg-[var(--border)]/50 text-[var(--text-muted)] cursor-pointer shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            <ChatComposerBar
+              value={draft}
+              onChange={setDraft}
+              onSubmit={(atts) => sendText(atts)}
+              disabled={isPending}
+              canRequestPayment={canRequestPayment}
+              isSupportThread={isSupportThread}
+              onRequestPayment={() => setShowRequestForm(true)}
+              onRequestViewing={() => {
+                setDraft((prev) =>
+                  prev
+                    ? `${prev}\nHi! I would like to request a property viewing.`
+                    : 'Hi! I would like to request a property viewing for this listing.',
+                )
+              }}
+              placeholder={isSupportThread && mode === 'member' ? 'Ask a Kasafide admin…' : 'Write a message…'}
+            />
           </>
         )}
       </div>

@@ -2,7 +2,9 @@
 
 import { motion } from "framer-motion";
 import { Heart } from "lucide-react";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { authSession } from "@/lib/app-session-browser";
 import { toggleSavedListingAction } from "@/app/actions/kasafide";
 
 interface HeartFavoriteProps {
@@ -18,8 +20,10 @@ export function HeartFavorite({
   onSavedChange,
   className = "",
 }: HeartFavoriteProps) {
+  const router = useRouter();
   const [isLiked, setIsLiked] = useState(initialSaved);
   const [isPending, startTransition] = useTransition();
+  const sessionView = useSyncExternalStore(authSession.subscribe, authSession.getSnapshot, authSession.getServerSnapshot);
 
   useEffect(() => {
     setIsLiked(initialSaved);
@@ -29,6 +33,11 @@ export function HeartFavorite({
     e.preventDefault();
     e.stopPropagation();
 
+    if (sessionView.status !== "signed-in") {
+      const currentPath = typeof window !== "undefined" ? window.location.pathname : "/";
+      router.push(`/auth/signin?redirect=${encodeURIComponent(currentPath)}`);
+      return;
+    }
     const previous = isLiked;
     const next = !previous;
     setIsLiked(next);

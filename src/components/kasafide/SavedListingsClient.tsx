@@ -134,12 +134,12 @@ export function SavedListingsClient({
                         sizes="(max-width: 768px) 100vw, 320px"
                         className="object-cover group-hover:scale-105 transition duration-500"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#1E1230]/55 via-transparent to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#1E1230]/80 via-[#1E1230]/15 to-transparent pointer-events-none" />
                     </Link>
 
                     {/* Listing Type Pill */}
                     <span
-                      className={`absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wide ${
+                      className={`absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wide shadow-sm ${
                         property.listingType === 'rent'
                           ? 'bg-[#5B3A8E] text-[#FBF6F0]'
                           : 'bg-[#FF8A65] text-[#2B1B3D]'
@@ -162,7 +162,7 @@ export function SavedListingsClient({
 
                     {/* Verified Trust Badge */}
                     {(property.titleVerified || property.sellerVerified) && (
-                      <div className="absolute bottom-3.5 left-3.5">
+                      <div className="absolute bottom-3.5 left-3.5 right-3.5 flex flex-wrap gap-1.5 pointer-events-none [&>*]:bg-[#1E1230]/92 [&>*]:backdrop-blur-xs [&>*]:shadow-sm">
                         <TrustBadge
                           sellerVerified={property.sellerVerified}
                           titleVerified={property.titleVerified}

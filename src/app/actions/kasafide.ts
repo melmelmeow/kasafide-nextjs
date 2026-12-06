@@ -135,6 +135,38 @@ export async function updateViewingStatusAction(input: {
   return { ok: true, message: `Viewing marked as ${input.status}.` }
 }
 
+export async function deleteMessageAction(messageId: string | number): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Please sign in first.' }
+
+  const id = toRelId(messageId)
+  if (!id) return { ok: false, error: 'Invalid message ID.' }
+
+  const payload = await getPayloadClient()
+  const doc = await payload.findByID({
+    collection: 'messages',
+    id,
+    user,
+    overrideAccess: false,
+  }).catch(() => null)
+
+  if (!doc) return { ok: false, error: 'Message not found.' }
+
+  const senderId = typeof doc.sender === 'object' && doc.sender !== null ? doc.sender.id : doc.sender
+  if (String(senderId) !== String(user.id)) {
+    return { ok: false, error: 'You can only delete your own messages or payment requests.' }
+  }
+
+  await payload.delete({
+    collection: 'messages',
+    id,
+    user,
+    overrideAccess: false,
+  })
+
+  return { ok: true, message: 'Deleted.' }
+}
+
 export async function sendMessageAction(input: {
   recipientId?: string | number
   receiverId?: string | number
@@ -492,29 +524,69 @@ export async function submitReviewAction(input: {
   return { ok: true, message: 'Thank you! Your verified review is now live.' }
 }
 
+export async function updateReviewAction(input: {
+  reviewId: string
+  rating: number
+  comment: string
+}): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Please sign in to edit your review.' }
+  if (!input.comment.trim()) return { ok: false, error: 'Please write a short review.' }
+
+  const reviewId = toRelId(input.reviewId)
+  if (!reviewId) return { ok: false, error: 'Invalid review reference.' }
+
+  const payload = await getPayloadClient()
+  await payload.update({
+    collection: 'reviews',
+    id: reviewId,
+    user,
+    overrideAccess: false,
+    context: { fromTransition: true },
+    data: {
+      rating: Math.min(5, Math.max(1, Math.round(input.rating))),
+      comment: input.comment.trim(),
+    },
+  })
+  return { ok: true, message: 'Your review has been updated!' }
+}
+
 export async function submitListingReportAction(input: {
   listingId: string
   reason: 'fake_listing' | 'misleading_photos' | 'wrong_price' | 'scam_behavior' | 'duplicate'
   details: string
-}): Promise<ActionResult> {
+}): Promise<ActionResult & { reportId?: string }> {
   const user = await appAuth.getCurrentUser()
-  if (!user) return { ok: false, error: 'Please sign in to report a listing.' }
   if (!input.details.trim()) return { ok: false, error: 'Please describe the issue.' }
 
   const payload = await getPayloadClient()
-  await payload.create({
+  const pool = (payload.db as unknown as { pool?: { query?: (q: string) => Promise<unknown> } })?.pool
+  if (pool?.query) {
+    try {
+      await pool.query('ALTER TABLE "payload"."listing_reports" ALTER COLUMN "reporter_id" DROP NOT NULL;')
+      await pool.query('ALTER TABLE "payload"."_listing_reports_v" ALTER COLUMN "version_reporter_id" DROP NOT NULL;')
+    } catch {
+      // Ignore if already nullable
+    }
+  }
+
+  const created = await payload.create({
     collection: 'listing-reports',
-    user,
-    overrideAccess: false,
+    ...(user ? { user } : {}),
+    overrideAccess: !user,
     data: {
       listing: toRelId(input.listingId)!,
-      reporter: user.id,
+      ...(user ? { reporter: user.id } : {}),
       reason: input.reason,
-      details: input.details.trim(),
+      details: user ? input.details.trim() : `[Guest Report] ${input.details.trim()}`,
       status: 'open',
     },
   })
-  return { ok: true, message: 'Report submitted to Kasafide Trust & Safety.' }
+  return {
+    ok: true,
+    reportId: String(created.id),
+    message: 'Report submitted to Kasafide Trust & Safety.',
+  }
 }
 
 export async function updateProfileSettingsAction(input: {
@@ -658,7 +730,7 @@ export async function markAllNotificationsReadAction(): Promise<ActionResult> {
   return { ok: true, message: 'All notifications marked as read.' }
 }
 
-// â”€â”€ Admin & Super Admin Actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬ Admin & Super Admin Actions Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function adminModerateListingAction(input: {
   listingId: string
@@ -871,3 +943,22 @@ export async function superAdminCreateAdminAction(input: {
 }
 
 
+
+
+export async function deleteReviewAction(reviewId: string): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Please sign in to delete a review.' }
+
+  const id = toRelId(reviewId)
+  if (!id) return { ok: false, error: 'Invalid review reference.' }
+
+  const payload = await getPayloadClient()
+  await payload.delete({
+    collection: 'reviews',
+    id,
+    user,
+    overrideAccess: false,
+    context: { fromTransition: true },
+  })
+  return { ok: true, message: 'Review deleted.' }
+}

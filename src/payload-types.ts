@@ -809,7 +809,7 @@ export interface VerificationSubmission {
 export interface ListingReport {
   id: number;
   listing: number | Listing;
-  reporter: number | User;
+  reporter?: (number | null) | User;
   reason: 'fake_listing' | 'misleading_photos' | 'wrong_price' | 'scam_behavior' | 'duplicate';
   details: string;
   status: 'open' | 'investigating' | 'resolved' | 'dismissed';

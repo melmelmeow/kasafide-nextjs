@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -998,22 +998,7 @@ export function SignaturePad({
     onChangeRef.current?.(currentResult);
     onAcceptRef.current?.(currentResult);
   }, [currentResult]);
-
-  const handleKeepSignature = () => {
-    if (!currentResult) return;
-    const item: SavedSignature = {
-      id: `sig-${Date.now()}`,
-      png: currentResult.png,
-      svg: currentResult.svg,
-      label: currentResult.method === "type" ? face.name : `${currentResult.method} signature`,
-      name: currentResult.name,
-    };
-    setLocalSaved((prev) => [item, ...prev]);
-    setSelectedSavedId(item.id);
-    onSaveSignature?.(item);
-  };
-
-  return (
+return (
     <div
       ref={rootRef}
       className={cn(
@@ -1029,8 +1014,7 @@ export function SignaturePad({
               { id: "draw", label: "Draw", icon: PenLine },
               { id: "type", label: "Type", icon: TypeIcon },
               { id: "upload", label: "Upload", icon: ImageUp },
-              { id: "saved", label: "Saved", icon: BookmarkCheck },
-            ] as const
+] as const
           ).map((tab) => {
             const Icon = tab.icon;
             const active = method === tab.id;
@@ -1067,7 +1051,7 @@ export function SignaturePad({
                   title={item.name}
                   aria-label={`Ink color ${item.name}`}
                   onClick={() => setInk(item)}
-                  style={{ backgroundColor: inkOnScreen(item.value, onDark) }}
+                  style={{ backgroundColor: item.value }}
                   className={cn(
                     "h-5 w-5 cursor-pointer rounded-full border border-[var(--border)] transition-transform",
                     selected &&
@@ -1191,15 +1175,6 @@ export function SignaturePad({
               </button>
             </>
           )}
-          <button
-            type="button"
-            disabled={!currentResult}
-            onClick={handleKeepSignature}
-            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs font-semibold text-[var(--text-soft)] hover:text-[var(--text)] disabled:opacity-40"
-          >
-            <BookmarkCheck className="h-3.5 w-3.5" />
-            Save
-          </button>
         </div>
       </div>
     </div>
