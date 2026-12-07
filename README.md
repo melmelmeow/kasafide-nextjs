@@ -294,3 +294,64 @@ pnpm build
 # Start production server (auto-runs pending migrations via prodMigrations)
 pnpm start
 ```
+
+---
+
+## 6. Environment Variables & Database (SQL Manager)
+
+### Database & SQL Manager Details
+* **Engine:** PostgreSQL (configured in `src/payload.config.ts` via `@payloadcms/db-postgres`)
+* **Connection Variable:** `DATABASE_URI` (`postgresql://<USER>:<PASSWORD>@<HOST>:<PORT>/<DATABASE>`)
+* **Payload Schema:** `payload` (`schemaName: 'payload'` in `src/payload.config.ts`). In your SQL manager (pgAdmin, DBeaver, TablePlus, or Supabase SQL Editor), Payload tables are under the **`payload`** schema (for example `payload.users`, `payload.listings`, `payload.payments`, `payload.payload_migrations`).
+* **Supabase Auth Schema:** `auth` (when using self-hosted Supabase GoTrue for auth/storage).
+* **Migrations:** `push: false` is set in `src/payload.config.ts`. Run `pnpm exec payload migrate` locally or against your database when schema changes are made; in production (`NODE_ENV=production`), `prodMigrations` also applies pending migrations on startup.
+
+### Environment Variables Reference
+Set these in `.env` (local) or `.env.production` / container environment config (production—never commit or bake secrets into Docker images):
+
+| Variable | Required | Description |
+| :--- | :---: | :--- |
+| `DATABASE_URI` | Yes | PostgreSQL connection string (`postgresql://user:pass@host:5432/db`) |
+| `PAYLOAD_SECRET` | Yes | Long random secret used by Payload to sign JWTs and cookies |
+| `NEXT_PUBLIC_SITE_URL` | Yes | Public app URL (e.g. `https://kasafide.com` in production, `http://localhost:3000` locally) |
+| `PORT` | No | Server port (defaults to `3000`) |
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes* | Supabase / GoTrue base URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes* | Supabase public anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes* | Supabase service role key (server-only, for storage/auth admin) |
+| `SUPABASE_PUBLIC_BUCKET` | No | Public Supabase storage bucket name |
+| `SUPABASE_PRIVATE_BUCKET` | No | Private Supabase storage bucket name (e.g. verification IDs) |
+| `AUTH_SECRET` | No | NextAuth secret for OAuth sessions |
+| `AUTH_URL` | No | NextAuth canonical URL (e.g. `https://kasafide.com`) |
+| `AUTH_GOOGLE_ID` | No | Google OAuth 2.0 Client ID |
+| `AUTH_GOOGLE_SECRET` | No | Google OAuth 2.0 Client Secret |
+| `XENDIT_SECRET_KEY` | No | Xendit API secret key for invoices & QR Ph |
+| `XENDIT_WEBHOOK_VERIFICATION_TOKEN` | No | Xendit webhook callback verification token |
+| `GEMINI_API_KEY` | No | Google Gemini API key (Meowrie assistant) |
+| `OPENAI_API_KEY` | No | OpenAI API key (optional fallback) |
+| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | No | Google Maps browser API key |
+
+*\*Required if Supabase auth or storage uploads are enabled.*
+
+---
+
+## 7. Docker & Hostinger Deployment
+
+The repository includes a multi-stage `Dockerfile` (using Next.js `output: 'standalone'`) and `.dockerignore` (excluding `node_modules`, `.next`, `.git`, and `.env*`).
+
+```bash
+# 1. Build the production image (ensure >= 2 GB RAM or swap on the host)
+docker build -t kasafide-app .
+
+# 2. (Optional) Run migrations explicitly against your production DB
+pnpm exec payload migrate
+
+# 3. Start the container with runtime env vars (bound to localhost:3000 for reverse proxy)
+docker run -d \
+  --name kasafide \
+  --restart unless-stopped \
+  -p 127.0.0.1:3000:3000 \
+  --env-file .env.production \
+  kasafide-app
+```
+
+Point your Hostinger reverse proxy (Nginx / Caddy) for `https://kasafide.com` to `http://127.0.0.1:3000` with `Host`, `X-Forwarded-For`, and `X-Forwarded-Proto` headers forwarded.
