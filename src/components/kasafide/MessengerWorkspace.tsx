@@ -133,6 +133,8 @@ export function MessengerWorkspace({
   const [reqAmount, setReqAmount] = useState('')
   const [reqType, setReqType] = useState<PaymentType>('rent')
   const [reqPeriod, setReqPeriod] = useState('')
+  const [attachQrPh, setAttachQrPh] = useState(true)
+  const [qrGenerating, setQrGenerating] = useState(false)
   const [payingId, setPayingId] = useState<string | null>(null)
   const [replyTo, setReplyTo] = useState<ThreadView['messages'][number] | null>(null)
   const [meowrieLines, setMeowrieLines] = useState<MeowrieChatLine[]>([
@@ -263,13 +265,44 @@ export function MessengerWorkspace({
     const amount = Number(reqAmount)
     if (!(amount > 0)) return
     startTransition(async () => {
+      let finalPeriodLabel = reqPeriod.trim()
+      if (attachQrPh) {
+        setQrGenerating(true)
+        try {
+          const qrRes = await fetch('/api/xendit/create-qr', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              listingId: activeThread.listingId || undefined,
+              amount,
+              paymentType: reqType,
+            }),
+          })
+          const qrJson = await qrRes.json().catch(() => ({}))
+          if (qrRes.ok && qrJson.qrString) {
+            const safeQr = String(qrJson.qrString).replace(/\]\]/g, '')
+            const safeRef = String(qrJson.referenceId || '').replace(/\]\]/g, '')
+            const marker = `[[QRPH:${safeQr}|REF:${safeRef}]]`
+            finalPeriodLabel = finalPeriodLabel ? `${finalPeriodLabel} ${marker}` : marker
+          } else {
+            await withToast({
+              ok: false,
+              error: qrJson.error || 'Could not generate Xendit QR Ph code.',
+            })
+            return
+          }
+        } finally {
+          setQrGenerating(false)
+        }
+      }
+
       const res = await withToast(
         requestPaymentAction({
           recipientId: activeThread.partnerId,
           listingId: activeThread.listingId || '',
           amount,
           paymentType: reqType,
-          periodLabel: reqPeriod,
+          periodLabel: finalPeriodLabel,
         }),
       )
       if (res.ok) {
@@ -615,6 +648,21 @@ export function MessengerWorkspace({
                       </div>
                     </div>
 
+                    <label className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/70 px-3.5 py-2.5 cursor-pointer">
+                      <div>
+                        <div className="text-xs font-extrabold text-[var(--text)]">Attach Xendit QR Ph Code</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          Generates a scannable QR Ph code for GCash, Maya &amp; banking apps
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={attachQrPh}
+                        onChange={(e) => setAttachQrPh(e.target.checked)}
+                        className="w-4 h-4 accent-[var(--primary)] cursor-pointer"
+                      />
+                    </label>
+
                     <div className="flex justify-end gap-2 pt-2">
                       <button
                         type="button"
@@ -625,11 +673,11 @@ export function MessengerWorkspace({
                       </button>
                       <button
                         type="button"
-                        disabled={isPending || !(Number(reqAmount) > 0)}
+                        disabled={isPending || qrGenerating || !(Number(reqAmount) > 0)}
                         onClick={sendPaymentRequest}
                         className="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer disabled:opacity-50"
                       >
-                        Send payment request
+                        {qrGenerating ? 'Generating QR Ph...' : 'Send payment request'}
                       </button>
                     </div>
                   </div>
@@ -772,10 +820,23 @@ export function MessengerWorkspace({
 
 // â”€â”€ Payment request card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+function parseQrPhFromPeriod(raw?: string): { cleanPeriod: string; qrString: string; refId: string } {
+  if (!raw) return { cleanPeriod: '', qrString: '', refId: '' }
+  const match = raw.match(/\[\[QRPH:(.*?)\|REF:(.*?)\]\]/)
+  if (!match) return { cleanPeriod: raw.trim(), qrString: '', refId: '' }
+  const cleanPeriod = raw.replace(match[0], '').trim()
+  return {
+    cleanPeriod,
+    qrString: match[1] || '',
+    refId: match[2] || '',
+  }
+}
+
 function PaymentCard({ m, onPay }: { m: ThreadView['messages'][number]; onPay: () => void }) {
   const chip = statusChip(m.paymentStatus, m.fromMe)
   const canPay = !m.fromMe && (m.paymentStatus === 'unpaid' || m.paymentStatus === 'rejected')
   const type = (m.requestedPaymentType || 'rent') as PaymentType
+  const { cleanPeriod, qrString, refId } = parseQrPhFromPeriod(m.requestedPeriodLabel)
   return (
     <div className={`max-w-[320px] w-full ${m.fromMe ? 'ml-auto' : ''}`}>
       <div className="rounded-2xl overflow-hidden border border-[var(--border)] bg-[var(--surface)] shadow-sm">
@@ -784,11 +845,29 @@ function PaymentCard({ m, onPay }: { m: ThreadView['messages'][number]; onPay: (
           <div className="text-2xl font-black mt-0.5">{peso(Number(m.requestedAmount) || 0)}</div>
           <div className="text-xs opacity-90">
             {TYPE_LABEL[type]}
-            {m.requestedPeriodLabel ? ` · ${m.requestedPeriodLabel}` : ''}
+            {cleanPeriod ? ` · ${cleanPeriod}` : ''}
           </div>
         </div>
         <div className="px-4 py-3 space-y-2.5">
           {m.listingTitle && <div className="text-xs text-[var(--text-muted)] truncate"><House className="w-3.5 h-3.5 inline-block -mt-0.5 mr-1" />{m.listingTitle}</div>}
+          {qrString && (
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-center space-y-1.5">
+              <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--primary)]">
+                QR Ph (Xendit)
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrString)}`}
+                alt="Xendit QR Ph Payment Code"
+                className="w-36 h-36 mx-auto rounded-lg bg-white p-1.5"
+              />
+              {refId && (
+                <div className="text-[10px] font-mono text-[var(--text-muted)] break-all">
+                  Ref: {refId}
+                </div>
+              )}
+            </div>
+          )}
           <span className={`inline-block px-2.5 py-1 rounded-full text-[11px] font-extrabold ${chip.cls}`}>
             {chip.text}
           </span>
@@ -1002,6 +1081,7 @@ function PayNowDialog({
     </Dialog>
   )
 }
+
 
 
 
