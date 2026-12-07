@@ -1,4 +1,4 @@
-import { getPayloadClient } from '@/lib/payload'
+﻿import { getPayloadClient } from '@/lib/payload'
 import { formatPeso } from '@/lib/kasafide-data'
 import { requirePortalUser } from '@/lib/portal-guard'
 import { signedUrl } from '@/lib/storage'
@@ -15,17 +15,31 @@ export default async function SellerPaymentsPage() {
     'super_duper_admin',
   ])
   const payload = await getPayloadClient()
-  const payRes = await payload
-    .find({
-      collection: 'payments',
-      user: rawUser,
-      overrideAccess: false,
-      where: { payee: { equals: rawUser.id } },
-      depth: 1,
-      limit: 200,
-      sort: '-createdAt',
-    })
-    .catch(() => ({ docs: [] as Payment[] }))
+
+  const [payRes, listingsRes] = await Promise.all([
+    payload
+      .find({
+        collection: 'payments',
+        user: rawUser,
+        overrideAccess: false,
+        where: { payee: { equals: rawUser.id } },
+        depth: 1,
+        limit: 200,
+        sort: '-createdAt',
+      })
+      .catch(() => ({ docs: [] as Payment[] })),
+    payload
+      .find({
+        collection: 'listings',
+        user: rawUser,
+        overrideAccess: false,
+        where: { seller: { equals: rawUser.id } },
+        depth: 0,
+        limit: 50,
+        sort: '-createdAt',
+      })
+      .catch(() => ({ docs: [] as Listing[] })),
+  ])
 
   const rows: PaymentRowView[] = await Promise.all(
     (payRes.docs as Payment[]).map(async (p) => {
@@ -49,6 +63,12 @@ export default async function SellerPaymentsPage() {
     }),
   )
 
+  const sellerListings = (listingsRes.docs as Listing[]).map((l) => ({
+    id: String(l.id),
+    title: l.title,
+    price: Number(l.price) || 0,
+  }))
+
   const confirmedRevenue = rows.filter((r) => r.status === 'confirmed').reduce((s, r) => s + r.amount, 0)
 
   return (
@@ -57,7 +77,7 @@ export default async function SellerPaymentsPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-[var(--text)]">Payment Management</h1>
           <p className="text-sm text-[var(--text-muted)] mt-1">
-            Set where buyers pay you, confirm payments that reach your account, and keep a full history.
+            Accept instant QR Ph payments via Xendit, manage manual payout accounts, and track collections.
           </p>
         </div>
         <div className="px-5 py-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
@@ -67,6 +87,7 @@ export default async function SellerPaymentsPage() {
       </div>
       <SellerPaymentsClient
         rows={rows}
+        listings={sellerListings}
         accounts={{
           ewalletProvider: user.ewalletProvider,
           ewalletNumber: user.ewalletNumber,

@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useEffect, useState, useSyncExternalStore, useTransition } from 'react'
 import { authSession } from '@/lib/app-session-browser'
@@ -294,7 +294,7 @@ export function ListingDetailClient({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-[#5B3A8E] px-3 py-1 text-xs font-extrabold uppercase text-[#FBF6F0]">
-                  {listing.listingType === 'rent' ? 'For Rent' : 'For Sale'}
+                  {listing.listingType === 'rent' ? 'For Rent' : listing.listingType === 'event_1day' ? 'For Event (1 Day)' : 'For Sale'}
                 </span>
                 <TrustBadge
                   sellerVerified={listing.sellerVerified}
@@ -416,7 +416,7 @@ export function ListingDetailClient({
                 <div className="flex items-center justify-between pb-4">
                   <span className="text-[var(--text-muted)]">Status</span>
                   <span className="font-medium capitalize text-[var(--text)]">
-                    {listing.listingType === 'rent' ? 'For Rent' : 'For Sale'} •{' '}
+                    {listing.listingType === 'rent' ? 'For Rent' : listing.listingType === 'event_1day' ? 'For Event (1 Day)' : 'For Sale'} â€¢{' '}
                     {listing.propertyType}
                   </span>
                 </div>
@@ -430,7 +430,7 @@ export function ListingDetailClient({
                   <span className="text-[var(--text-muted)]">Living Space</span>
                   <span className="font-medium text-[var(--text)]">
                     {listing.floorAreaSqm > 0 ? `${listing.floorAreaSqm.toLocaleString()} sqm floor` : ''}
-                    {listing.floorAreaSqm > 0 && listing.lotAreaSqm > 0 ? ' · ' : ''}
+                    {listing.floorAreaSqm > 0 && listing.lotAreaSqm > 0 ? ' Â· ' : ''}
                     {listing.lotAreaSqm > 0 ? `${listing.lotAreaSqm.toLocaleString()} sqm lot` : ''}
                     {listing.floorAreaSqm === 0 && listing.lotAreaSqm === 0 ? 'Not specified' : ''}
                   </span>
@@ -486,8 +486,8 @@ export function ListingDetailClient({
                           </div>
                         </div>
                         <span className="text-xs font-bold text-[#ff8a65]">
-                          {'★'.repeat(rev.rating)}
-                          <span className="opacity-30">{'★'.repeat(Math.max(0, 5 - rev.rating))}</span>
+                          {'â˜…'.repeat(rev.rating)}
+                          <span className="opacity-30">{'â˜…'.repeat(Math.max(0, 5 - rev.rating))}</span>
                         </span>
                       </div>
                       <p className="text-sm leading-relaxed text-[var(--text-muted)]">{rev.comment}</p>
@@ -522,11 +522,11 @@ export function ListingDetailClient({
               {(() => {
                 const activeRating = hoverRating ?? reviewRating
                 const ratingLabels: Record<number, string> = {
-                  1: '1.0 — Poor',
-                  2: '2.0 — Fair',
-                  3: '3.0 — Good',
-                  4: '4.0 — Very Good',
-                  5: '5.0 — Exceptional',
+                  1: '1.0 â€” Poor',
+                  2: '2.0 â€” Fair',
+                  3: '3.0 â€” Good',
+                  4: '4.0 â€” Very Good',
+                  5: '5.0 â€” Exceptional',
                 }
                 const roles: Array<'Viewing' | 'Tenant' | 'Buyer'> = ['Viewing', 'Tenant', 'Buyer']
 
@@ -683,7 +683,7 @@ export function ListingDetailClient({
                     )}
                   </h3>
                   <p className="text-xs font-semibold text-[var(--success)]">
-                    ✓ Government ID &amp; MOA Verified Seller
+                    âœ“ Government ID &amp; MOA Verified Seller
                   </p>
                 </div>
               </div>
@@ -742,7 +742,7 @@ export function ListingDetailClient({
                   }}
                   className="w-full cursor-pointer !rounded-full px-4 py-2 text-xs font-bold"
                 >
-                  {initialSaved ? '♥ Saved in Shortlist' : '♡ Save Property'}
+                  {initialSaved ? 'â™¥ Saved in Shortlist' : 'â™¡ Save Property'}
                 </GlassButton>
               </div>
 
@@ -767,7 +767,7 @@ export function ListingDetailClient({
             <div className="mb-4 space-y-1">
               <h3 className="text-lg font-bold text-[var(--text)]">Schedule tour</h3>
               <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-                See your future home up close — book a tour with {listing.sellerName} today!
+                See your future home up close â€” book a tour with {listing.sellerName} today!
               </p>
             </div>
 
@@ -841,7 +841,7 @@ export function ListingDetailClient({
                 onClick={submitScheduleTour}
                 className="w-full cursor-pointer !rounded-full px-4 py-2.5 text-sm font-bold disabled:opacity-50"
               >
-                {isPending ? 'Scheduling…' : 'Schedule'}
+                {isPending ? 'Schedulingâ€¦' : 'Schedule'}
               </GlassButton>
             </div>
           </div>
@@ -975,7 +975,7 @@ export function ListingDetailClient({
                 rows={2}
                 value={viewNotes}
                 onChange={(e) => setViewNotes(e.target.value)}
-                placeholder="Optional notes or questions…"
+                placeholder="Optional notes or questionsâ€¦"
                 className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
               />
             </div>
@@ -985,7 +985,7 @@ export function ListingDetailClient({
               onClick={submitScheduleTour}
               className="w-full cursor-pointer rounded-xl bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--on-primary)]"
             >
-              {isPending ? 'Scheduling…' : 'Schedule'}
+              {isPending ? 'Schedulingâ€¦' : 'Schedule'}
             </button>
           </div>
         </div>
@@ -1220,7 +1220,7 @@ export function ListingDetailClient({
                       e.preventDefault()
                       const trimmedDetails = reportDetails.trim()
                       if (!trimmedDetails) return
-                      setReportRefId('#RPT-SYNC…')
+                      setReportRefId('#RPT-SYNCâ€¦')
                       setReportSubmitted(true)
                       startTransition(async () => {
                         const res = await submitListingReportAction({
@@ -1328,7 +1328,7 @@ export function ListingDetailClient({
                         disabled={isPending || !reportDetails.trim()}
                         className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 !rounded-full px-5 py-2.5 text-sm font-bold disabled:opacity-50"
                       >
-                        <span>{isPending ? 'Submitting…' : 'Submit Report'}</span>
+                        <span>{isPending ? 'Submittingâ€¦' : 'Submit Report'}</span>
                         <Send className="h-4 w-4" />
                       </GlassButton>
                     </div>
@@ -1372,3 +1372,4 @@ export function ListingDetailClient({
     </div>
   )
 }
+

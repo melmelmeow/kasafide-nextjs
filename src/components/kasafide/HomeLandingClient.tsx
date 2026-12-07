@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
@@ -28,7 +28,7 @@ const VERIFY_STEPS = [
   {
     tag: 'Step 3',
     title: 'Proof the Property Is Theirs',
-    desc: 'Every listing carries its Transfer Certificate of Title (TCT), Deed of Sale, or Tax Declaration — verified per property.',
+    desc: 'Every listing carries its Transfer Certificate of Title (TCT), Deed of Sale, or Tax Declaration â€” verified per property.',
   },
   {
     tag: 'Step 4',
@@ -238,7 +238,7 @@ export function HomeLandingClient({
                   </Link>
                   <div className="col-span-7 flex flex-col">
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FF8A65] mb-1">
-                      {activeSlide.listingType === 'rent' ? 'For Rent' : 'For Sale'} &middot;{' '}
+                      {activeSlide.listingType === 'rent' ? 'For Rent' : activeSlide.listingType === 'event_1day' ? 'For Event (1 Day)' : 'For Sale'} &middot;{' '}
                       {activeSlide.barangayName}
                     </span>
                     <Link
@@ -394,7 +394,7 @@ export function HomeLandingClient({
             Simple Steps to Your Next Home
           </h2>
           <p className="text-sm text-[var(--text-muted)] mt-2">
-            Get started in minutes — verified at every step
+            Get started in minutes â€” verified at every step
           </p>
         </div>
 
@@ -428,7 +428,7 @@ export function HomeLandingClient({
             Four Things Nobody Gets Past
           </h2>
           <p className="text-sm text-[var(--text-muted)] mt-2">
-            Not a marketing promise — four checks enforced by the platform
+            Not a marketing promise â€” four checks enforced by the platform
           </p>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -564,6 +564,7 @@ export function HomeLandingClient({
           >
             <option value="">For Sale &amp; Rent</option>
             <option value="rent">For Rent</option>
+            <option value="event_1day">For Event (1 Day)</option>
             <option value="sale">For Sale</option>
           </select>
 
@@ -585,7 +586,7 @@ export function HomeLandingClient({
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search title or address…"
+            placeholder="Search title or addressâ€¦"
             className="px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)]"
           />
         </div>
@@ -622,6 +623,7 @@ export function HomeLandingClient({
               >
                 <option value="">For Sale &amp; Rent</option>
                 <option value="rent">For Rent</option>
+            <option value="event_1day">For Event (1 Day)</option>
                 <option value="sale">For Sale</option>
               </select>
               <select
@@ -640,7 +642,7 @@ export function HomeLandingClient({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search title or address…"
+                placeholder="Search title or addressâ€¦"
                 className="w-full px-3.5 py-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
               />
               <div className="grid grid-cols-2 gap-2.5 pt-2">
@@ -728,3 +730,4 @@ export function HomeLandingClient({
     </div>
   )
 }
+

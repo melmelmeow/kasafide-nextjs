@@ -1,8 +1,10 @@
-'use client'
+﻿'use client'
 
 import { useEffect, useRef, useState, useTransition } from 'react'
+import Image from 'next/image'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CalendarDays, CreditCard, Headset, House, Landmark, Reply, Trash2, Wallet, X } from 'lucide-react'
+import { CalendarDays, CreditCard, Headset, House, Landmark, Reply, Send, Sparkles, Trash2, Wallet, X } from 'lucide-react'
 import { ewalletLogo } from '@/lib/payout-options'
 import { deleteMessageAction, sendMessageAction } from '@/app/actions/kasafide'
 import { ChatComposerBar, type ChatAttachmentItem } from './ChatComposer'
@@ -49,13 +51,28 @@ export type ThreadView = {
 }
 
 const SUPPORT_ID = 'support'
+const MEOWRIE_ID = 'meowrie'
+
+const MEOWRIE_QUICK_PROMPTS = [
+  'How do I get Verified as a Seller?',
+  'How do QR Ph, GCash, and Maya payments work?',
+  'Which barangays are covered?',
+  'How do I request a payment from a buyer?',
+]
+
+type MeowrieChatLine = {
+  id: string
+  from: 'bot' | 'me'
+  text: string
+  offerAgent?: boolean
+}
 const TYPE_LABEL: Record<PaymentType, string> = {
   rent: 'Monthly Rent',
   reservation: 'Reservation Fee',
   security_deposit: 'Security Deposit',
   purchase: 'Property Purchase',
 }
-const peso = (n: number) => `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+const peso = (n: number) => `â‚±${n.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
 
 function statusChip(status: string | undefined, fromMe: boolean) {
   switch (status) {
@@ -87,19 +104,27 @@ export function MessengerWorkspace({
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
-  // Members always see the live-agent chat in their list, even before writing to it.
-  const allThreads: ThreadView[] =
-    mode === 'member' && !threads.some((t) => t.partnerId === SUPPORT_ID)
-      ? [
-          ...threads,
-          {
-            partnerId: SUPPORT_ID,
-            partnerName: 'Kasafide Support · Live Agent',
-            partnerRole: 'admin',
-            messages: [],
-          },
-        ]
-      : threads
+  // Members always see Meowrie and Live Support in their list.
+  const memberExtraThreads: ThreadView[] = []
+  if (mode === 'member') {
+    if (!threads.some((t) => t.partnerId === MEOWRIE_ID)) {
+      memberExtraThreads.push({
+        partnerId: MEOWRIE_ID,
+        partnerName: 'Meowrie · AI Assistant',
+        partnerRole: 'assistant',
+        messages: [],
+      })
+    }
+    if (!threads.some((t) => t.partnerId === SUPPORT_ID)) {
+      memberExtraThreads.push({
+        partnerId: SUPPORT_ID,
+        partnerName: 'Kasafide Support · Live Agent',
+        partnerRole: 'admin',
+        messages: [],
+      })
+    }
+  }
+  const allThreads: ThreadView[] = mode === 'member' ? [...threads, ...memberExtraThreads] : threads
 
   const [selectedId, setSelectedId] = useState<string | null>(allThreads[0]?.partnerId ?? null)
   const [mobileChatOpen, setMobileChatOpen] = useState(false)
@@ -110,7 +135,63 @@ export function MessengerWorkspace({
   const [reqPeriod, setReqPeriod] = useState('')
   const [payingId, setPayingId] = useState<string | null>(null)
   const [replyTo, setReplyTo] = useState<ThreadView['messages'][number] | null>(null)
+  const [meowrieLines, setMeowrieLines] = useState<MeowrieChatLine[]>([
+    {
+      id: 'welcome',
+      from: 'bot',
+      text: "Meow! Hi, I'm Meowrie — Kasafide's verification & housing assistant for Sta. Maria, Bulacan. Ask me anything or tap a quick topic below!",
+    },
+  ])
+  const [meowrieInput, setMeowrieInput] = useState('')
+  const [meowrieLoading, setMeowrieLoading] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
+
+  async function askMeowrie(rawQuestion: string) {
+    const question = rawQuestion.trim()
+    if (!question || meowrieLoading) return
+    const userMsg: MeowrieChatLine = { id: `u-${Date.now()}`, from: 'me', text: question }
+    setMeowrieLines((prev) => [...prev, userMsg])
+    setMeowrieInput('')
+    setMeowrieLoading(true)
+    try {
+      const res = await fetch('/api/meowrie', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: question,
+          history: meowrieLines.map((l) => ({ from: l.from, text: l.text })),
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      const replyText =
+        typeof data.reply === 'string' && data.reply.trim()
+          ? data.reply.trim()
+          : typeof data.answer === 'string' && data.answer.trim()
+            ? data.answer.trim()
+            : "Meow! I'm not sure about that one yet. You can tap 'Talk to a live agent' below to message a Kasafide admin directly."
+      setMeowrieLines((prev) => [
+        ...prev,
+        {
+          id: `b-${Date.now()}`,
+          from: 'bot',
+          text: replyText,
+          offerAgent: Boolean(data.needsHuman ?? data.offerAgent ?? replyText.toLowerCase().includes('live agent')),
+        },
+      ])
+    } catch {
+      setMeowrieLines((prev) => [
+        ...prev,
+        {
+          id: `b-${Date.now()}`,
+          from: 'bot',
+          text: "Meow! I couldn't reach the server right now. You can also talk to a live agent anytime.",
+          offerAgent: true,
+        },
+      ])
+    } finally {
+      setMeowrieLoading(false)
+    }
+  }
 
   // Open the thread named in ?thread= (links from notifications / Meowrie).
   useEffect(() => {
@@ -123,11 +204,12 @@ export function MessengerWorkspace({
   }, [])
 
   const activeThread = allThreads.find((t) => t.partnerId === selectedId) || null
+  const isMeowrieThread = mode === 'member' && activeThread?.partnerId === MEOWRIE_ID
   const isSupportThread = mode === 'admin-support' || activeThread?.partnerId === SUPPORT_ID
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' })
-  }, [selectedId, activeThread?.messages.length])
+  }, [selectedId, activeThread?.messages.length, meowrieLines.length, meowrieLoading])
 
   function sendText(attachments: ChatAttachmentItem[] = []) {
     if (!activeThread || (!draft.trim() && attachments.length === 0)) return
@@ -144,9 +226,9 @@ export function MessengerWorkspace({
       }
 
       const replyPrefix = currentReply
-        ? `↪ Replying to "${currentReply.body.slice(0, 70)}${currentReply.body.length > 70 ? '…' : ''}"\n\n`
+        ? `â†ª Replying to "${currentReply.body.slice(0, 70)}${currentReply.body.length > 70 ? 'â€¦' : ''}"\n\n`
         : ''
-      const attachmentSuffix = uploadedUrls.length > 0 ? `\n\n📎 Attachments:\n${uploadedUrls.join('\n')}` : ''
+      const attachmentSuffix = uploadedUrls.length > 0 ? `\n\nðŸ“Ž Attachments:\n${uploadedUrls.join('\n')}` : ''
       const fullBody = `${replyPrefix}${rawDraft}${attachmentSuffix}`.trim()
 
       const call =
@@ -207,8 +289,8 @@ export function MessengerWorkspace({
         </h2>
         <p className="text-sm text-[var(--text-muted)]">
           {mode === 'admin-support'
-            ? 'When a member taps “Talk to a live agent” in Meowrie, their chat shows up here.'
-            : 'Open any verified property listing and tap “Message Seller” to start a secure thread.'}
+            ? 'When a member taps â€œTalk to a live agentâ€ in Meowrie, their chat shows up here.'
+            : 'Open any verified property listing and tap â€œMessage Sellerâ€ to start a secure thread.'}
         </p>
       </div>
     )
@@ -239,11 +321,13 @@ export function MessengerWorkspace({
             const last = t.messages[t.messages.length - 1]
             const isSelected = t.partnerId === selectedId
             const support = t.partnerId === SUPPORT_ID
+            const meowrie = t.partnerId === MEOWRIE_ID
+            const lastMeowrie = meowrie ? meowrieLines[meowrieLines.length - 1] : null
             return (
               <button
                 key={t.partnerId}
                 type="button"
-                data-tour={support ? 'support-thread' : undefined}
+                data-tour={support ? 'support-thread' : meowrie ? 'meowrie-thread' : undefined}
                 onClick={() => {
                   setSelectedId(t.partnerId)
                   setMobileChatOpen(true)
@@ -254,25 +338,44 @@ export function MessengerWorkspace({
                 }`}
               >
                 <div
-                  className={`w-11 h-11 rounded-full font-extrabold text-sm flex items-center justify-center shrink-0 ${
-                    support ? 'bg-[#FF8A65] text-[#2B1B3D]' : 'bg-[#5B3A8E] text-[#FBF6F0]'
+                  className={`w-11 h-11 rounded-full font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden ${
+                    meowrie
+                      ? 'bg-[#2B1B3D] text-[#FBF6F0] border border-[var(--primary)]/30'
+                      : support
+                        ? 'bg-[#FF8A65] text-[#2B1B3D]'
+                        : 'bg-[#5B3A8E] text-[#FBF6F0]'
                   }`}
                 >
-                  {support ? <Headset className="w-5 h-5" /> : t.partnerName.slice(0, 2).toUpperCase()}
+                  {meowrie ? (
+                    <Image src="/images/meowrie.png" alt="Meowrie" width={44} height={44} className="w-full h-full object-cover" />
+                  ) : support ? (
+                    <Headset className="w-5 h-5" />
+                  ) : (
+                    t.partnerName.slice(0, 2).toUpperCase()
+                  )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="font-extrabold text-sm text-[var(--text)] truncate">{t.partnerName}</div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-extrabold text-sm text-[var(--text)] truncate">{t.partnerName}</span>
+                    {meowrie && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] text-[10px] font-extrabold shrink-0">
+                        AI
+                      </span>
+                    )}
+                  </div>
                   {t.listingTitle && (
                     <div className="text-[11px] font-bold text-[var(--primary)] truncate">{t.listingTitle}</div>
                   )}
                   <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">
-                    {last
-                      ? last.messageType === 'payment_request'
-                        ? `Payment request · ${peso(Number(last.requestedAmount) || 0)}`
-                        : last.body
-                      : support
-                        ? 'Talk to a Kasafide admin'
-                        : 'Start chatting'}
+                    {meowrie
+                      ? lastMeowrie?.text || 'Ask Kasafide verification & housing questions'
+                      : last
+                        ? last.messageType === 'payment_request'
+                          ? `Payment request · ${peso(Number(last.requestedAmount) || 0)}`
+                          : last.body
+                        : support
+                          ? 'Talk to a Kasafide admin'
+                          : 'Start chatting'}
                   </div>
                 </div>
               </button>
@@ -283,7 +386,129 @@ export function MessengerWorkspace({
 
       {/* Active thread */}
       <div className={`md:col-span-8 flex flex-col h-full min-h-0 ${mobileChatOpen ? 'flex' : 'hidden md:flex'}`}>
-        {activeThread && (
+        {activeThread && isMeowrieThread ? (
+          <>
+            <div className="px-4 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-2 bg-[var(--surface-soft)]/50">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileChatOpen(false)}
+                  className="md:hidden px-2.5 py-1.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs font-extrabold text-[var(--primary)]"
+                >
+                  &larr; Back
+                </button>
+                <div className="w-9 h-9 rounded-full overflow-hidden bg-[#2B1B3D] border border-[var(--primary)]/30 shrink-0">
+                  <Image src="/images/meowrie.png" alt="Meowrie" width={36} height={36} className="w-full h-full object-cover" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-extrabold text-sm text-[var(--text)] truncate flex items-center gap-1.5">
+                    <span>Meowrie · AI Assistant</span>
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)] truncate">
+                    Instant answers on verification, listings, payments &amp; Sta. Maria barangays
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedId(SUPPORT_ID)}
+                className="px-3 py-1.5 rounded-xl bg-[#FF8A65]/18 text-[#FF8A65] hover:bg-[#FF8A65]/28 text-xs font-extrabold cursor-pointer shrink-0 transition"
+              >
+                Talk to Live Agent
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-3">
+              {meowrieLines.map((line) => (
+                <div
+                  key={line.id}
+                  className={`flex items-end gap-2 ${line.from === 'me' ? 'justify-end' : 'justify-start'}`}
+                >
+                  {line.from === 'bot' && (
+                    <div className="w-7 h-7 rounded-full overflow-hidden bg-[#2B1B3D] shrink-0 mb-0.5">
+                      <Image src="/images/meowrie.png" alt="Meowrie" width={28} height={28} className="w-full h-full object-cover" />
+                    </div>
+                  )}
+                  <div className="max-w-[82%] space-y-2">
+                    <div
+                      className={`rounded-2xl p-3.5 text-sm whitespace-pre-wrap break-words ${
+                        line.from === 'me'
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)] font-medium'
+                          : 'bg-[var(--surface-soft)] text-[var(--text)]'
+                      }`}
+                    >
+                      {line.text}
+                    </div>
+                    {line.offerAgent && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(SUPPORT_ID)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FF8A65] text-[#2B1B3D] text-xs font-extrabold cursor-pointer hover:brightness-105"
+                      >
+                        <Headset className="w-3.5 h-3.5" />
+                        <span>Talk to a live agent</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              {meowrieLoading && (
+                <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                  <div className="w-7 h-7 rounded-full overflow-hidden bg-[#2B1B3D] shrink-0">
+                    <Image src="/images/meowrie.png" alt="Meowrie" width={28} height={28} className="w-full h-full object-cover" />
+                  </div>
+                  <div className="rounded-2xl px-3.5 py-2.5 bg-[var(--surface-soft)] font-semibold">
+                    Meowrie is typing…
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-2 flex flex-wrap gap-1.5">
+                {MEOWRIE_QUICK_PROMPTS.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    disabled={meowrieLoading}
+                    onClick={() => void askMeowrie(q)}
+                    className="px-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-soft)]/70 hover:border-[var(--primary)] text-[11px] font-bold text-[var(--text)] cursor-pointer transition disabled:opacity-50"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+
+              <div ref={bottomRef} />
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void askMeowrie(meowrieInput)
+              }}
+              className="p-3 border-t border-[var(--border)] bg-[var(--surface)] flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={meowrieInput}
+                onChange={(e) => setMeowrieInput(e.target.value)}
+                placeholder="Ask Meowrie anything about Kasafide…"
+                disabled={meowrieLoading}
+                className="flex-1 px-4 py-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
+              />
+              <button
+                type="submit"
+                disabled={meowrieLoading || !meowrieInput.trim()}
+                aria-label="Send to Meowrie"
+                className="h-10 w-10 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center cursor-pointer disabled:opacity-45 shrink-0"
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            </form>
+          </>
+        ) : activeThread && (
           <>
             <div className="px-4 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-2 bg-[var(--surface-soft)]/50">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -309,14 +534,24 @@ export function MessengerWorkspace({
               </div>
 
               {canRequestPayment && !isSupportThread && (
-                <button
-                  type="button"
-                  data-tour="request-payment"
-                  onClick={() => setShowRequestForm((v) => !v)}
-                  className="px-3 py-1.5 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] text-xs font-extrabold cursor-pointer shrink-0"
-                >
-                  + Request Payment
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  {activeThread.partnerRole === 'buyer' && (
+                    <Link
+                      href={`/module/seller/buyer-profile/${encodeURIComponent(activeThread.partnerId)}`}
+                      className="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs font-extrabold text-[var(--text)] hover:border-[var(--primary)] transition"
+                    >
+                      View Profile
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    data-tour="request-payment"
+                    onClick={() => setShowRequestForm((v) => !v)}
+                    className="px-3 py-1.5 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] text-xs font-extrabold cursor-pointer"
+                  >
+                    + Request Payment
+                  </button>
+                </div>
               )}
             </div>
 
@@ -357,7 +592,7 @@ export function MessengerWorkspace({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-extrabold text-[var(--text)] mb-1.5">Amount (₱)</label>
+                        <label className="block text-xs font-extrabold text-[var(--text)] mb-1.5">Amount (â‚±)</label>
                         <input
                           type="number"
                           min={1}
@@ -515,7 +750,7 @@ export function MessengerWorkspace({
                     : 'Hi! I would like to request a property viewing for this listing.',
                 )
               }}
-              placeholder={isSupportThread && mode === 'member' ? 'Ask a Kasafide admin…' : 'Write a message…'}
+              placeholder={isSupportThread && mode === 'member' ? 'Ask a Kasafide adminâ€¦' : 'Write a messageâ€¦'}
             />
           </>
         )}
@@ -535,7 +770,7 @@ export function MessengerWorkspace({
   )
 }
 
-// ── Payment request card ─────────────────────────────────────────────────────
+// â”€â”€ Payment request card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function PaymentCard({ m, onPay }: { m: ThreadView['messages'][number]; onPay: () => void }) {
   const chip = statusChip(m.paymentStatus, m.fromMe)
@@ -572,7 +807,7 @@ function PaymentCard({ m, onPay }: { m: ThreadView['messages'][number]; onPay: (
   )
 }
 
-// ── Pay now popup: E-Wallet or Bank ──────────────────────────────────────────
+// â”€â”€ Pay now popup: E-Wallet or Bank â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function CopyRow({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false)
@@ -734,7 +969,7 @@ function PayNowDialog({
               <label className="block text-xs font-bold mb-1.5">3. Screenshot of the receipt (optional)</label>
               <label className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-dashed border-[var(--border)] text-xs cursor-pointer hover:border-[var(--primary)]">
                 <span className="truncate">
-                  {uploading ? 'Uploading…' : proof ? `✓ ${proof.name}` : 'Choose an image'}
+                  {uploading ? 'Uploadingâ€¦' : proof ? `âœ“ ${proof.name}` : 'Choose an image'}
                 </span>
                 <span className="font-bold text-[var(--primary)]">Browse</span>
                 <input
@@ -756,10 +991,10 @@ function PayNowDialog({
               onClick={submit}
               className="w-full py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-black text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isPending ? 'Sending…' : `I've paid ${peso(amount)}`}
+              {isPending ? 'Sendingâ€¦' : `I've paid ${peso(amount)}`}
             </button>
             <p className="text-[11px] text-center text-[var(--text-muted)]">
-              The seller confirms once the money reaches their account. You&apos;ll see it in Payments → History.
+              The seller confirms once the money reaches their account. You&apos;ll see it in Payments â†’ History.
             </p>
           </div>
         )}
@@ -767,3 +1002,6 @@ function PayNowDialog({
     </Dialog>
   )
 }
+
+
+

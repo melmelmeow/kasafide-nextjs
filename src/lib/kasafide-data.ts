@@ -1,4 +1,4 @@
-import { unstable_cache } from 'next/cache'
+﻿import { unstable_cache } from 'next/cache'
 import { findBySlug, getPayloadClient } from '@/lib/payload'
 import { formatPeso } from '@/lib/format'
 import type { Barangay, Listing, Media, Review, User } from '@/payload-types'
@@ -10,7 +10,7 @@ export type ListingCardView = {
   slug: string
   title: string
   propertyType: 'house' | 'apartment' | 'condo' | 'commercial' | 'lot'
-  listingType: 'rent' | 'sale'
+  listingType: 'rent' | 'sale' | 'event_1day'
   status: 'draft' | 'pending' | 'approved' | 'rejected' | 'closed'
   price: number
   priceFormatted: string
@@ -236,3 +236,4 @@ export function getCachedListingDetail(slug: string) {
     },
   )()
 }
+

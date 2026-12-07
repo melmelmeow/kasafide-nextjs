@@ -1,8 +1,8 @@
-import { getPayloadClient } from '@/lib/payload'
-import { formatPeso } from '@/lib/kasafide-data'
+﻿import { getPayloadClient } from '@/lib/payload'
 import { requirePortalUser } from '@/lib/portal-guard'
 import { PortalShell } from '@/components/kasafide/PortalShell'
 import type { Listing, Payment, User } from '@/payload-types'
+import { SellerTenantsClient, type TenantLedgerItem } from './SellerTenantsClient'
 
 export default async function SellerTenantsPage() {
   const { rawUser, user, notifications, unreadMessageCount } = await requirePortalUser([
@@ -20,10 +20,34 @@ export default async function SellerTenantsPage() {
       where: {
         and: [{ payee: { equals: rawUser.id } }, { status: { equals: 'confirmed' } }],
       },
+      sort: '-createdAt',
       depth: 1,
-      limit: 50,
+      limit: 100,
     })
     .catch(() => ({ docs: [] }))
+
+  const items: TenantLedgerItem[] = payRes.docs.map((p: Payment) => {
+    const payer = typeof p.payer === 'object' && p.payer ? (p.payer as User) : null
+    const listing = typeof p.listing === 'object' && p.listing ? (p.listing as Listing) : null
+    const payerId = payer ? String(payer.id) : typeof p.payer === 'string' || typeof p.payer === 'number' ? String(p.payer) : ''
+    const listingId = listing ? String(listing.id) : typeof p.listing === 'string' || typeof p.listing === 'number' ? String(p.listing) : ''
+
+    return {
+      id: String(p.id),
+      payerId,
+      payerName: payer?.fullName || 'Verified Tenant',
+      payerEmail: payer?.email || '',
+      listingId,
+      listingTitle: listing?.title || 'Rental Unit',
+      listingSlug: listing?.slug || '',
+      paymentType: (p.paymentType || 'rent') as TenantLedgerItem['paymentType'],
+      amount: Number(p.amount) || 0,
+      periodLabel: p.periodLabel || 'Active',
+      method: String((p as unknown as Record<string, unknown>).method || ''),
+      reference: String((p as unknown as Record<string, unknown>).reference || ''),
+      createdAt: p.createdAt || '',
+    }
+  })
 
   return (
     <PortalShell
@@ -37,55 +61,11 @@ export default async function SellerTenantsPage() {
           My Tenants &amp; Security Deposits
         </h1>
         <p className="text-sm text-[var(--text-muted)] mt-1">
-          Active confirmed tenants and security deposit balances across your rental units.
+          Active confirmed tenants, security deposit balances, and rent ledgers across your rental units.
         </p>
       </div>
 
-      <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
-        {payRes.docs.length > 0 ? (
-          <table className="kf-data-table w-full text-sm">
-            <thead>
-              <tr className="border-b border-[var(--border)] bg-[var(--surface-soft)] text-left text-xs font-extrabold uppercase text-[var(--text-muted)]">
-                <th className="py-3.5 px-5">Tenant</th>
-                <th className="py-3.5 px-5">Property</th>
-                <th className="py-3.5 px-5">Ledger Type</th>
-                <th className="py-3.5 px-5">Amount Held / Paid</th>
-                <th className="py-3.5 px-5">Period</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border)]/50">
-              {payRes.docs.map((p: Payment) => {
-                const payer = typeof p.payer === 'object' && p.payer ? (p.payer as User) : null
-                const listing =
-                  typeof p.listing === 'object' && p.listing ? (p.listing as Listing) : null
-                return (
-                  <tr key={String(p.id)}>
-                    <td data-label="Tenant" className="py-3.5 px-5 font-extrabold">
-                      {payer?.fullName || 'Verified Tenant'}
-                    </td>
-                    <td data-label="Property" className="py-3.5 px-5">
-                      {listing?.title || 'Rental Unit'}
-                    </td>
-                    <td data-label="Type" className="py-3.5 px-5 capitalize text-xs font-bold">
-                      {p.paymentType.replace('_', ' ')}
-                    </td>
-                    <td data-label="Amount" className="py-3.5 px-5 font-black text-[var(--primary)]">
-                      {formatPeso(p.amount)}
-                    </td>
-                    <td data-label="Period" className="py-3.5 px-5 text-xs text-[var(--text-muted)]">
-                      {p.periodLabel || 'Active'}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        ) : (
-          <div className="p-12 text-center text-sm text-[var(--text-muted)]">
-            No active confirmed tenant ledgers yet.
-          </div>
-        )}
-      </div>
+      <SellerTenantsClient items={items} />
     </PortalShell>
   )
 }

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+﻿import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -12,7 +12,7 @@ import type { Listing, User } from '@/payload-types'
 import { AdminListingDetailActions } from './AdminListingDetailClient'
 
 export const metadata: Metadata = {
-  title: 'Kasafide – Listing Review',
+  title: 'Kasafide â€“ Listing Review',
 }
 
 const DOC_LABELS: Record<string, string> = {
@@ -22,9 +22,9 @@ const DOC_LABELS: Record<string, string> = {
 }
 
 function formatDate(value?: string | null): string {
-  if (!value) return '—'
+  if (!value) return 'â€”'
   const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return '—'
+  if (Number.isNaN(d.getTime())) return 'â€”'
   return d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
@@ -101,7 +101,7 @@ export default async function AdminListingDetailPage({
               {l.status}
             </span>
             <span className="px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase bg-[var(--surface-soft)] text-[var(--text)]">
-              {l.listingType === 'rent' ? 'For Rent' : 'For Sale'}
+              {l.listingType === 'rent' ? 'For Rent' : l.listingType === 'event_1day' ? 'For Event (1 Day)' : 'For Sale'}
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-[var(--text)]">{l.title}</h1>
@@ -166,13 +166,13 @@ export default async function AdminListingDetailPage({
             <dl className="grid grid-cols-2 sm:grid-cols-3 gap-5">
               <InfoItem
                 label="Price"
-                value={`${l.priceFormatted}${l.listingType === 'rent' ? ' / month' : ''}`}
+                value={`${l.priceFormatted}${l.listingType === 'rent' ? ' / month' : l.listingType === 'event_1day' ? ' / day' : ''}`}
               />
               <InfoItem label="Type" value={l.propertyType} />
-              <InfoItem label="For" value={l.listingType === 'rent' ? 'Rent' : 'Sale'} />
+              <InfoItem label="For" value={l.listingType === 'rent' ? 'Rent' : l.listingType === 'event_1day' ? 'Event (1 Day)' : 'Sale'} />
               <InfoItem label="Bedrooms" value={l.bedrooms} />
               <InfoItem label="Bathrooms" value={l.bathrooms} />
-              <InfoItem label="Floor Area" value={l.floorAreaSqm ? `${l.floorAreaSqm} sqm` : '—'} />
+              <InfoItem label="Floor Area" value={l.floorAreaSqm ? `${l.floorAreaSqm} sqm` : 'â€”'} />
               {l.lotAreaSqm > 0 && <InfoItem label="Lot Area" value={`${l.lotAreaSqm} sqm`} />}
               <InfoItem label="Negotiable" value={l.priceNegotiable ? 'Yes' : 'No'} />
               {l.hasMultipleUnits && (
@@ -189,7 +189,7 @@ export default async function AdminListingDetailPage({
               Description
             </h2>
             <p className="text-sm text-[var(--text)] whitespace-pre-line leading-relaxed">
-              {l.description || '—'}
+              {l.description || 'â€”'}
             </p>
           </section>
 
@@ -218,7 +218,7 @@ export default async function AdminListingDetailPage({
               Ownership Document
             </h2>
             <p className="text-sm font-extrabold text-[var(--text)]">
-              {DOC_LABELS[l.ownershipDocType] ?? l.ownershipDocType ?? '—'}
+              {DOC_LABELS[l.ownershipDocType] ?? l.ownershipDocType ?? 'â€”'}
             </p>
             {ownershipDocUrl ? (
               <a
@@ -235,7 +235,7 @@ export default async function AdminListingDetailPage({
             <p
               className={`text-xs font-bold mt-1.5 ${l.titleVerified ? 'text-[var(--success)]' : 'text-[var(--warning)]'}`}
             >
-              {l.titleVerified ? '✓ Title verified' : 'Title not yet verified'}
+              {l.titleVerified ? 'âœ“ Title verified' : 'Title not yet verified'}
             </p>
           </section>
 
@@ -277,3 +277,4 @@ export default async function AdminListingDetailPage({
     </PortalShell>
   )
 }
+

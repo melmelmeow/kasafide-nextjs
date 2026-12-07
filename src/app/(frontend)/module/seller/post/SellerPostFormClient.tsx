@@ -36,7 +36,7 @@ export function SellerPostFormClient({
   const [isPending, startTransition] = useTransition()
   const [title, setTitle] = useState('')
   const [propertyType, setPropertyType] = useState<'house' | 'apartment' | 'condo' | 'commercial' | 'lot'>('house')
-  const [listingType, setListingType] = useState<'rent' | 'sale'>('rent')
+  const [listingType, setListingType] = useState<'rent' | 'sale' | 'event_1day'>('rent')
   const [price, setPrice] = useState('15000')
   const [barangayId, setBarangayId] = useState(barangays[0]?.id || '')
   const [address, setAddress] = useState('')
@@ -256,6 +256,7 @@ export function SellerPostFormClient({
               >
                 <option value="rent">For Rent (Monthly)</option>
                 <option value="sale">For Sale</option>
+                <option value="event_1day">For Event (1 Day)</option>
               </select>
             </div>
             <div>

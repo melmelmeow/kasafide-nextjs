@@ -1,4 +1,4 @@
-'use server'
+﻿'use server'
 
 import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
@@ -436,6 +436,64 @@ export async function sellerUpdateListingAvailabilityAction(input: {
   }
 }
 
+export async function sellerUpdateListingDetailsAction(input: {
+  listingId: string
+  title: string
+  price: number
+  address: string
+  bedrooms: number
+  bathrooms: number
+  totalUnits: number
+  availableUnits: number
+  description?: string
+  reopenListing?: boolean
+  photoUrls?: string[]
+}): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Unauthorized' }
+
+  const title = input.title.trim()
+  if (!title) return { ok: false, error: 'Property title is required.' }
+  if (!Number.isFinite(input.price) || input.price <= 0) {
+    return { ok: false, error: 'Please enter a valid price.' }
+  }
+
+  const totalUnits = Math.max(1, Math.floor(Number(input.totalUnits) || 1))
+  const availableUnits = Math.min(totalUnits, Math.max(0, Math.floor(Number(input.availableUnits) || 0)))
+
+  const payload = await getPayloadClient()
+  await payload.update({
+    collection: 'listings',
+    id: input.listingId,
+    user,
+    overrideAccess: false,
+    context: { fromTransition: true },
+    data: {
+      title,
+      price: Number(input.price),
+      address: input.address.trim(),
+      bedrooms: Math.max(0, Math.floor(Number(input.bedrooms) || 0)),
+      bathrooms: Math.max(0, Math.floor(Number(input.bathrooms) || 0)),
+      totalUnits,
+      availableUnits,
+      ...(typeof input.description === 'string' ? { description: input.description.trim() } : {}),
+      ...(input.reopenListing ? { status: 'approved' } : {}),
+      ...(Array.isArray(input.photoUrls)
+        ? {
+            photoUrls: input.photoUrls.filter(
+              (u): u is string => typeof u === 'string' && u.startsWith('https://'),
+            ),
+          }
+        : {}),
+    },
+  })
+
+  return {
+    ok: true,
+    message: 'Property details updated.',
+  }
+}
+
 export async function signSellerMoaAction(signatureName: string, signaturePng?: string | null): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
   if (!user) return { ok: false, error: 'Unauthorized' }
@@ -730,7 +788,7 @@ export async function markAllNotificationsReadAction(): Promise<ActionResult> {
   return { ok: true, message: 'All notifications marked as read.' }
 }
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ Admin & Super Admin Actions Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Admin & Super Admin Actions ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
 
 export async function adminModerateListingAction(input: {
   listingId: string
@@ -962,3 +1020,5 @@ export async function deleteReviewAction(reviewId: string): Promise<ActionResult
   })
   return { ok: true, message: 'Review deleted.' }
 }
+
+

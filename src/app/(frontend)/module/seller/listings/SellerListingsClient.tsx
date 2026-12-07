@@ -173,7 +173,7 @@ export function SellerListingsClient({ listings }: { listings: ListingCardView[]
                         </p>
                         <p className="text-xs font-semibold text-[var(--text-muted)] capitalize mt-0.5">
                           {item.propertyType} &middot;{' '}
-                          {item.listingType === 'rent' ? 'For Rent' : 'For Sale'}
+                          {item.listingType === 'rent' ? 'For Rent' : item.listingType === 'event_1day' ? 'For Event (1 Day)' : 'For Sale'}
                         </p>
                       </div>
 

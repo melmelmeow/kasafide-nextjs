@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { motion } from 'framer-motion'
 import { Heart } from 'lucide-react'
@@ -69,7 +69,7 @@ export function PropertyCard({
               : 'bg-[#FF8A65] text-[#2B1B3D]'
           }`}
         >
-          {property.listingType === 'rent' ? 'For Rent' : 'For Sale'}
+          {property.listingType === 'rent' ? 'For Rent' : property.listingType === 'event_1day' ? 'For Event (1 Day)' : 'For Sale'}
         </span>
 
         {/* Verified Trust Badges */}

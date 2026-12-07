@@ -201,10 +201,10 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
         { id: 'support', label: 'Live Support', shortLabel: 'Support', href: '/module/super-admin/support', icon: 'headset' },
       ],
       secondary: [
-        { label: 'Admin Hub · Dashboard', href: '/module/admin' },
-        { label: 'Admin Hub · Listings', href: '/module/admin/listings' },
-        { label: 'Admin Hub · Users', href: '/module/admin/users' },
-        { label: 'Admin Hub · Payments', href: '/module/admin/payments' },
+        { label: 'Admin Hub Â· Dashboard', href: '/module/admin' },
+        { label: 'Admin Hub Â· Listings', href: '/module/admin/listings' },
+        { label: 'Admin Hub Â· Users', href: '/module/admin/users' },
+        { label: 'Admin Hub Â· Payments', href: '/module/admin/payments' },
         { label: 'Notifications', href: '/module/super-admin/notifications' },
         { label: 'Profile & Settings', href: '/module/super-admin/settings' },
       ],
@@ -378,38 +378,6 @@ export function PortalShell({
             </span>
           </Link>
 
-          <div className="mb-4 px-1 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-              title={sidebarOpen ? 'Collapse panel' : 'Expand panel'}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[12.5px] font-semibold text-white/70 hover:text-white hover:bg-white/10 transition cursor-pointer"
-            >
-              <svg
-                className="w-4 h-4 shrink-0 transition-transform duration-200"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                {sidebarOpen ? (
-                  <>
-                    <polyline points="11 17 6 12 11 7" />
-                    <polyline points="18 17 13 12 18 7" />
-                  </>
-                ) : (
-                  <>
-                    <polyline points="13 17 18 12 13 7" />
-                    <polyline points="6 17 11 12 6 7" />
-                  </>
-                )}
-              </svg>
-              <span className="kf-rail-label whitespace-nowrap overflow-hidden transition-all">
-                {sidebarOpen ? 'Collapse panel' : 'Expand panel'}
-              </span>
-            </button>
-          </div>
 
           <div className="kf-rail-label px-3 mb-1.5 text-[10px] font-extrabold tracking-widest text-white/40 uppercase whitespace-nowrap overflow-hidden">
             {nav.sectionHeading}
@@ -501,7 +469,38 @@ export function PortalShell({
             </Link>
           </div>
 
-          <div className="mt-auto pt-3 border-t border-white/10">
+          <div className="mt-auto pt-3 border-t border-white/10 space-y-1">
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+              title={sidebarOpen ? 'Collapse panel' : 'Expand panel'}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-white/70 hover:text-white hover:bg-white/10 transition cursor-pointer"
+            >
+              <svg
+                className="w-4 h-4 shrink-0 transition-transform duration-200"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                {sidebarOpen ? (
+                  <>
+                    <polyline points="11 17 6 12 11 7" />
+                    <polyline points="18 17 13 12 18 7" />
+                  </>
+                ) : (
+                  <>
+                    <polyline points="13 17 18 12 13 7" />
+                    <polyline points="6 17 11 12 6 7" />
+                  </>
+                )}
+              </svg>
+              <span className="kf-rail-label whitespace-nowrap overflow-hidden transition-all">
+                {sidebarOpen ? 'Collapse panel' : 'Expand panel'}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => void logout()}
@@ -544,29 +543,6 @@ export function PortalShell({
                 <span>Post Property</span>
               </Link>
             )}
-
-            <form onSubmit={handleSearchSubmit} className="hidden lg:flex items-center flex-1 max-w-md ml-1">
-              <div className="relative w-full">
-                <svg
-                  className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                </svg>
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search everything..."
-                  aria-label="Search everything"
-                  className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--border)] text-xs font-medium text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
-                />
-              </div>
-            </form>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -975,5 +951,6 @@ export function PortalShell({
     </div>
   )
 }
+
 
 

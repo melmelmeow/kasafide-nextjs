@@ -1,11 +1,12 @@
-'use client'
+﻿'use client'
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Landmark, Wallet } from 'lucide-react'
+import { Landmark, QrCode, Wallet, X } from 'lucide-react'
 import { decidePaymentAction } from '@/app/actions/kasafide'
 import { savePayoutAccountsAction } from '@/app/actions/portal'
 import { PaymentsTable, Tabs, type PaymentRowView } from '../../buyer/payments/BuyerPaymentsClient'
+import { formatPeso } from '@/lib/format'
 import { withToast } from '@/lib/toast'
 import { BANKS, EWALLET_PROVIDERS, ewalletLogo } from '@/lib/payout-options'
 
@@ -18,17 +19,26 @@ type Accounts = {
   bankAccountName: string
 }
 
+type ListingOption = {
+  id: string
+  title: string
+  price: number
+}
+
 export function SellerPaymentsClient({
   rows,
+  listings = [],
   accounts,
   canEditAccounts,
 }: {
   rows: PaymentRowView[]
+  listings?: ListingOption[]
   accounts: Accounts
   canEditAccounts: boolean
 }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
+  const [qrModalOpen, setQrModalOpen] = useState(false)
   const toConfirm = rows.filter((r) => r.status === 'pending_verification' || r.status === 'refund_requested')
   const history = rows.filter((r) => !toConfirm.includes(r))
   const [tab, setTab] = useState<'confirm' | 'history'>(toConfirm.length > 0 ? 'confirm' : 'history')
@@ -42,7 +52,19 @@ export function SellerPaymentsClient({
 
   return (
     <div className="space-y-6">
-      {canEditAccounts && <PayoutAccountsCard initial={accounts} />}
+      {canEditAccounts && (
+        <PayoutAccountsCard initial={accounts} onOpenQrModal={() => setQrModalOpen(true)} />
+      )}
+
+      {qrModalOpen && (
+        <XenditQrModal
+          listings={listings}
+          onClose={() => {
+            setQrModalOpen(false)
+            router.refresh()
+          }}
+        />
+      )}
 
       <div>
         <Tabs
@@ -58,7 +80,7 @@ export function SellerPaymentsClient({
           counterpartyLabel="Buyer / Tenant"
           empty={
             tab === 'confirm'
-              ? 'Nothing to confirm. When a buyer pays your request in Messages, it lands here.'
+              ? 'Nothing to confirm. When a buyer pays via QR Ph or Messages, it lands here.'
               : 'No finished payments yet.'
           }
           action={(r) => (
@@ -97,6 +119,186 @@ export function SellerPaymentsClient({
             </div>
           )}
         />
+      </div>
+    </div>
+  )
+}
+
+function XenditQrModal({
+  listings,
+  onClose,
+}: {
+  listings: ListingOption[]
+  onClose: () => void
+}) {
+  const [listingId, setListingId] = useState(listings[0]?.id || '')
+  const [paymentType, setPaymentType] = useState<'rent' | 'reservation' | 'security_deposit' | 'purchase'>('rent')
+  const [amount, setAmount] = useState(listings[0]?.price ? String(listings[0].price) : '1000')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [qrData, setQrData] = useState<{ referenceId: string; qrString: string; amount: number } | null>(null)
+
+  async function generateQr(e: React.FormEvent) {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+    try {
+      const res = await fetch('/api/xendit/create-qr', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          listingId: listingId || undefined,
+          paymentType,
+          amount: Number(amount),
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.qrString) {
+        throw new Error(data.error || 'Could not generate Xendit QR Ph code.')
+      }
+      setQrData({
+        referenceId: data.referenceId,
+        qrString: data.qrString,
+        amount: data.amount,
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to generate QR Ph code.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl space-y-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="w-10 h-10 rounded-2xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center">
+              <QrCode className="w-5 h-5" />
+            </span>
+            <div>
+              <h3 className="text-base font-black text-[var(--text)]">Xendit QR Ph Checkout</h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                Scannable via GCash, Maya, BPI, BDO, UnionBank &amp; any QR Ph app
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="w-8 h-8 rounded-full border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {!qrData ? (
+          <form onSubmit={generateQr} className="space-y-4">
+            {listings.length > 0 && (
+              <label className="block">
+                <span className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">Property</span>
+                <select
+                  value={listingId}
+                  onChange={(e) => {
+                    const nextId = e.target.value
+                    setListingId(nextId)
+                    const found = listings.find((l) => l.id === nextId)
+                    if (found && found.price > 0) setAmount(String(found.price))
+                  }}
+                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                >
+                  {listings.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <label className="block">
+              <span className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">Payment Type</span>
+              <select
+                value={paymentType}
+                onChange={(e) => setPaymentType(e.target.value as typeof paymentType)}
+                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+              >
+                <option value="rent">Monthly Rent / Event Fee</option>
+                <option value="reservation">Reservation Fee</option>
+                <option value="security_deposit">Security Deposit</option>
+                <option value="purchase">Purchase Payment</option>
+              </select>
+            </label>
+
+            <label className="block">
+              <span className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">Amount (PHP)</span>
+              <input
+                type="number"
+                min={1}
+                step="any"
+                required
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm font-bold"
+              />
+            </label>
+
+            {error && (
+              <p className="text-xs font-bold text-[var(--danger)] bg-[var(--danger)]/10 px-3 py-2 rounded-xl">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading || Number(amount) <= 0}
+              className="w-full py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-sm font-extrabold cursor-pointer disabled:opacity-50"
+            >
+              {loading ? 'Generating Xendit QR Ph…' : 'Generate Dynamic QR Ph'}
+            </button>
+          </form>
+        ) : (
+          <div className="text-center space-y-4">
+            <div className="inline-block p-4 rounded-2xl bg-white border border-[var(--border)] shadow-xs">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrData.qrString)}`}
+                alt="Xendit QR Ph Code"
+                className="w-52 h-52 mx-auto"
+              />
+            </div>
+            <div>
+              <div className="text-2xl font-black text-[var(--text)]">{formatPeso(qrData.amount)}</div>
+              <div className="text-xs font-mono text-[var(--text-muted)] mt-1">Ref: {qrData.referenceId}</div>
+            </div>
+            <p className="text-xs text-[var(--text-muted)]">
+              Ask the buyer to scan this QR Ph code with GCash, Maya, or any Philippine banking app. Payment status updates automatically via Xendit webhook.
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setQrData(null)}
+                className="flex-1 py-2.5 rounded-xl border border-[var(--border)] text-xs font-extrabold cursor-pointer"
+              >
+                New Amount
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -176,7 +378,13 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 
 const OTHER = '__other'
 
-function PayoutAccountsCard({ initial }: { initial: Accounts }) {
+function PayoutAccountsCard({
+  initial,
+  onOpenQrModal,
+}: {
+  initial: Accounts
+  onOpenQrModal: () => void
+}) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const hasAny = Boolean(initial.ewalletNumber || initial.bankAccountNumber)
@@ -202,6 +410,7 @@ function PayoutAccountsCard({ initial }: { initial: Accounts }) {
   const isMobileWallet = (EWALLET_PROVIDERS as readonly string[]).includes(provider)
 
   const summary = [
+    'QR Ph (Xendit Active)',
     initial.ewalletNumber && `${initial.ewalletProvider} ${initial.ewalletNumber}`,
     initial.bankAccountNumber && `${initial.bankName} ${initial.bankAccountNumber}`,
   ].filter(Boolean)
@@ -231,24 +440,38 @@ function PayoutAccountsCard({ initial }: { initial: Accounts }) {
     <div data-tour="payout-settings" className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-black text-[var(--text)]">Payout Settings</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-black text-[var(--text)]">Payment Channels &amp; Payout Settings</h2>
+            <span className="px-2.5 py-0.5 rounded-full bg-[var(--success)]/15 text-[var(--success)] text-[11px] font-extrabold">
+              QR Ph via Xendit Ready
+            </span>
+          </div>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Where buyers send money. Shown to a buyer only when they tap <strong>Pay now</strong> on a payment
-            request you sent in Messages.
+            Buyers can scan dynamic <strong>QR Ph (Xendit)</strong> codes automatically or send to your manual backup accounts below.
           </p>
           {!open && (
             <p className="text-sm font-bold text-[var(--text)] mt-2">
-              {summary.length > 0 ? summary.join(' · ') : 'No payment account yet'}
+              {summary.join(' · ')}
             </p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="px-4 py-2 rounded-xl border border-[var(--border)] text-xs font-extrabold cursor-pointer hover:border-[var(--primary)]"
-        >
-          {open ? 'Close' : 'Edit payout settings'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenQrModal}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer hover:opacity-95"
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            <span>Generate QR Ph</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="px-4 py-2 rounded-xl border border-[var(--border)] text-xs font-extrabold cursor-pointer hover:border-[var(--primary)]"
+          >
+            {open ? 'Close' : 'Edit manual accounts'}
+          </button>
+        </div>
       </div>
 
       {open && (
@@ -259,6 +482,33 @@ function PayoutAccountsCard({ initial }: { initial: Accounts }) {
             save()
           }}
         >
+          {/* QR Ph Automated Banner */}
+          <div className="rounded-2xl border border-[var(--primary)]/30 bg-[var(--primary)]/5 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="w-10 h-10 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center shrink-0">
+                <QrCode className="w-5 h-5" />
+              </span>
+              <div>
+                <div className="text-sm font-black text-[var(--text)] flex items-center gap-2">
+                  <span>QR Ph (Xendit API)</span>
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--success)]/15 text-[var(--success)] text-[10px] font-extrabold uppercase">
+                    Enabled
+                  </span>
+                </div>
+                <div className="text-xs text-[var(--text-muted)]">
+                  Accepts GCash, Maya, BPI, BDO, UnionBank, LandBank, and all InstaPay/PESONet QR Ph apps with automatic verification.
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenQrModal}
+              className="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer"
+            >
+              Test / Show QR Ph
+            </button>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* E-Wallet */}
             <div className={`${section} ${walletOn ? '' : 'opacity-70'}`}>
@@ -268,7 +518,7 @@ function PayoutAccountsCard({ initial }: { initial: Accounts }) {
                     <Wallet className="w-5 h-5" />
                   </span>
                   <div>
-                    <div className="text-sm font-extrabold">E-Wallet</div>
+                    <div className="text-sm font-extrabold">Manual E-Wallet Backup</div>
                     <div className="text-[11px] text-[var(--text-muted)]">GCash, Maya, ShopeePay and others</div>
                   </div>
                 </div>
@@ -325,7 +575,7 @@ function PayoutAccountsCard({ initial }: { initial: Accounts }) {
                     <Landmark className="w-5 h-5" />
                   </span>
                   <div>
-                    <div className="text-sm font-extrabold">Bank Transfer</div>
+                    <div className="text-sm font-extrabold">Bank Transfer Backup</div>
                     <div className="text-[11px] text-[var(--text-muted)]">InstaPay or PESONet to your bank</div>
                   </div>
                 </div>
@@ -368,18 +618,16 @@ function PayoutAccountsCard({ initial }: { initial: Accounts }) {
             </div>
           </div>
 
-          <p className="text-[11px] text-[var(--text-muted)]">
-            Turn on at least one. Buyers can only pay with the ones that are on.
-          </p>
           <button
             type="submit"
             disabled={isPending || (!walletOn && !bankOn)}
             className="px-6 py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-sm cursor-pointer disabled:opacity-50"
           >
-            {isPending ? 'Saving…' : 'Save payout settings'}
+            {isPending ? 'Saving…' : 'Save manual backup settings'}
           </button>
         </form>
       )}
     </div>
   )
 }
+

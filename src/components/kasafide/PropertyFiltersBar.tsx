@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useState } from 'react'
 import {
@@ -14,7 +14,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 
 export type PropertyFilterState = {
   search: string
-  listingFor: '' | 'rent' | 'sale'
+  listingFor: '' | 'rent' | 'sale' | 'event_1day'
   type: string
   barangay: string
   minPrice: string
@@ -77,7 +77,7 @@ export function PropertyFiltersBar({
   if (filters.listingFor) {
     activeChips.push({
       key: 'listingFor',
-      label: filters.listingFor === 'rent' ? 'For Rent' : 'For Sale',
+      label: filters.listingFor === 'rent' ? 'For Rent' : filters.listingFor === 'event_1day' ? 'For Event (1 Day)' : 'For Sale',
     })
   }
   if (filters.type) {
@@ -96,10 +96,10 @@ export function PropertyFiltersBar({
     activeChips.push({ key: 'minBeds', label: `${filters.minBeds}+ Beds` })
   }
   if (filters.minPrice) {
-    activeChips.push({ key: 'minPrice', label: `Min ₱${Number(filters.minPrice).toLocaleString()}` })
+    activeChips.push({ key: 'minPrice', label: `Min â‚±${Number(filters.minPrice).toLocaleString()}` })
   }
   if (filters.maxPrice) {
-    activeChips.push({ key: 'maxPrice', label: `Max ₱${Number(filters.maxPrice).toLocaleString()}` })
+    activeChips.push({ key: 'maxPrice', label: `Max â‚±${Number(filters.maxPrice).toLocaleString()}` })
   }
   if (filters.search.trim()) {
     activeChips.push({ key: 'search', label: `"${filters.search.trim()}"` })
@@ -123,7 +123,7 @@ export function PropertyFiltersBar({
                 ? filters.search
                 : filters.barangay
                   ? `Brgy. ${filters.barangay}`
-                  : 'Search Sta. Maria properties…'}
+                  : 'Search Sta. Maria propertiesâ€¦'}
             </span>
           </span>
           <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary)]/15 px-2.5 py-1 text-[11px] font-black text-[var(--primary)] shrink-0">
@@ -145,6 +145,7 @@ export function PropertyFiltersBar({
               { value: '', label: 'All' },
               { value: 'rent', label: 'For Rent' },
               { value: 'sale', label: 'For Sale' },
+              { value: 'event_1day', label: 'For Event (1 Day)' },
             ].map((opt) => (
               <button
                 key={opt.value}
@@ -168,7 +169,7 @@ export function PropertyFiltersBar({
               type="search"
               value={filters.search}
               onChange={(e) => set('search', e.target.value)}
-              placeholder="Search title, street, or barangay…"
+              placeholder="Search title, street, or barangayâ€¦"
               className="w-full pl-9 pr-3.5 py-2.5 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]"
             />
           </div>
@@ -361,7 +362,7 @@ export function PropertyFiltersBar({
                 type="search"
                 value={filters.search}
                 onChange={(e) => set('search', e.target.value)}
-                placeholder="Search title, street, or barangay…"
+                placeholder="Search title, street, or barangayâ€¦"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
               />
             </div>
@@ -428,14 +429,14 @@ export function PropertyFiltersBar({
                   type="number"
                   value={filters.minPrice}
                   onChange={(e) => set('minPrice', e.target.value)}
-                  placeholder="Min ₱"
+                  placeholder="Min â‚±"
                   className="px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
                 />
                 <input
                   type="number"
                   value={filters.maxPrice}
                   onChange={(e) => set('maxPrice', e.target.value)}
-                  placeholder="Max ₱"
+                  placeholder="Max â‚±"
                   className="px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
                 />
               </div>
@@ -462,3 +463,4 @@ export function PropertyFiltersBar({
     </div>
   )
 }
+

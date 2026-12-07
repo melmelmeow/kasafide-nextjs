@@ -1,4 +1,4 @@
-import type { AccessResult, CollectionConfig } from 'payload'
+﻿import type { AccessResult, CollectionConfig } from 'payload'
 import { getReqUser, hasStaffReq, isAppStaff, isAppStaffField } from '../access/kasafideAccess'
 import {
   revalidateListingAfterChange,
@@ -253,3 +253,4 @@ export const Listings: CollectionConfig = {
   ],
   timestamps: true,
 }
+
