@@ -1,4 +1,8 @@
+import dns from 'node:dns'
 import path from 'path'
+
+// Render and many cloud containers lack IPv6 routing; prefer IPv4 to avoid ENETUNREACH delays
+dns.setDefaultResultOrder('ipv4first')
 import { buildConfig } from 'payload'
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { mcpPlugin } from '@payloadcms/plugin-mcp'
@@ -55,6 +59,9 @@ export default buildConfig({
   db: postgresAdapter({
     pool: {
       connectionString: process.env.DATABASE_URI || '',
+      connectionTimeoutMillis: 10000,
+      idleTimeoutMillis: 30000,
+      max: 10,
     },
     schemaName: 'payload',
     push: false,

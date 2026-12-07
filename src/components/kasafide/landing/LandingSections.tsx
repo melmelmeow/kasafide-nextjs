@@ -505,6 +505,8 @@ function Carousel({ featured }: { featured: Card[] }) {
     </>
   )
 
+  const scrollable = !(edges.start && edges.end)
+
   if (!featured.length) {
     return (
       <section id="featured" className={cls} ref={ref}>
@@ -553,7 +555,6 @@ function Carousel({ featured }: { featured: Card[] }) {
     )
   }
 
-  const scrollable = !(edges.start && edges.end)
 
   return (
     <section id="featured" className={cls} ref={ref}>

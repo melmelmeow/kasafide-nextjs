@@ -6,14 +6,7 @@ import { PublicNavbar } from '@/components/kasafide/PublicNavbar'
 import { ListingDetailClient } from '@/components/kasafide/ListingDetailClient'
 import { PublicFooter } from '@/components/kasafide/PublicFooter'
 
-export async function generateStaticParams() {
-  try {
-    const { listings } = await getCachedPublicMarketplace()
-    return listings.map((l) => ({ slug: l.slug }))
-  } catch {
-    return []
-  }
-}
+export const dynamic = 'force-dynamic'
 
 export async function generateMetadata({
   params,

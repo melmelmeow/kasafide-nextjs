@@ -119,6 +119,18 @@ export function mapListingDoc(doc: Listing): ListingCardView {
 
 export const getCachedPublicMarketplace = unstable_cache(
   async () => {
+    if (process.env.NEXT_PHASE === 'phase-production-build' || !process.env.DATABASE_URI) {
+      return {
+        listings: [] as ListingCardView[],
+        barangays: [] as BarangayPinView[],
+        stats: {
+          barangaysCovered: 24,
+          listingsLive: 0,
+          verifiedSellers: 0,
+          unverifiedListings: 0,
+        },
+      }
+    }
     try {
       const payload = await getPayloadClient()
       const [listingsRes, barangaysRes, sellersCountRes] = await Promise.all([
@@ -127,7 +139,7 @@ export const getCachedPublicMarketplace = unstable_cache(
             collection: 'listings',
             overrideAccess: false,
             where: { status: { equals: 'approved' } },
-            depth: 2,
+            depth: 1,
             limit: 100,
             sort: '-featured,-createdAt',
           })
@@ -194,6 +206,7 @@ export const getCachedPublicMarketplace = unstable_cache(
   },
   ['kasafide-public-marketplace'],
   {
+    revalidate: 60,
     tags: ['listings', 'barangays', 'media', 'public-stats'],
   },
 )
@@ -201,7 +214,7 @@ export const getCachedPublicMarketplace = unstable_cache(
 export function getCachedListingDetail(slug: string) {
   return unstable_cache(
     async () => {
-      const doc = await findBySlug('listings', slug, { depth: 2 }).catch(() => null)
+      const doc = await findBySlug('listings', slug, { depth: 1 }).catch(() => null)
       if (!doc || doc.status !== 'approved') return null
       const payload = await getPayloadClient()
       const reviewsRes = await payload
@@ -232,6 +245,7 @@ export function getCachedListingDetail(slug: string) {
     },
     ['kasafide-listing-detail', slug],
     {
+      revalidate: 60,
       tags: ['listings', `listing:${slug}`, 'reviews', 'media'],
     },
   )()

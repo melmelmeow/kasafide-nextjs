@@ -2,7 +2,7 @@ import { getCachedPublicMarketplace } from '@/lib/kasafide-data'
 import { PublicNavbar } from '@/components/kasafide/PublicNavbar'
 import { LandingSections } from '@/components/kasafide/landing/LandingSections'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 60
 
 export default async function HomePage() {
   const { listings, barangays, stats } = await getCachedPublicMarketplace()

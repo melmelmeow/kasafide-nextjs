@@ -1,4 +1,5 @@
 ﻿import type { Metadata } from 'next'
+import { Suspense } from 'react'
 import Link from 'next/link'
 import { getCachedPublicMarketplace } from '@/lib/kasafide-data'
 import { PublicNavbar } from '@/components/kasafide/PublicNavbar'
@@ -6,7 +7,7 @@ import { BrowseCatalogClient } from '@/components/kasafide/BrowseCatalogClient'
 import { PublicFooter } from '@/components/kasafide/PublicFooter'
 import { GlassButton } from '@/components/kasafide/GlassButton'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 60
 
 export const metadata: Metadata = {
   title: 'Browse Verified Properties – Kasafide',
@@ -38,7 +39,9 @@ export default async function BrowsePage() {
             </GlassButton>
           </Link>
         </div>
-        <BrowseCatalogClient listings={listings} barangays={barangays} />
+        <Suspense fallback={<div className="min-h-[400px] animate-pulse rounded-2xl bg-[var(--surface)]" />}>
+          <BrowseCatalogClient listings={listings} barangays={barangays} />
+        </Suspense>
       </main>
       <PublicFooter />
     </div>

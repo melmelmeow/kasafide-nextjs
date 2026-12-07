@@ -31,6 +31,7 @@ const nextConfig: NextConfig = {
   enablePrerenderSourceMaps: false,
   experimental: {
     cpus: 2,
+    optimizePackageImports: ['lucide-react', 'framer-motion'],
   },
   env: {
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',

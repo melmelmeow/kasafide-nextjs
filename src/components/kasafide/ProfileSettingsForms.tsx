@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
@@ -24,7 +24,7 @@ function phoneError(value: string): string {
 }
 
 const inputClass =
-  'w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm'
+  'w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] transition-colors focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 [&:-webkit-autofill]:shadow-[inset_0_0_0px_1000px_var(--bg)] [&:-webkit-autofill]:[-webkit-text-fill-color:var(--text)]'
 
 export function AccountSettingsForm({ user }: { user: PortalUserSummary }) {
   const router = useRouter()
@@ -64,11 +64,18 @@ export function AccountSettingsForm({ user }: { user: PortalUserSummary }) {
           }
         })
       }}
-      className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4 w-full"
+      className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-xs p-6 space-y-5 w-full"
     >
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_6rem_1fr] gap-3">
+      <div>
+        <h2 className="text-base font-extrabold text-[var(--text)]">Profile Information</h2>
+        <p className="text-xs text-[var(--text-muted)] mt-1">
+          Your name and bio appear on your verified listings and messages with buyers.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-[1fr_5.5rem_1fr] gap-3.5">
         <div>
-          <label className="block text-xs font-bold mb-1">First Name</label>
+          <label className="block text-xs font-bold text-[var(--text)] mb-1.5">First Name</label>
           <input
             type="text"
             value={form.firstName}
@@ -77,17 +84,18 @@ export function AccountSettingsForm({ user }: { user: PortalUserSummary }) {
           />
         </div>
         <div>
-          <label className="block text-xs font-bold mb-1">M.I.</label>
+          <label className="block text-xs font-bold text-[var(--text)] mb-1.5">M.I.</label>
           <input
             type="text"
             maxLength={2}
             value={form.middleInitial}
             onChange={(e) => set('middleInitial')(e.target.value.replace(/[^A-Za-z.]/g, ''))}
-            className={inputClass}
+            placeholder="— "
+            className={`${inputClass} text-center`}
           />
         </div>
         <div>
-          <label className="block text-xs font-bold mb-1">Last Name</label>
+          <label className="block text-xs font-bold text-[var(--text)] mb-1.5">Last Name</label>
           <input
             type="text"
             value={form.lastName}
@@ -98,14 +106,14 @@ export function AccountSettingsForm({ user }: { user: PortalUserSummary }) {
       </div>
       {errors.name && <p className="text-xs font-bold text-[var(--danger)]">{errors.name}</p>}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div>
-          <label className="block text-xs font-bold mb-1">Email (Account ID)</label>
+          <label className="block text-xs font-bold text-[var(--text)] mb-1.5">Email (Account ID)</label>
           <input
             type="email"
             disabled
             value={user.email}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] text-sm opacity-75"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] text-sm text-[var(--text-muted)] cursor-not-allowed"
           />
         </div>
         <PhoneField
@@ -118,31 +126,37 @@ export function AccountSettingsForm({ user }: { user: PortalUserSummary }) {
       </div>
 
       {user.role === 'seller' && (
-        <p className="pt-3 border-t border-[var(--border)] text-xs text-[var(--text-muted)]">
-          Where buyers pay you (e-wallet or bank) is set in{' '}
-          <Link href="/module/seller/payments" className="font-bold text-[var(--primary)]">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-4 py-3 text-xs text-[var(--text-muted)]">
+          Where buyers pay you (QR Ph, e-wallet, or bank) is configured in{' '}
+          <Link href="/module/seller/payments" className="font-bold text-[var(--primary)] hover:underline">
             Payments &rarr; Payout Settings
           </Link>
           .
-        </p>
+        </div>
       )}
 
       <div>
-        <label className="block text-xs font-bold mb-1">Short Bio</label>
+        <div className="flex items-center justify-between mb-1.5">
+          <label className="block text-xs font-bold text-[var(--text)]">Short Bio</label>
+          <span className="text-[11px] font-medium text-[var(--text-muted)]">
+            {form.bio.length} / 500
+          </span>
+        </div>
         <textarea
           rows={3}
           maxLength={500}
           value={form.bio}
           onChange={(e) => set('bio')(e.target.value)}
-          className={inputClass}
+          placeholder="Share a quick intro about your properties, location in Sta. Maria, or preferred viewing hours..."
+          className={`${inputClass} resize-y min-h-[88px]`}
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 pt-1">
         <button
           type="submit"
           disabled={isPending || !changed || hasError}
-          className="px-6 py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-sm cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          className="px-6 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-sm cursor-pointer transition-opacity disabled:opacity-45 disabled:cursor-not-allowed"
         >
           {isPending ? 'Saving…' : 'Save Account Settings'}
         </button>
@@ -150,7 +164,7 @@ export function AccountSettingsForm({ user }: { user: PortalUserSummary }) {
           <button
             type="button"
             onClick={() => setForm(saved)}
-            className="px-4 py-3 rounded-xl border border-[var(--border)] text-sm font-bold cursor-pointer"
+            className="px-4 py-2.5 rounded-xl border border-[var(--border)] text-sm font-bold text-[var(--text)] hover:bg-[var(--surface-soft)] cursor-pointer"
           >
             Discard changes
           </button>
@@ -176,7 +190,7 @@ function PhoneField({
 }) {
   return (
     <div>
-      <label className="block text-xs font-bold mb-1">{label}</label>
+      <label className="block text-xs font-bold text-[var(--text)] mb-1.5">{label}</label>
       <input
         type="tel"
         inputMode="tel"
@@ -202,7 +216,6 @@ export function ChangePasswordForm() {
   const [show, setShow] = useState(false)
   const [error, setError] = useState('')
 
-  // Nothing typed yet (or a field still empty) → nothing to update.
   const filled = Boolean(current && next && confirm)
 
   return (
@@ -231,7 +244,7 @@ export function ChangePasswordForm() {
           setConfirm('')
         })
       }}
-      className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4 w-full scroll-mt-24"
+      className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-xs p-6 space-y-5 w-full scroll-mt-24"
     >
       <div>
         <h2 className="text-base font-extrabold text-[var(--text)]">Change Password</h2>
@@ -244,7 +257,7 @@ export function ChangePasswordForm() {
       </div>
 
       <div>
-        <label htmlFor="currentPassword" className="block text-xs font-bold mb-1">
+        <label htmlFor="currentPassword" className="block text-xs font-bold text-[var(--text)] mb-1.5">
           Current Password
         </label>
         <input
@@ -256,9 +269,9 @@ export function ChangePasswordForm() {
           className={inputClass}
         />
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div>
-          <label htmlFor="newPassword" className="block text-xs font-bold mb-1">
+          <label htmlFor="newPassword" className="block text-xs font-bold text-[var(--text)] mb-1.5">
             New Password
           </label>
           <input
@@ -271,7 +284,7 @@ export function ChangePasswordForm() {
           />
         </div>
         <div>
-          <label htmlFor="confirmNewPassword" className="block text-xs font-bold mb-1">
+          <label htmlFor="confirmNewPassword" className="block text-xs font-bold text-[var(--text)] mb-1.5">
             Confirm New Password
           </label>
           <input
@@ -284,8 +297,13 @@ export function ChangePasswordForm() {
           />
         </div>
       </div>
-      <label className="flex items-center gap-2 text-xs font-bold text-[var(--text-muted)] cursor-pointer">
-        <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />
+      <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer select-none">
+        <input
+          type="checkbox"
+          checked={show}
+          onChange={(e) => setShow(e.target.checked)}
+          className="w-4 h-4 rounded accent-[var(--primary)] cursor-pointer"
+        />
         Show passwords
       </label>
 
@@ -295,13 +313,15 @@ export function ChangePasswordForm() {
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={isPending || !filled}
-        className="px-6 py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-sm cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-      >
-        {isPending ? 'Updating…' : 'Update Password'}
-      </button>
+      <div className="pt-1">
+        <button
+          type="submit"
+          disabled={isPending || !filled}
+          className="px-6 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-sm cursor-pointer transition-opacity disabled:opacity-45 disabled:cursor-not-allowed"
+        >
+          {isPending ? 'Updating…' : 'Update Password'}
+        </button>
+      </div>
     </form>
   )
 }

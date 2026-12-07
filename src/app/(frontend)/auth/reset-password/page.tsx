@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { ResetPasswordClient } from './ResetPasswordClient'
 
+export const dynamic = 'force-dynamic'
+
 export const metadata: Metadata = {
   title: 'Kasafide – Reset Password',
   robots: { index: false },

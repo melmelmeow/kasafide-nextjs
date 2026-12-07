@@ -1,5 +1,7 @@
 import CallbackClient from './CallbackClient'
 
+export const dynamic = 'force-dynamic'
+
 export default async function PreviewOAuthCallbackPage({
   searchParams,
 }: {
