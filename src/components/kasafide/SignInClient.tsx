@@ -20,12 +20,17 @@ export function SignInClient() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const redirectParam = searchParams.get('redirect') || ''
+  const callbackError = searchParams.get('error')
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(
+    callbackError === 'auth_callback_failed'
+      ? 'Google sign-in could not be completed. Please try again.'
+      : null
+  )
 
   async function submitCredentials(e: React.FormEvent) {
     e.preventDefault()

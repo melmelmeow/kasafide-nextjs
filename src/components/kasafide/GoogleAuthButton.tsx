@@ -15,5 +15,11 @@ export function GoogleAuthButton({
   const destination = redirectTo || (preferredRole === 'seller' ? '/module/seller' : '/module/buyer')
   const label = mode === 'signup' ? 'Sign up with Google' : 'Sign in with Google'
 
-  return <SupabaseGoogleAuthButton label={label} redirectTo={destination} />
+  return (
+    <SupabaseGoogleAuthButton
+      label={label}
+      redirectTo={destination}
+      role={mode === 'signup' ? preferredRole : undefined}
+    />
+  )
 }

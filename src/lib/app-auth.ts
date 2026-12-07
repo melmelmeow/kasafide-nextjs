@@ -106,7 +106,10 @@ export function createAppAuth(appUserCollection: AppUserSlug) {
       const firstName = (metadata.first_name as string) || sbUser.email.split('@')[0]
       const lastName = (metadata.last_name as string) || ''
       const fullName = (metadata.full_name as string) || `${firstName} ${lastName}`.trim() || sbUser.email.split('@')[0]
-      const role = (metadata.role as 'buyer' | 'seller') || 'buyer'
+      const oauthRoleCookie = cookieStore.get('kasafide-oauth-role')?.value
+      const cookieRole =
+        oauthRoleCookie === 'seller' || oauthRoleCookie === 'buyer' ? oauthRoleCookie : undefined
+      const role = (metadata.role as 'buyer' | 'seller') || cookieRole || 'buyer'
 
       const created = await payload.create({
         collection: appUserCollection,

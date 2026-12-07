@@ -7,10 +7,12 @@ import { createClient } from '@/lib/supabase/client'
 export function GoogleAuthButton({
   label = 'Continue with Google',
   redirectTo = '/dashboard',
+  role,
   className,
 }: {
   label?: string
   redirectTo?: string
+  role?: 'buyer' | 'seller'
   className?: string
 }) {
   const [loading, setLoading] = useState(false)
@@ -23,7 +25,8 @@ export function GoogleAuthButton({
 
       const supabase = createClient()
       const origin = typeof window !== 'undefined' ? window.location.origin : ''
-      const callbackUrl = `${origin}/auth/callback?next=${encodeURIComponent(redirectTo)}`
+      const roleQuery = role ? `&role=${encodeURIComponent(role)}` : ''
+      const callbackUrl = `${origin}/auth/callback?next=${encodeURIComponent(redirectTo)}${roleQuery}`
 
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
