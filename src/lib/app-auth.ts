@@ -79,16 +79,21 @@ export function createAppAuth(appUserCollection: AppUserSlug) {
 
       const supabase = await createSupabaseClient()
       // getClaims() verifies the session JWT locally when the project uses asymmetric signing
-      // keys (and falls back to asking the Auth server otherwise). getUser() asked the Supabase
-      // Auth server on every single page load, which was a large part of the wait.
+      // keys (and falls back to asking the Auth server otherwise). If claims omit email,
+      // fall back to getUser() so symmetric JWTs and metadata-heavy sessions still resolve.
       const { data: claimsData } = await supabase.auth.getClaims()
-      const claims = claimsData?.claims
-      const email = typeof claims?.email === 'string' ? claims.email.toLowerCase() : ''
-      if (!email) return null
-      const sbUser = {
-        email,
-        user_metadata: (claims?.user_metadata ?? {}) as Record<string, unknown>,
+      const claims = claimsData?.claims as Record<string, unknown> | undefined
+      let email = typeof claims?.email === 'string' ? claims.email.toLowerCase() : ''
+      let metadata = (claims?.user_metadata ?? {}) as Record<string, unknown>
+
+      if (!email) {
+        const { data: userData } = await supabase.auth.getUser()
+        if (userData?.user?.email) {
+          email = userData.user.email.toLowerCase()
+          metadata = (userData.user.user_metadata ?? {}) as Record<string, unknown>
+        }
       }
+      if (!email) return null
 
       const payload = await getPayloadClient()
       const found = await payload.find({
@@ -102,33 +107,56 @@ export function createAppAuth(appUserCollection: AppUserSlug) {
       if (found.docs[0]) return asAppUser(found.docs[0])
 
       // Auto-create local mirror user for the authenticated Supabase user
-      const metadata = sbUser.user_metadata || {}
-      const firstName = (metadata.first_name as string) || sbUser.email.split('@')[0]
-      const lastName = (metadata.last_name as string) || ''
-      const fullName = (metadata.full_name as string) || `${firstName} ${lastName}`.trim() || sbUser.email.split('@')[0]
+      const rawFullName =
+        (typeof metadata.full_name === 'string' ? metadata.full_name : '') ||
+        (typeof metadata.name === 'string' ? metadata.name : '')
+      const nameParts = rawFullName.trim().split(/\s+/).filter(Boolean)
+      const firstName = (
+        (typeof metadata.first_name === 'string' ? metadata.first_name : '') ||
+        (typeof metadata.given_name === 'string' ? metadata.given_name : '') ||
+        nameParts[0] ||
+        email.split('@')[0] ||
+        'Kasafide'
+      ).trim()
+      const lastName = (
+        (typeof metadata.last_name === 'string' ? metadata.last_name : '') ||
+        (typeof metadata.family_name === 'string' ? metadata.family_name : '') ||
+        nameParts.slice(1).join(' ') ||
+        'Member'
+      ).trim()
+      const fullName = rawFullName.trim() || `${firstName} ${lastName}`.trim()
+      const avatarUrl =
+        (typeof metadata.avatar_url === 'string' ? metadata.avatar_url : '') ||
+        (typeof metadata.picture === 'string' ? metadata.picture : '') ||
+        undefined
+
       const oauthRoleCookie = cookieStore.get('kasafide-oauth-role')?.value
       const cookieRole =
         oauthRoleCookie === 'seller' || oauthRoleCookie === 'buyer' ? oauthRoleCookie : undefined
-      const role = (metadata.role as 'buyer' | 'seller') || cookieRole || 'buyer'
+      const metaRole =
+        metadata.role === 'seller' || metadata.role === 'buyer' ? metadata.role : undefined
+      const role = metaRole || cookieRole || 'buyer'
 
       const created = await payload.create({
         collection: appUserCollection,
         overrideAccess: true,
         context: { trustedSeedOrOAuth: true },
         data: {
-          email: sbUser.email.toLowerCase(),
-          password: randomBytes(24).toString('hex'),
+          email,
+          password: `${randomBytes(24).toString('hex')}Aa1!`,
           firstName,
           lastName,
           fullName,
           role,
-          accountStatus: 'verified',
+          accountStatus: 'unverified',
           authProvider: 'google',
+          ...(avatarUrl ? { avatarUrl } : {}),
         },
       })
 
       return asAppUser(created)
-    } catch {
+    } catch (err) {
+      console.error('[app-auth] getSupabaseSessionUser failed:', err)
       return null
     }
   }

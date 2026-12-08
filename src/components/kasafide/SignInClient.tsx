@@ -21,6 +21,7 @@ export function SignInClient() {
   const searchParams = useSearchParams()
   const redirectParam = searchParams.get('redirect') || ''
   const callbackError = searchParams.get('error')
+  const callbackErrorDesc = searchParams.get('error_description')
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -28,7 +29,7 @@ export function SignInClient() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(
     callbackError === 'auth_callback_failed'
-      ? 'Google sign-in could not be completed. Please try again.'
+      ? callbackErrorDesc || 'Google sign-in could not be completed. Please try again.'
       : null
   )
 
