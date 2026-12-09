@@ -105,14 +105,19 @@ export function GooglePropertyMap({
         // Slight deterministic jitter so multiple listings in the same barangay don't overlap
         const jitterLat = ((idx % 5) - 2) * 0.0011
         const jitterLng = ((Math.floor(idx / 5) % 5) - 2) * 0.0011
+        const hasExactCoords =
+          typeof l.latitude === 'number' &&
+          Number.isFinite(l.latitude) &&
+          typeof l.longitude === 'number' &&
+          Number.isFinite(l.longitude)
         return {
           id: l.id,
           title: l.title,
           subtitle: `${l.barangayName} · ${formatPeso(l.price)}${l.periodLabel}`,
           slug: l.slug,
           barangaySlug: l.barangaySlug,
-          lat: base.lat + jitterLat,
-          lng: base.lng + jitterLng,
+          lat: hasExactCoords ? (l.latitude as number) : base.lat + jitterLat,
+          lng: hasExactCoords ? (l.longitude as number) : base.lng + jitterLng,
           listing: l,
         }
       })

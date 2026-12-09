@@ -20,6 +20,8 @@ export type ListingCardView = {
   address: string
   city: string
   province: string
+  latitude?: number | null
+  longitude?: number | null
   bedrooms: number
   bathrooms: number
   floorAreaSqm: number
@@ -94,6 +96,8 @@ export function mapListingDoc(doc: Listing): ListingCardView {
     address: doc.address,
     city: doc.city || 'Sta. Maria',
     province: doc.province || 'Bulacan',
+    latitude: typeof doc.latitude === 'number' && Number.isFinite(doc.latitude) ? doc.latitude : null,
+    longitude: typeof doc.longitude === 'number' && Number.isFinite(doc.longitude) ? doc.longitude : null,
     bedrooms: Number(doc.bedrooms) || 0,
     bathrooms: Number(doc.bathrooms) || 0,
     floorAreaSqm: Number(doc.floorAreaSqm) || 0,
