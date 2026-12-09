@@ -11,12 +11,15 @@ export async function GET(request: NextRequest) {
   const roleParam = searchParams.get('role')
   const preferredRole = roleParam === 'seller' || roleParam === 'buyer' ? roleParam : null
 
-  const forwardedHost = request.headers.get('x-forwarded-host')
-  const forwardedProto = request.headers.get('x-forwarded-proto') || 'https'
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim()
+  const forwardedProto = (request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || 'https')
+  const hostHeader = request.headers.get('host')?.split(',')[0]?.trim()
   const baseUrl =
-    forwardedHost && !forwardedHost.startsWith('localhost')
+    forwardedHost && !forwardedHost.startsWith('localhost') && !forwardedHost.startsWith('0.0.0.0')
       ? `${forwardedProto}://${forwardedHost}`
-      : origin
+      : origin.includes('0.0.0.0') && hostHeader
+        ? `${forwardedProto}://${hostHeader}`
+        : origin
 
   if (oauthError) {
     console.error('[auth/callback] OAuth provider error:', oauthError, oauthErrorDesc)

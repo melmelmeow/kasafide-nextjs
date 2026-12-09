@@ -79,12 +79,21 @@ export function createAppAuth(appUserCollection: AppUserSlug) {
 
       const supabase = await createSupabaseClient()
       // getClaims() verifies the session JWT locally when the project uses asymmetric signing
-      // keys (and falls back to asking the Auth server otherwise). If claims omit email,
-      // fall back to getUser() so symmetric JWTs and metadata-heavy sessions still resolve.
-      const { data: claimsData } = await supabase.auth.getClaims()
-      const claims = claimsData?.claims as Record<string, unknown> | undefined
-      let email = typeof claims?.email === 'string' ? claims.email.toLowerCase() : ''
-      let metadata = (claims?.user_metadata ?? {}) as Record<string, unknown>
+      // keys, but self-hosted Supabase (HS256 / older GoTrue) may not expose JWKS or may omit
+      // claims/metadata. Wrap getClaims() and fall back to getUser() so self-hosted works too.
+      let email = ''
+      let metadata: Record<string, unknown> = {}
+
+      try {
+        const { data: claimsData } = await supabase.auth.getClaims()
+        const claims = claimsData?.claims as Record<string, unknown> | undefined
+        if (typeof claims?.email === 'string') {
+          email = claims.email.toLowerCase()
+          metadata = (claims.user_metadata ?? {}) as Record<string, unknown>
+        }
+      } catch {
+        // Ignore getClaims errors on self-hosted HS256 GoTrue and fall back to getUser()
+      }
 
       if (!email) {
         const { data: userData } = await supabase.auth.getUser()
