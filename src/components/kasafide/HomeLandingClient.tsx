@@ -28,7 +28,7 @@ const VERIFY_STEPS = [
   {
     tag: 'Step 3',
     title: 'Proof the Property Is Theirs',
-    desc: 'Every listing carries its Transfer Certificate of Title (TCT), Deed of Sale, or Tax Declaration â€” verified per property.',
+    desc: 'Every listing carries its Transfer Certificate of Title (TCT), Deed of Sale, or Tax Declaration — verified per property.',
   },
   {
     tag: 'Step 4',
@@ -394,7 +394,7 @@ export function HomeLandingClient({
             Simple Steps to Your Next Home
           </h2>
           <p className="text-sm text-[var(--text-muted)] mt-2">
-            Get started in minutes â€” verified at every step
+            Get started in minutes — verified at every step
           </p>
         </div>
 
@@ -428,7 +428,7 @@ export function HomeLandingClient({
             Four Things Nobody Gets Past
           </h2>
           <p className="text-sm text-[var(--text-muted)] mt-2">
-            Not a marketing promise â€” four checks enforced by the platform
+            Not a marketing promise — four checks enforced by the platform
           </p>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -586,7 +586,7 @@ export function HomeLandingClient({
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search title or addressâ€¦"
+            placeholder="Search title or address…"
             className="px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)]"
           />
         </div>
@@ -642,7 +642,7 @@ export function HomeLandingClient({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search title or addressâ€¦"
+                placeholder="Search title or address…"
                 className="w-full px-3.5 py-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
               />
               <div className="grid grid-cols-2 gap-2.5 pt-2">

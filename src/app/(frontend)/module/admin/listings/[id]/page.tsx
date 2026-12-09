@@ -12,7 +12,7 @@ import type { Listing, User } from '@/payload-types'
 import { AdminListingDetailActions } from './AdminListingDetailClient'
 
 export const metadata: Metadata = {
-  title: 'Kasafide â€“ Listing Review',
+  title: 'Kasafide – Listing Review',
 }
 
 const DOC_LABELS: Record<string, string> = {
@@ -22,9 +22,9 @@ const DOC_LABELS: Record<string, string> = {
 }
 
 function formatDate(value?: string | null): string {
-  if (!value) return 'â€”'
+  if (!value) return '—'
   const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return 'â€”'
+  if (Number.isNaN(d.getTime())) return '—'
   return d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
@@ -172,7 +172,7 @@ export default async function AdminListingDetailPage({
               <InfoItem label="For" value={l.listingType === 'rent' ? 'Rent' : l.listingType === 'event_1day' ? 'Event (1 Day)' : 'Sale'} />
               <InfoItem label="Bedrooms" value={l.bedrooms} />
               <InfoItem label="Bathrooms" value={l.bathrooms} />
-              <InfoItem label="Floor Area" value={l.floorAreaSqm ? `${l.floorAreaSqm} sqm` : 'â€”'} />
+              <InfoItem label="Floor Area" value={l.floorAreaSqm ? `${l.floorAreaSqm} sqm` : '—'} />
               {l.lotAreaSqm > 0 && <InfoItem label="Lot Area" value={`${l.lotAreaSqm} sqm`} />}
               <InfoItem label="Negotiable" value={l.priceNegotiable ? 'Yes' : 'No'} />
               {l.hasMultipleUnits && (
@@ -189,7 +189,7 @@ export default async function AdminListingDetailPage({
               Description
             </h2>
             <p className="text-sm text-[var(--text)] whitespace-pre-line leading-relaxed">
-              {l.description || 'â€”'}
+              {l.description || '—'}
             </p>
           </section>
 
@@ -218,7 +218,7 @@ export default async function AdminListingDetailPage({
               Ownership Document
             </h2>
             <p className="text-sm font-extrabold text-[var(--text)]">
-              {DOC_LABELS[l.ownershipDocType] ?? l.ownershipDocType ?? 'â€”'}
+              {DOC_LABELS[l.ownershipDocType] ?? l.ownershipDocType ?? '—'}
             </p>
             {ownershipDocUrl ? (
               <a
@@ -235,7 +235,7 @@ export default async function AdminListingDetailPage({
             <p
               className={`text-xs font-bold mt-1.5 ${l.titleVerified ? 'text-[var(--success)]' : 'text-[var(--warning)]'}`}
             >
-              {l.titleVerified ? 'âœ“ Title verified' : 'Title not yet verified'}
+              {l.titleVerified ? '✓ Title verified' : 'Title not yet verified'}
             </p>
           </section>
 

@@ -96,10 +96,10 @@ export function PropertyFiltersBar({
     activeChips.push({ key: 'minBeds', label: `${filters.minBeds}+ Beds` })
   }
   if (filters.minPrice) {
-    activeChips.push({ key: 'minPrice', label: `Min â‚±${Number(filters.minPrice).toLocaleString()}` })
+    activeChips.push({ key: 'minPrice', label: `Min ₱${Number(filters.minPrice).toLocaleString()}` })
   }
   if (filters.maxPrice) {
-    activeChips.push({ key: 'maxPrice', label: `Max â‚±${Number(filters.maxPrice).toLocaleString()}` })
+    activeChips.push({ key: 'maxPrice', label: `Max ₱${Number(filters.maxPrice).toLocaleString()}` })
   }
   if (filters.search.trim()) {
     activeChips.push({ key: 'search', label: `"${filters.search.trim()}"` })
@@ -123,7 +123,7 @@ export function PropertyFiltersBar({
                 ? filters.search
                 : filters.barangay
                   ? `Brgy. ${filters.barangay}`
-                  : 'Search Sta. Maria propertiesâ€¦'}
+                  : 'Search Sta. Maria properties…'}
             </span>
           </span>
           <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary)]/15 px-2.5 py-1 text-[11px] font-black text-[var(--primary)] shrink-0">
@@ -169,7 +169,7 @@ export function PropertyFiltersBar({
               type="search"
               value={filters.search}
               onChange={(e) => set('search', e.target.value)}
-              placeholder="Search title, street, or barangayâ€¦"
+              placeholder="Search title, street, or barangay…"
               className="w-full pl-9 pr-3.5 py-2.5 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]"
             />
           </div>
@@ -362,7 +362,7 @@ export function PropertyFiltersBar({
                 type="search"
                 value={filters.search}
                 onChange={(e) => set('search', e.target.value)}
-                placeholder="Search title, street, or barangayâ€¦"
+                placeholder="Search title, street, or barangay…"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
               />
             </div>
@@ -429,14 +429,14 @@ export function PropertyFiltersBar({
                   type="number"
                   value={filters.minPrice}
                   onChange={(e) => set('minPrice', e.target.value)}
-                  placeholder="Min â‚±"
+                  placeholder="Min ₱"
                   className="px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
                 />
                 <input
                   type="number"
                   value={filters.maxPrice}
                   onChange={(e) => set('maxPrice', e.target.value)}
-                  placeholder="Max â‚±"
+                  placeholder="Max ₱"
                   className="px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
                 />
               </div>

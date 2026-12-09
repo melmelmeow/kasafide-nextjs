@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
+import { Search, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { adminModerateListingAction } from '@/app/actions/kasafide'
 import { AdminVerificationReviewDrawer } from '@/components/kasafide/AdminVerificationReviewDrawer'
@@ -14,12 +15,47 @@ export function AdminListingsClient({ listings }: { listings: ListingCardView[] 
   const [isPending, startTransition] = useTransition()
   const [statusFilter, setStatusFilter] = useState('')
   const [reviewListing, setReviewListing] = useState<ListingCardView | null>(null)
+  const [query, setQuery] = useState('')
 
-  const shown = listings.filter((l) => (!statusFilter ? true : l.status === statusFilter))
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const shown = listings.filter((l) => {
+    if (statusFilter && l.status !== statusFilter) return false
+    if (terms.length === 0) return true
+    const haystack = [l.title, l.sellerName, l.barangayName, l.address, l.ownershipDocType]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+    return terms.every((t) => haystack.includes(t))
+  })
 
   return (
     <div>
-      <div className="flex flex-wrap gap-2 mb-5">
+      <div className="relative mb-4 max-w-md">
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]"
+        />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search title, seller, barangay, address…"
+          aria-label="Search listings"
+          className="w-full rounded-full border border-[var(--border)] bg-[var(--surface)] py-2.5 pl-10 pr-10 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] [&::-webkit-search-cancel-button]:hidden"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery('')}
+            aria-label="Clear search"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-2 mb-3">
         {[
           ['', 'All'],
           ['pending', 'Pending Review'],
@@ -41,6 +77,10 @@ export function AdminListingsClient({ listings }: { listings: ListingCardView[] 
           </button>
         ))}
       </div>
+
+      <p className="text-xs text-[var(--text-muted)] mb-3" aria-live="polite">
+        Showing {shown.length} of {listings.length} listings
+      </p>
 
       <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
         <table className="kf-data-table w-full text-sm">
@@ -117,6 +157,22 @@ export function AdminListingsClient({ listings }: { listings: ListingCardView[] 
                 </td>
               </tr>
             ))}
+            {shown.length === 0 && (
+              <tr>
+                <td colSpan={6} className="py-10 px-5 text-center text-sm text-[var(--text-muted)]">
+                  {query ? 'No listings match your search.' : 'No listings in this status.'}
+                  {query && (
+                    <button
+                      type="button"
+                      onClick={() => setQuery('')}
+                      className="ml-2 font-extrabold text-[var(--primary)] hover:underline cursor-pointer"
+                    >
+                      Clear search
+                    </button>
+                  )}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

@@ -72,7 +72,7 @@ const TYPE_LABEL: Record<PaymentType, string> = {
   security_deposit: 'Security Deposit',
   purchase: 'Property Purchase',
 }
-const peso = (n: number) => `â‚±${n.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+const peso = (n: number) => `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
 
 function statusChip(status: string | undefined, fromMe: boolean) {
   switch (status) {
@@ -228,9 +228,9 @@ export function MessengerWorkspace({
       }
 
       const replyPrefix = currentReply
-        ? `â†ª Replying to "${currentReply.body.slice(0, 70)}${currentReply.body.length > 70 ? 'â€¦' : ''}"\n\n`
+        ? `↪ Replying to "${currentReply.body.slice(0, 70)}${currentReply.body.length > 70 ? '…' : ''}"\n\n`
         : ''
-      const attachmentSuffix = uploadedUrls.length > 0 ? `\n\nðŸ“Ž Attachments:\n${uploadedUrls.join('\n')}` : ''
+      const attachmentSuffix = uploadedUrls.length > 0 ? `\n\n📎 Attachments:\n${uploadedUrls.join('\n')}` : ''
       const fullBody = `${replyPrefix}${rawDraft}${attachmentSuffix}`.trim()
 
       const call =
@@ -322,8 +322,8 @@ export function MessengerWorkspace({
         </h2>
         <p className="text-sm text-[var(--text-muted)]">
           {mode === 'admin-support'
-            ? 'When a member taps â€œTalk to a live agentâ€ in Meowrie, their chat shows up here.'
-            : 'Open any verified property listing and tap â€œMessage Sellerâ€ to start a secure thread.'}
+            ? 'When a member taps “Talk to a live agent” in Meowrie, their chat shows up here.'
+            : 'Open any verified property listing and tap “Message Seller” to start a secure thread.'}
         </p>
       </div>
     )
@@ -625,7 +625,7 @@ export function MessengerWorkspace({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-extrabold text-[var(--text)] mb-1.5">Amount (â‚±)</label>
+                        <label className="block text-xs font-extrabold text-[var(--text)] mb-1.5">Amount (₱)</label>
                         <input
                           type="number"
                           min={1}
@@ -798,7 +798,7 @@ export function MessengerWorkspace({
                     : 'Hi! I would like to request a property viewing for this listing.',
                 )
               }}
-              placeholder={isSupportThread && mode === 'member' ? 'Ask a Kasafide adminâ€¦' : 'Write a messageâ€¦'}
+              placeholder={isSupportThread && mode === 'member' ? 'Ask a Kasafide admin…' : 'Write a message…'}
             />
           </>
         )}
@@ -818,11 +818,12 @@ export function MessengerWorkspace({
   )
 }
 
-// â”€â”€ Payment request card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Payment request card ─────────────────────────────────────────────────────
 
 function parseQrPhFromPeriod(raw?: string): { cleanPeriod: string; qrString: string; refId: string } {
   if (!raw) return { cleanPeriod: '', qrString: '', refId: '' }
-  const match = raw.match(/\[\[QRPH:(.*?)\|REF:(.*?)\]\]/)
+  // Closing "]]" is optional: older saved labels lost it, which leaked the raw marker into the card.
+  const match = raw.match(/\[\[QRPH:([^|\]]*)\|REF:([^\]\s]*)(?:\]\])?/)
   if (!match) return { cleanPeriod: raw.trim(), qrString: '', refId: '' }
   const cleanPeriod = raw.replace(match[0], '').trim()
   return {
@@ -886,7 +887,7 @@ function PaymentCard({ m, onPay }: { m: ThreadView['messages'][number]; onPay: (
   )
 }
 
-// â”€â”€ Pay now popup: E-Wallet or Bank â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Pay now popup: E-Wallet or Bank ──────────────────────────────────────────
 
 function CopyRow({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false)
@@ -1048,7 +1049,7 @@ function PayNowDialog({
               <label className="block text-xs font-bold mb-1.5">3. Screenshot of the receipt (optional)</label>
               <label className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-dashed border-[var(--border)] text-xs cursor-pointer hover:border-[var(--primary)]">
                 <span className="truncate">
-                  {uploading ? 'Uploadingâ€¦' : proof ? `âœ“ ${proof.name}` : 'Choose an image'}
+                  {uploading ? 'Uploading…' : proof ? `✓ ${proof.name}` : 'Choose an image'}
                 </span>
                 <span className="font-bold text-[var(--primary)]">Browse</span>
                 <input
@@ -1070,10 +1071,10 @@ function PayNowDialog({
               onClick={submit}
               className="w-full py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-black text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isPending ? 'Sendingâ€¦' : `I've paid ${peso(amount)}`}
+              {isPending ? 'Sending…' : `I've paid ${peso(amount)}`}
             </button>
             <p className="text-[11px] text-center text-[var(--text-muted)]">
-              The seller confirms once the money reaches their account. You&apos;ll see it in Payments â†’ History.
+              The seller confirms once the money reaches their account. You&apos;ll see it in Payments → History.
             </p>
           </div>
         )}
