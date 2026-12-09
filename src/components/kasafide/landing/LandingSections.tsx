@@ -779,7 +779,11 @@ function BarangayMap({ barangays }: { barangays: BarangayPinView[] }) {
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg>
           </div>
           <div class="marker-tooltip">${n} ${n === 1 ? 'property' : 'properties'} in ${label}</div>
+          <div class="marker-name" aria-hidden="true"></div>
         `
+        // Always-visible name for touch screens (no hover there to reveal the tooltip).
+        const nameEl = pin.querySelector('.marker-name')
+        if (nameEl) nameEl.textContent = b.name
         // The map itself is drag-to-pan, so a pin must not open browse at the end of a drag.
         const open = (e: Event) => {
           e.stopPropagation()

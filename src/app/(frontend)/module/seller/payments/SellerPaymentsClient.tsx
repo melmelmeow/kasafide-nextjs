@@ -1,8 +1,8 @@
 ﻿'use client'
 
-import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
-import { Landmark, QrCode, Wallet, X } from 'lucide-react'
+import { useEffect, useState, useTransition } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { Landmark, QrCode, RotateCcw, Wallet, X } from 'lucide-react'
 import { decidePaymentAction } from '@/app/actions/kasafide'
 import { savePayoutAccountsAction } from '@/app/actions/portal'
 import { PaymentsTable, Tabs, type PaymentRowView } from '../../buyer/payments/BuyerPaymentsClient'
@@ -41,7 +41,21 @@ export function SellerPaymentsClient({
   const [qrModalOpen, setQrModalOpen] = useState(false)
   const toConfirm = rows.filter((r) => r.status === 'pending_verification' || r.status === 'refund_requested')
   const history = rows.filter((r) => !toConfirm.includes(r))
-  const [tab, setTab] = useState<'confirm' | 'history'>(toConfirm.length > 0 ? 'confirm' : 'history')
+  const refunds = rows.filter((r) => r.status === 'refund_requested' || r.status === 'refunded')
+  const refundRequests = refunds.filter((r) => r.status === 'refund_requested').length
+
+  // ?tab=refunds (the sidebar's Refunds link) opens straight on the Refunds tab.
+  const searchParams = useSearchParams()
+  const wantsRefunds = searchParams.get('tab') === 'refunds'
+  type Tab = 'confirm' | 'history' | 'refunds'
+  const [tab, setTab] = useState<Tab>(
+    wantsRefunds ? 'refunds' : toConfirm.length > 0 ? 'confirm' : 'history',
+  )
+  useEffect(() => {
+    if (wantsRefunds) setTab('refunds')
+  }, [wantsRefunds])
+
+  const shownRows = tab === 'confirm' ? toConfirm : tab === 'refunds' ? refunds : history
 
   function decide(id: string, decision: 'confirmed' | 'rejected' | 'refunded') {
     startTransition(async () => {
@@ -66,22 +80,48 @@ export function SellerPaymentsClient({
         />
       )}
 
-      <div>
-        <Tabs
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { id: 'confirm', label: 'To Confirm', count: toConfirm.length },
-            { id: 'history', label: 'Payment History', count: history.length },
-          ]}
-        />
+      <div id="refunds">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { id: 'confirm', label: 'To Confirm', count: toConfirm.length },
+              { id: 'history', label: 'Payment History', count: history.length },
+              { id: 'refunds', label: 'Refunds', count: refunds.length },
+            ]}
+          />
+          {tab !== 'refunds' && (
+            <button
+              type="button"
+              onClick={() => setTab('refunds')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs font-extrabold text-[var(--text)] hover:border-[var(--primary)] cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Refunds
+              {refundRequests > 0 && (
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-[10px] font-black">
+                  {refundRequests}
+                </span>
+              )}
+            </button>
+          )}
+        </div>
+        {tab === 'refunds' && (
+          <p className="text-xs text-[var(--text-muted)] mb-4 -mt-1">
+            Buyers can ask for a refund on a confirmed security deposit. Send the money back to the buyer first,
+            then press <strong className="text-[var(--text)]">Mark Refunded</strong> so they see it in their Payments.
+          </p>
+        )}
         <PaymentsTable
-          rows={tab === 'confirm' ? toConfirm : history}
+          rows={shownRows}
           counterpartyLabel="Buyer / Tenant"
           empty={
             tab === 'confirm'
               ? 'Nothing to confirm. When a buyer pays via QR Ph or Messages, it lands here.'
-              : 'No finished payments yet.'
+              : tab === 'refunds'
+                ? 'No refund requests yet. When a buyer asks for their deposit back, it shows up here.'
+                : 'No finished payments yet.'
           }
           action={(r) => (
             <div className="flex items-center gap-2">

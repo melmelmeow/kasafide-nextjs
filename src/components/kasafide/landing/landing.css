@@ -828,6 +828,52 @@
   opacity: 1;
 }
 
+/* Light mode: the orange tooltip read poorly, so make it black text on white with more room. */
+[data-theme="light"] .kf-landing .marker-tooltip {
+  background: #FFFFFF;
+  color: #111111;
+  border: 1px solid rgb(0 0 0 / 0.14);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  top: -46px;
+}
+/* Keep the open tooltip above neighbouring pins. */
+.kf-landing .property-marker:hover,
+.kf-landing .property-marker:focus { z-index: 30; }
+/* Phones: tapping a pin shows the tooltip; give it a little more room still. */
+@media (hover: none) {
+  .kf-landing .marker-tooltip { padding: 8px 14px; font-size: 13px; top: -46px; }
+  .kf-landing .property-marker:focus .marker-tooltip,
+  .kf-landing .property-marker:active .marker-tooltip { opacity: 1; }
+}
+
+/* Barangay name under each pin. Phones and tablets have no hover, so the tooltip above
+   never shows there; this label does instead. Black on white so it reads on any map tint. */
+.kf-landing .marker-name {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: #FFFFFF;
+  color: #111111;
+  border: 1px solid rgb(0 0 0 / 0.12);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (hover: none) {
+  .kf-landing .marker-name { display: block; }
+}
+
 .kf-landing .hero-map-label {
   position: absolute;
   top: 20px;
@@ -2542,7 +2588,14 @@ html:root .kf-landing nav.nav-photo .nav-logo { transition: color 0.45s ease; }
   .kf-landing .map-side { order: 3; padding: 0 20px 48px; max-width: 520px; width: 100%; margin: 0 auto; box-sizing: border-box; }
   .kf-landing .map-hint { display: none; }
   .kf-landing .smap-controls { right: 16px; bottom: 16px; }
+  /* Room for the fixed bottom nav, and bigger, roomier names so they read on a phone. */
+  .kf-landing .map-side { padding-bottom: 96px; }
+  .kf-landing .map-side-list button { padding: 14px 4px; font-size: 17px; }
+  .kf-landing .map-side-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 }
+[data-theme="light"] .kf-landing .map-side-list button { color: #111111; }
+[data-theme="light"] .kf-landing .map-side-list button:hover { color: var(--primary); }
+[data-theme="light"] .kf-landing .map-side-title { color: #333333; }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    Effects adapted from React Bits (reactbits.dev): Blur Text, Shiny Text, Spotlight Card.
@@ -4028,9 +4081,13 @@ html:root .kf-landing nav.nav-photo .nav-logo { transition: color 0.45s ease; }
   border: 1px solid rgb(43 27 61 / 0.18) !important;
 }
 
-[data-theme="light"] .kf-landing .kf-hero-glass-btn:hover {
-  background: rgb(242 140 75 / 0.16) !important;
-  border-color: rgb(242 140 75 / 0.5) !important;
+/* The hero photo stays dark in light mode, so a see-through hover let the plum label
+   vanish into it. Keep the hover solid and light so the text always reads. */
+[data-theme="light"] .kf-landing .kf-hero-glass-btn:hover,
+[data-theme="light"] .kf-landing .kf-hero-glass-btn[data-hover="true"],
+[data-theme="light"] .kf-landing .kf-hero-glass-btn:focus-visible {
+  background: rgb(255 244 236 / 0.96) !important;
+  border-color: rgb(242 140 75 / 0.85) !important;
   color: var(--k-plum, #2B1B3D) !important;
 }
 
