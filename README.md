@@ -355,3 +355,8 @@ docker run -d \
 ```
 
 Point your Hostinger reverse proxy (Nginx / Caddy) for `https://kasafide.com` to `http://127.0.0.1:3000` with `Host`, `X-Forwarded-For`, and `X-Forwarded-Proto` headers forwarded.
+
+## License
+
+Copyright (c) 2026 Kasafide. All Rights Reserved.  
+This codebase is proprietary and confidential. Unauthorized copying, distribution, or modification is strictly prohibited.

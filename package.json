@@ -1,6 +1,6 @@
 {
   "name": "kasafide",
-  "private": true,
+  "private": "true",
   "version": "0.0.0",
   "type": "module",
   "scripts": {
@@ -62,5 +62,6 @@
       "esbuild",
       "unrs-resolver"
     ]
-  }
+  },
+  "license": "UNLICENSED"
 }
