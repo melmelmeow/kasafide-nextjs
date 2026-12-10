@@ -46,9 +46,13 @@ export const Payments: CollectionConfig = {
         const isPayer = idOf(originalDoc.payer) === me
         const next = data?.status
         const allowed: Record<string, string[]> = {
-          pending_verification: isPayee ? ['confirmed', 'rejected'] : [],
-          confirmed: isPayer && originalDoc.paymentType === 'security_deposit' ? ['refund_requested'] : [],
-          refund_requested: isPayee ? ['refunded'] : [],
+          pending_verification: isPayee
+            ? ['confirmed', 'rejected', 'refund_requested']
+            : isPayer
+              ? ['refund_requested']
+              : [],
+          confirmed: isPayer || isPayee ? ['refund_requested'] : [],
+          refund_requested: isPayee ? ['refunded', 'confirmed'] : [],
         }
         if (next && next !== originalDoc.status && !(allowed[originalDoc.status] ?? []).includes(next)) {
           throw new Error('You cannot change this payment to that status.')

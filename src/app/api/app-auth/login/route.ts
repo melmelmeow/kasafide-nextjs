@@ -1,8 +1,18 @@
 import { appAuth, getRoleHomePath } from '@/lib/app-auth'
+import { getClientIp, rateLimit } from '@/lib/rate-limit'
 import { createClient } from '@/lib/supabase/server'
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request)
+    const limit = rateLimit(`login:${ip}`, { max: 12, windowMs: 60_000 })
+    if (!limit.allowed) {
+      return Response.json(
+        { error: 'Too many sign-in attempts. Please wait a minute and try again.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } },
+      )
+    }
+
     const body = (await request.json().catch(() => null)) as {
       email?: unknown
       password?: unknown

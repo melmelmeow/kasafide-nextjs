@@ -108,7 +108,7 @@ export function PaymentAnalyticsDashboard({ role, payments }: PaymentAnalyticsPr
                 : `${payments.length > 0 ? Math.round((confirmedPayments.length / payments.length) * 100) : 100}%`}
             </div>
             <p className="text-xs text-[var(--text-muted)] mt-1">
-              Verified via Xendit QR Ph & GCash
+              Verified via PayMongo QR Ph & GCash
             </p>
           </CardContent>
         </Card>

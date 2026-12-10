@@ -157,6 +157,7 @@ export function SignUpClient() {
         )}
 
         <form onSubmit={submitSignUp} className="space-y-4">
+          <input type="text" name="website_url" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
           {/* Role Toggle: Buyer / Renter vs Seller / Lister */}
           <div>
             <label className="block text-xs font-bold text-[var(--text)] mb-1.5">

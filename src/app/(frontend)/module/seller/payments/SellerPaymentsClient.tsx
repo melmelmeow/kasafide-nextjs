@@ -71,7 +71,7 @@ export function SellerPaymentsClient({
       )}
 
       {qrModalOpen && (
-        <XenditQrModal
+        <PayMongoQrModal
           listings={listings}
           onClose={() => {
             setQrModalOpen(false)
@@ -164,7 +164,7 @@ export function SellerPaymentsClient({
   )
 }
 
-function XenditQrModal({
+function PayMongoQrModal({
   listings,
   onClose,
 }: {
@@ -176,14 +176,14 @@ function XenditQrModal({
   const [amount, setAmount] = useState(listings[0]?.price ? String(listings[0].price) : '1000')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [qrData, setQrData] = useState<{ referenceId: string; qrString: string; amount: number } | null>(null)
+  const [qrData, setQrData] = useState<{ referenceId: string; qrString: string; qrImageUrl?: string; amount: number } | null>(null)
 
   async function generateQr(e: React.FormEvent) {
     e.preventDefault()
     setError('')
     setLoading(true)
     try {
-      const res = await fetch('/api/xendit/create-qr', {
+      const res = await fetch('/api/paymongo/create-qr', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -193,12 +193,13 @@ function XenditQrModal({
         }),
       })
       const data = await res.json()
-      if (!res.ok || !data.qrString) {
-        throw new Error(data.error || 'Could not generate Xendit QR Ph code.')
+      if (!res.ok || (!data.qrString && !data.qrImageUrl)) {
+        throw new Error(data.error || 'Could not generate PayMongo QR Ph code.')
       }
       setQrData({
         referenceId: data.referenceId,
-        qrString: data.qrString,
+        qrString: data.qrString || data.qrImageUrl,
+        qrImageUrl: data.qrImageUrl,
         amount: data.amount,
       })
     } catch (err) {
@@ -223,7 +224,7 @@ function XenditQrModal({
               <QrCode className="w-5 h-5" />
             </span>
             <div>
-              <h3 className="text-base font-black text-[var(--text)]">Xendit QR Ph Checkout</h3>
+              <h3 className="text-base font-black text-[var(--text)]">PayMongo QR Ph Checkout</h3>
               <p className="text-xs text-[var(--text-muted)]">
                 Scannable via GCash, Maya, BPI, BDO, UnionBank &amp; any QR Ph app
               </p>
@@ -301,7 +302,7 @@ function XenditQrModal({
               disabled={loading || Number(amount) <= 0}
               className="w-full py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-sm font-extrabold cursor-pointer disabled:opacity-50"
             >
-              {loading ? 'Generating Xendit QR Ph…' : 'Generate Dynamic QR Ph'}
+              {loading ? 'Generating PayMongo QR Ph…' : 'Generate Dynamic QR Ph'}
             </button>
           </form>
         ) : (
@@ -309,8 +310,11 @@ function XenditQrModal({
             <div className="inline-block p-4 rounded-2xl bg-white border border-[var(--border)] shadow-xs">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrData.qrString)}`}
-                alt="Xendit QR Ph Code"
+                src={
+                  qrData.qrImageUrl ||
+                  `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrData.qrString)}`
+                }
+                alt="PayMongo QR Ph Code"
                 className="w-52 h-52 mx-auto"
               />
             </div>
@@ -319,7 +323,7 @@ function XenditQrModal({
               <div className="text-xs font-mono text-[var(--text-muted)] mt-1">Ref: {qrData.referenceId}</div>
             </div>
             <p className="text-xs text-[var(--text-muted)]">
-              Ask the buyer to scan this QR Ph code with GCash, Maya, or any Philippine banking app. Payment status updates automatically via Xendit webhook.
+              Ask the buyer to scan this QR Ph code with GCash, Maya, or any Philippine banking app. Payment status updates automatically via PayMongo webhook.
             </p>
             <div className="flex gap-2">
               <button
@@ -450,7 +454,7 @@ function PayoutAccountsCard({
   const isMobileWallet = (EWALLET_PROVIDERS as readonly string[]).includes(provider)
 
   const summary = [
-    'QR Ph (Xendit Active)',
+    'QR Ph (PayMongo Active)',
     initial.ewalletNumber && `${initial.ewalletProvider} ${initial.ewalletNumber}`,
     initial.bankAccountNumber && `${initial.bankName} ${initial.bankAccountNumber}`,
   ].filter(Boolean)
@@ -483,11 +487,11 @@ function PayoutAccountsCard({
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-black text-[var(--text)]">Payment Channels &amp; Payout Settings</h2>
             <span className="px-2.5 py-0.5 rounded-full bg-[var(--success)]/15 text-[var(--success)] text-[11px] font-extrabold">
-              QR Ph via Xendit Ready
+              QR Ph via PayMongo Ready
             </span>
           </div>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Buyers can scan dynamic <strong>QR Ph (Xendit)</strong> codes automatically or send to your manual backup accounts below.
+            Buyers can scan dynamic <strong>QR Ph (PayMongo)</strong> codes automatically or send to your manual backup accounts below.
           </p>
           {!open && (
             <p className="text-sm font-bold text-[var(--text)] mt-2">
@@ -530,7 +534,7 @@ function PayoutAccountsCard({
               </span>
               <div>
                 <div className="text-sm font-black text-[var(--text)] flex items-center gap-2">
-                  <span>QR Ph (Xendit API)</span>
+                  <span>QR Ph (PayMongo API)</span>
                   <span className="px-2 py-0.5 rounded-full bg-[var(--success)]/15 text-[var(--success)] text-[10px] font-extrabold uppercase">
                     Enabled
                   </span>

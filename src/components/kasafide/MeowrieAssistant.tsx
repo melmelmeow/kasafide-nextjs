@@ -265,6 +265,9 @@ export function MeowrieAssistant() {
       >
         <input
           type="text"
+          required
+          minLength={1}
+          maxLength={500}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask Meowrie about listings, verification, or payments…"

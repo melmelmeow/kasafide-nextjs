@@ -5,6 +5,8 @@ import { FaqsClient } from './FaqsClient'
 
 export const metadata: Metadata = {
   title: 'Kasafide – Frequently Asked Questions',
+  description:
+    'Answers to common questions about verified property listings, ID checks, payments, and renting or buying in Sta. Maria, Bulacan on Kasafide.',
 }
 
 export default function FaqsPage() {

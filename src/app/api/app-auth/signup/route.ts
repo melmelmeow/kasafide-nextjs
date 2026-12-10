@@ -1,9 +1,19 @@
 import { getPayloadClient } from '@/lib/payload'
 import { appAuth, getRoleHomePath } from '@/lib/app-auth'
+import { getClientIp, rateLimit } from '@/lib/rate-limit'
 import { createClient as createSupabaseClient } from '@/lib/supabase/server'
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request)
+    const limit = rateLimit(`signup:${ip}`, { max: 6, windowMs: 60_000 })
+    if (!limit.allowed) {
+      return Response.json(
+        { error: 'Too many signup attempts. Please wait a minute and try again.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } },
+      )
+    }
+
     const body = (await request.json().catch(() => null)) as {
       role?: unknown
       firstName?: unknown

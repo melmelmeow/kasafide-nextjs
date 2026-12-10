@@ -2,6 +2,7 @@
 
 import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
+import { createPaymongoRefund } from '@/lib/paymongo'
 import { ownsPath, ownsPublicUrl } from '@/lib/storage'
 
 function toRelId(value: string | number | null | undefined): string | number | undefined {
@@ -284,6 +285,298 @@ export async function decidePaymentAction(input: {
   })
 
   return { ok: true, message: `Payment updated to ${input.decision.replace('_', ' ')}.` }
+}
+
+export async function requestRefundInThreadAction(input: {
+  paymentId: string
+  recipientId: string
+  listingId?: string
+  reason: string
+}): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Unauthorized' }
+
+  const reason = input.reason.trim()
+  if (reason.length < 3) {
+    return { ok: false, error: 'Please enter a short reason for the refund request.' }
+  }
+
+  const payload = await getPayloadClient()
+  await payload.update({
+    collection: 'payments',
+    id: input.paymentId,
+    user,
+    overrideAccess: false,
+    data: {
+      status: 'refund_requested',
+      notes: `Refund requested by ${user.fullName || user.email}: ${reason}`,
+    },
+  })
+
+  await payload.create({
+    collection: 'messages',
+    user,
+    overrideAccess: false,
+    data: {
+      sender: user.id,
+      recipient: toRelId(input.recipientId) ?? input.recipientId,
+      ...(input.listingId ? { listing: toRelId(input.listingId) } : {}),
+      messageType: 'text',
+      body: `🔄 Refund Requested: ${reason}`,
+    },
+  })
+
+  return { ok: true, message: 'Refund request sent in Messages.' }
+}
+
+export async function processRefundInThreadAction(input: {
+  paymentId: string
+  recipientId: string
+  listingId?: string
+  decision: 'refunded' | 'confirmed'
+  note?: string
+}): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Unauthorized' }
+
+  const payload = await getPayloadClient()
+  const payment = await payload
+    .findByID({
+      collection: 'payments',
+      id: input.paymentId,
+      user,
+      overrideAccess: false,
+      depth: 0,
+    })
+    .catch(() => null)
+
+  if (!payment) return { ok: false, error: 'Payment record not found.' }
+
+  let refundNote = input.note?.trim() || ''
+  const pmMatch = typeof payment.notes === 'string' ? payment.notes.match(/\[PM_PAY:([^\]]+)\]/) : null
+  const paymongoPaymentId = pmMatch?.[1]
+  if (input.decision === 'refunded' && paymongoPaymentId) {
+    try {
+      const pmRefund = await createPaymongoRefund({
+        paymentId: paymongoPaymentId,
+        amount: Number(payment.amount),
+        reason: 'requested_by_customer',
+        notes: refundNote || 'Approved in Kasafide Messages',
+      })
+      refundNote = refundNote
+        ? `${refundNote} (PayMongo Refund ${pmRefund.id})`
+        : `PayMongo Refund ${pmRefund.id}`
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'PayMongo refund failed.',
+      }
+    }
+  }
+
+  await payload.update({
+    collection: 'payments',
+    id: input.paymentId,
+    user,
+    overrideAccess: false,
+    data: {
+      status: input.decision,
+      ...(refundNote ? { notes: refundNote } : {}),
+    },
+  })
+
+  await payload.create({
+    collection: 'messages',
+    user,
+    overrideAccess: false,
+    data: {
+      sender: user.id,
+      recipient: toRelId(input.recipientId) ?? input.recipientId,
+      ...(input.listingId ? { listing: toRelId(input.listingId) } : {}),
+      messageType: 'text',
+      body:
+        input.decision === 'refunded'
+          ? `✅ Refund approved & processed${refundNote ? `: ${refundNote}` : '.'}`
+          : `❌ Refund request declined${refundNote ? `: ${refundNote}` : '.'}`,
+    },
+  })
+
+  return {
+    ok: true,
+    message: input.decision === 'refunded' ? 'Refund processed.' : 'Refund request declined.',
+  }
+}
+
+export async function submitRefundDisputeInThreadAction(input: {
+  recipientId: string
+  listingId?: string
+  paymentId?: string
+  referenceCode?: string
+  reason: string
+}): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Unauthorized' }
+
+  const reason = input.reason.trim()
+  if (reason.length < 3) {
+    return { ok: false, error: 'Please describe why you are requesting a refund.' }
+  }
+
+  const payload = await getPayloadClient()
+
+  let targetPaymentId = input.paymentId
+  if (!targetPaymentId && input.referenceCode?.trim()) {
+    const found = await payload.find({
+      collection: 'payments',
+      user,
+      overrideAccess: false,
+      depth: 0,
+      limit: 1,
+      where: { referenceCode: { equals: input.referenceCode.trim() } },
+    })
+    if (found.docs[0]) targetPaymentId = String(found.docs[0].id)
+  }
+
+  if (targetPaymentId) {
+    await payload.update({
+      collection: 'payments',
+      id: targetPaymentId,
+      user,
+      overrideAccess: false,
+      data: {
+        status: 'refund_requested',
+        notes: `Refund requested by ${user.fullName || user.email}: ${reason}`,
+      },
+    })
+  }
+
+  const refSuffix = input.referenceCode?.trim() ? ` (Ref: ${input.referenceCode.trim()})` : ''
+  await payload.create({
+    collection: 'messages',
+    user,
+    overrideAccess: false,
+    data: {
+      sender: user.id,
+      recipient: toRelId(input.recipientId) ?? input.recipientId,
+      ...(input.listingId ? { listing: toRelId(input.listingId) } : {}),
+      messageType: 'text',
+      body: `🔄 Refund Requested${refSuffix}: ${reason}`,
+    },
+  })
+
+  // Notify admins so the refund request is visible for fraud/scam review
+  const admins = await payload
+    .find({
+      collection: 'users',
+      overrideAccess: true,
+      depth: 0,
+      limit: 20,
+      where: { role: { in: ['admin', 'superadmin', 'super_duper_admin'] } },
+    })
+    .catch(() => ({ docs: [] }))
+
+  await Promise.all(
+    admins.docs.map((admin) =>
+      payload.create({
+        collection: 'notifications',
+        overrideAccess: true,
+        data: {
+          recipient: admin.id,
+          title: 'New Refund / Dispute Request',
+          body: `${user.fullName || user.email} requested a refund${refSuffix}: ${reason.slice(0, 120)}`,
+          type: 'payment',
+          link: '/module/admin/refunds',
+          unread: true,
+        },
+      }),
+    ),
+  ).catch(() => null)
+
+  return { ok: true, message: 'Refund request submitted and escalated to Admins.' }
+}
+
+export async function adminDecideRefundAction(input: {
+  paymentId: string
+  decision: 'refunded' | 'confirmed'
+  note?: string
+}): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Unauthorized' }
+  const isStaff = ['admin', 'superadmin', 'super_duper_admin'].includes(user.role)
+  if (!isStaff) return { ok: false, error: 'Admin access required.' }
+
+  const payload = await getPayloadClient()
+  const payment = await payload
+    .findByID({ collection: 'payments', id: input.paymentId, overrideAccess: true, depth: 0 })
+    .catch(() => null)
+
+  if (!payment) return { ok: false, error: 'Payment not found.' }
+
+  let refundNote = input.note?.trim() || ''
+  const pmMatch = typeof payment.notes === 'string' ? payment.notes.match(/\[PM_PAY:([^\]]+)\]/) : null
+  const paymongoPaymentId = pmMatch?.[1]
+
+  if (input.decision === 'refunded' && paymongoPaymentId) {
+    try {
+      const pmRefund = await createPaymongoRefund({
+        paymentId: paymongoPaymentId,
+        amount: Number(payment.amount),
+        reason: 'requested_by_customer',
+        notes: refundNote || 'Approved by Kasafide Admin',
+      })
+      refundNote = refundNote
+        ? `${refundNote} (PayMongo Refund ${pmRefund.id})`
+        : `PayMongo Refund ${pmRefund.id}`
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'PayMongo refund failed.',
+      }
+    }
+  }
+
+  await payload.update({
+    collection: 'payments',
+    id: input.paymentId,
+    overrideAccess: true,
+    data: {
+      status: input.decision,
+      notes: refundNote
+        ? `${payment.notes ? `${payment.notes}\n` : ''}[Admin ${user.fullName || user.email}]: ${refundNote}`
+        : payment.notes,
+    },
+  })
+
+  const payerId = extractIdValue(payment.payer)
+  const payeeId = extractIdValue(payment.payee)
+  const msg =
+    input.decision === 'refunded'
+      ? `Your refund for ${payment.referenceCode} has been approved by Kasafide Admin.`
+      : `Your refund request for ${payment.referenceCode} was declined after review.`
+
+  await Promise.all(
+    [payerId, payeeId]
+      .filter((id): id is string | number => id !== undefined)
+      .map((recipient) =>
+        payload.create({
+          collection: 'notifications',
+          overrideAccess: true,
+          data: {
+            recipient,
+            title: input.decision === 'refunded' ? 'Refund Approved' : 'Refund Declined',
+            body: msg,
+            type: 'payment',
+            link: '/module/buyer/payments',
+            unread: true,
+          },
+        }),
+      ),
+  ).catch(() => null)
+
+  return {
+    ok: true,
+    message: input.decision === 'refunded' ? 'Refund approved and recorded.' : 'Refund request declined.',
+  }
 }
 
 export async function createSellerListingAction(input: {

@@ -83,38 +83,40 @@ async function tryExternalAI(
 ): Promise<{ reply: string; needsHuman: boolean } | null> {
   const geminiKey = process.env.GEMINI_API_KEY
   if (geminiKey) {
-    try {
-      const contents = [
-        ...history.slice(-8).map((h) => ({
-          role: h.from === 'me' ? 'user' : 'model',
-          parts: [{ text: h.text }],
-        })),
-        { role: 'user', parts: [{ text: message }] },
-      ]
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-            contents,
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.4 },
-          }),
-        },
-      )
-      if (res.ok) {
-        const data = await res.json()
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text
-        if (rawText) {
-          const parsed = JSON.parse(rawText)
-          if (typeof parsed.reply === 'string') {
-            return { reply: parsed.reply, needsHuman: Boolean(parsed.needsHuman) }
+    const contents = [
+      ...history.slice(-8).map((h) => ({
+        role: h.from === 'me' ? 'user' : 'model',
+        parts: [{ text: h.text }],
+      })),
+      { role: 'user', parts: [{ text: message }] },
+    ]
+    for (const model of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+              contents,
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.4 },
+            }),
+          },
+        )
+        if (res.ok) {
+          const data = await res.json()
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text
+          if (rawText) {
+            const parsed = JSON.parse(rawText)
+            if (typeof parsed.reply === 'string') {
+              return { reply: parsed.reply, needsHuman: Boolean(parsed.needsHuman) }
+            }
           }
         }
+      } catch {
+        // Try next Gemini model or fall through
       }
-    } catch {
-      // Fall through to rule-based fallback
     }
   }
 

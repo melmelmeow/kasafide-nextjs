@@ -58,10 +58,13 @@ export function ForgotPasswordClient() {
           <form
             onSubmit={(e) => {
               e.preventDefault()
+              const hp = (e.currentTarget.elements.namedItem('website_url') as HTMLInputElement | null)?.value
+              if (hp) return
               if (email.includes('@') && !sending) void requestReset()
             }}
             className="space-y-4"
           >
+            <input type="text" name="website_url" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
             <h1 className="text-2xl font-black text-center text-[var(--text)]">Forgot Password?</h1>
             <p className="text-xs sm:text-sm text-center text-[var(--text-muted)]">
               Enter your registered Kasafide email address and we&apos;ll help you regain access.

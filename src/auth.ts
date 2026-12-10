@@ -19,8 +19,14 @@ if (
 
 // Bare Google provider reads AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || process.env.PAYLOAD_SECRET,
   trustHost: true,
-  providers: [Google],
+  providers: [
+    Google({
+      clientId: process.env.AUTH_GOOGLE_ID || process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.AUTH_GOOGLE_SECRET || process.env.GOOGLE_CLIENT_SECRET,
+    }),
+  ],
   session: { strategy: 'jwt', maxAge: SESSION_MAX_AGE },
   cookies: {
     sessionToken: { name: SESSION_COOKIE, options: SESSION_COOKIE_OPTIONS },

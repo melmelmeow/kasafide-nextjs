@@ -4,9 +4,15 @@ import { useEffect, useRef, useState, useTransition } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CalendarDays, CreditCard, Headset, House, Landmark, Reply, Send, Sparkles, Trash2, Wallet, X } from 'lucide-react'
+import { CalendarDays, CreditCard, Headset, House, Landmark, Reply, RotateCcw, Send, Sparkles, Trash2, Wallet, X } from 'lucide-react'
 import { ewalletLogo } from '@/lib/payout-options'
-import { deleteMessageAction, sendMessageAction } from '@/app/actions/kasafide'
+import {
+  deleteMessageAction,
+  processRefundInThreadAction,
+  requestRefundInThreadAction,
+  sendMessageAction,
+  submitRefundDisputeInThreadAction,
+} from '@/app/actions/kasafide'
 import { ChatComposerBar, type ChatAttachmentItem } from './ChatComposer'
 import {
   contactSupportAction,
@@ -44,6 +50,8 @@ export type ThreadView = {
     listingTitle?: string
     /** For payment requests: 'unpaid' or the status of the payment made against it. */
     paymentStatus?: string
+    /** Linked Payment document ID for refund requests/approvals inside Messages. */
+    paymentId?: string
     /** For payment requests addressed to me: where the seller receives money. */
     payTo?: PayToAccounts
     createdAt: string
@@ -104,32 +112,31 @@ export function MessengerWorkspace({
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
-  // Members always see Meowrie and Live Support in their list.
+  // Members see Meowrie (which handles both Gemini AI and live Admin escalation) + direct user threads.
+  // Never show a duplicate "Kasafide Support · Live Agent" entry in the member sidebar.
+  const supportThread = mode === 'member' ? threads.find((t) => t.partnerId === SUPPORT_ID) : undefined
+  const memberVisibleThreads = mode === 'member' ? threads.filter((t) => t.partnerId !== SUPPORT_ID) : threads
   const memberExtraThreads: ThreadView[] = []
   if (mode === 'member') {
-    if (!threads.some((t) => t.partnerId === MEOWRIE_ID)) {
+    if (!memberVisibleThreads.some((t) => t.partnerId === MEOWRIE_ID)) {
       memberExtraThreads.push({
         partnerId: MEOWRIE_ID,
-        partnerName: 'Meowrie · AI Assistant',
+        partnerName: 'Meowrie',
         partnerRole: 'assistant',
         messages: [],
       })
     }
-    if (!threads.some((t) => t.partnerId === SUPPORT_ID)) {
-      memberExtraThreads.push({
-        partnerId: SUPPORT_ID,
-        partnerName: 'Kasafide Support · Live Agent',
-        partnerRole: 'admin',
-        messages: [],
-      })
-    }
   }
-  const allThreads: ThreadView[] = mode === 'member' ? [...threads, ...memberExtraThreads] : threads
+  const allThreads: ThreadView[] = mode === 'member' ? [...memberVisibleThreads, ...memberExtraThreads] : threads
 
   const [selectedId, setSelectedId] = useState<string | null>(allThreads[0]?.partnerId ?? null)
   const [mobileChatOpen, setMobileChatOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [showRequestForm, setShowRequestForm] = useState(false)
+  const [showRefundModal, setShowRefundModal] = useState(false)
+  const [refundPaymentId, setRefundPaymentId] = useState('')
+  const [refundRefCode, setRefundRefCode] = useState('')
+  const [refundReasonInput, setRefundReasonInput] = useState('')
   const [reqAmount, setReqAmount] = useState('')
   const [reqType, setReqType] = useState<PaymentType>('rent')
   const [reqPeriod, setReqPeriod] = useState('')
@@ -137,20 +144,64 @@ export function MessengerWorkspace({
   const [qrGenerating, setQrGenerating] = useState(false)
   const [payingId, setPayingId] = useState<string | null>(null)
   const [replyTo, setReplyTo] = useState<ThreadView['messages'][number] | null>(null)
+  const [meowrieLiveMode, setMeowrieLiveMode] = useState(
+    () => (supportThread?.messages.length ?? 0) > 0,
+  )
+  useEffect(() => {
+    if ((supportThread?.messages.length ?? 0) > 0) {
+      setMeowrieLiveMode(true)
+    }
+  }, [supportThread?.messages.length])
   const [meowrieLines, setMeowrieLines] = useState<MeowrieChatLine[]>([
     {
       id: 'welcome',
       from: 'bot',
-      text: "Meow! Hi, I'm Meowrie — Kasafide's verification & housing assistant for Sta. Maria, Bulacan. Ask me anything or tap a quick topic below!",
+      text: "Meow! Hi, I'm Meowrie — Kasafide's Gemini AI customer service for Sta. Maria, Bulacan. Ask me anything, or escalate to a live Admin/Super Admin anytime!",
     },
   ])
   const [meowrieInput, setMeowrieInput] = useState('')
   const [meowrieLoading, setMeowrieLoading] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
 
+  async function escalateToLiveAdmin(contextQuestion?: string) {
+    setMeowrieLiveMode(true)
+    const msg =
+      contextQuestion?.trim() ||
+      meowrieLines
+        .filter((l) => l.from === 'me')
+        .at(-1)?.text ||
+      'Hi Admin, I would like to speak with a live support agent.'
+    setMeowrieLoading(true)
+    try {
+      await withToast(
+        contactSupportAction({
+          body: `[Escalated from Meowrie AI]\n${msg}`,
+        }),
+        { quiet: true },
+      )
+      router.refresh()
+    } finally {
+      setMeowrieLoading(false)
+    }
+  }
+
   async function askMeowrie(rawQuestion: string) {
     const question = rawQuestion.trim()
     if (!question || meowrieLoading) return
+
+    if (meowrieLiveMode) {
+      setMeowrieInput('')
+      setMeowrieLoading(true)
+      try {
+        const res = await withToast(contactSupportAction({ body: question }), { quiet: true })
+        if (!res.ok) setMeowrieInput(question)
+        router.refresh()
+      } finally {
+        setMeowrieLoading(false)
+      }
+      return
+    }
+
     const userMsg: MeowrieChatLine = { id: `u-${Date.now()}`, from: 'me', text: question }
     setMeowrieLines((prev) => [...prev, userMsg])
     setMeowrieInput('')
@@ -170,7 +221,7 @@ export function MessengerWorkspace({
           ? data.reply.trim()
           : typeof data.answer === 'string' && data.answer.trim()
             ? data.answer.trim()
-            : "Meow! I'm not sure about that one yet. You can tap 'Talk to a live agent' below to message a Kasafide admin directly."
+            : "Meow! I'm not sure about that one yet. You can tap 'Talk to Live Admin' below so an Admin or Super Admin can chat with you right here."
       setMeowrieLines((prev) => [
         ...prev,
         {
@@ -194,6 +245,37 @@ export function MessengerWorkspace({
       setMeowrieLoading(false)
     }
   }
+
+  // Subscribe to real-time updates (SSE + visible-tab fallback) so messages, Meowrie admin replies, and refunds appear live.
+  useEffect(() => {
+    let es: EventSource | null = null
+    try {
+      es = new EventSource('/api/realtime')
+      es.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(ev.data)
+          if (data?.collection === 'messages' || data?.collection === 'payments') {
+            router.refresh()
+          }
+        } catch {
+          // Ignore keepalive or malformed frames
+        }
+      }
+    } catch {
+      // Ignore if EventSource is unavailable
+    }
+
+    const poll = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        router.refresh()
+      }
+    }, 5000)
+
+    return () => {
+      es?.close()
+      clearInterval(poll)
+    }
+  }, [router])
 
   // Open the thread named in ?thread= (links from notifications / Meowrie).
   useEffect(() => {
@@ -269,7 +351,7 @@ export function MessengerWorkspace({
       if (attachQrPh) {
         setQrGenerating(true)
         try {
-          const qrRes = await fetch('/api/xendit/create-qr', {
+          const qrRes = await fetch('/api/paymongo/create-qr', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -287,7 +369,7 @@ export function MessengerWorkspace({
           } else {
             await withToast({
               ok: false,
-              error: qrJson.error || 'Could not generate Xendit QR Ph code.',
+              error: qrJson.error || 'Could not generate PayMongo QR Ph code.',
             })
             return
           }
@@ -380,7 +462,7 @@ export function MessengerWorkspace({
                   }`}
                 >
                   {meowrie ? (
-                    <Image src="/images/meowrie.png" alt="Meowrie" width={44} height={44} className="w-full h-full object-cover" />
+                    <Image src="/assets/img/kasafide-chatbot-avatar.svg" alt="Meowrie" width={44} height={44} className="w-full h-full object-cover" />
                   ) : support ? (
                     <Headset className="w-5 h-5" />
                   ) : (
@@ -390,11 +472,6 @@ export function MessengerWorkspace({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span className="font-extrabold text-sm text-[var(--text)] truncate">{t.partnerName}</span>
-                    {meowrie && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] text-[10px] font-extrabold shrink-0">
-                        AI
-                      </span>
-                    )}
                   </div>
                   {t.listingTitle && (
                     <div className="text-[11px] font-bold text-[var(--primary)] truncate">{t.listingTitle}</div>
@@ -431,11 +508,11 @@ export function MessengerWorkspace({
                   &larr; Back
                 </button>
                 <div className="w-9 h-9 rounded-full overflow-hidden bg-[#2B1B3D] border border-[var(--primary)]/30 shrink-0">
-                  <Image src="/images/meowrie.png" alt="Meowrie" width={36} height={36} className="w-full h-full object-cover" />
+                  <Image src="/assets/img/kasafide-chatbot-avatar.svg" alt="Meowrie" width={36} height={36} className="w-full h-full object-cover" />
                 </div>
                 <div className="min-w-0">
                   <div className="font-extrabold text-sm text-[var(--text)] truncate flex items-center gap-1.5">
-                    <span>Meowrie · AI Assistant</span>
+                    <span>Meowrie</span>
                     <Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)] truncate">
@@ -446,10 +523,16 @@ export function MessengerWorkspace({
 
               <button
                 type="button"
-                onClick={() => setSelectedId(SUPPORT_ID)}
+                onClick={() => {
+                  if (meowrieLiveMode) {
+                    setMeowrieLiveMode(false)
+                  } else {
+                    void escalateToLiveAdmin()
+                  }
+                }}
                 className="px-3 py-1.5 rounded-xl bg-[#FF8A65]/18 text-[#FF8A65] hover:bg-[#FF8A65]/28 text-xs font-extrabold cursor-pointer shrink-0 transition"
               >
-                Talk to Live Agent
+                {meowrieLiveMode ? 'Switch to Meowrie AI' : 'Talk to Live Admin'}
               </button>
             </div>
 
@@ -461,7 +544,7 @@ export function MessengerWorkspace({
                 >
                   {line.from === 'bot' && (
                     <div className="w-7 h-7 rounded-full overflow-hidden bg-[#2B1B3D] shrink-0 mb-0.5">
-                      <Image src="/images/meowrie.png" alt="Meowrie" width={28} height={28} className="w-full h-full object-cover" />
+                      <Image src="/assets/img/kasafide-chatbot-avatar.svg" alt="Meowrie" width={28} height={28} className="w-full h-full object-cover" />
                     </div>
                   )}
                   <div className="max-w-[82%] space-y-2">
@@ -474,24 +557,60 @@ export function MessengerWorkspace({
                     >
                       {line.text}
                     </div>
-                    {line.offerAgent && (
+                    {line.offerAgent && !meowrieLiveMode && (
                       <button
                         type="button"
-                        onClick={() => setSelectedId(SUPPORT_ID)}
+                        onClick={() => void escalateToLiveAdmin()}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FF8A65] text-[#2B1B3D] text-xs font-extrabold cursor-pointer hover:brightness-105"
                       >
                         <Headset className="w-3.5 h-3.5" />
-                        <span>Talk to a live agent</span>
+                        <span>Connect to Live Admin (here)</span>
                       </button>
                     )}
                   </div>
                 </div>
               ))}
 
+              {supportThread && supportThread.messages.length > 0 && (
+                <div className="pt-2 space-y-3 border-t border-[var(--border)]/60">
+                  <div className="text-center text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--primary)]">
+                    Live Admin / Super Admin Support Connected
+                  </div>
+                  {supportThread.messages.map((sm) => (
+                    <div
+                      key={sm.id}
+                      className={`flex items-end gap-2 ${sm.fromMe ? 'justify-end' : 'justify-start'}`}
+                    >
+                      {!sm.fromMe && (
+                        <div className="w-7 h-7 rounded-full bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center shrink-0 mb-0.5">
+                          <Headset className="w-3.5 h-3.5" />
+                        </div>
+                      )}
+                      <div className="max-w-[82%] space-y-1">
+                        {!sm.fromMe && (
+                          <div className="text-[10.5px] font-extrabold text-[var(--primary)] px-1">
+                            {sm.senderName || 'Kasafide Admin'}
+                          </div>
+                        )}
+                        <div
+                          className={`rounded-2xl p-3.5 text-sm whitespace-pre-wrap break-words ${
+                            sm.fromMe
+                              ? 'bg-[var(--primary)] text-[var(--on-primary)] font-medium'
+                              : 'bg-[var(--surface-soft)] text-[var(--text)] border border-[var(--primary)]/25'
+                          }`}
+                        >
+                          {sm.body}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {meowrieLoading && (
                 <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
                   <div className="w-7 h-7 rounded-full overflow-hidden bg-[#2B1B3D] shrink-0">
-                    <Image src="/images/meowrie.png" alt="Meowrie" width={28} height={28} className="w-full h-full object-cover" />
+                    <Image src="/assets/img/kasafide-chatbot-avatar.svg" alt="Meowrie" width={28} height={28} className="w-full h-full object-cover" />
                   </div>
                   <div className="rounded-2xl px-3.5 py-2.5 bg-[var(--surface-soft)] font-semibold">
                     Meowrie is typing…
@@ -525,9 +644,16 @@ export function MessengerWorkspace({
             >
               <input
                 type="text"
+                required
+                minLength={1}
+                maxLength={1000}
                 value={meowrieInput}
                 onChange={(e) => setMeowrieInput(e.target.value)}
-                placeholder="Ask Meowrie anything about Kasafide…"
+                placeholder={
+                  meowrieLiveMode
+                    ? 'Message Kasafide Admin / Super Admin…'
+                    : 'Ask Meowrie anything about Kasafide…'
+                }
                 disabled={meowrieLoading}
                 className="flex-1 px-4 py-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
               />
@@ -566,9 +692,9 @@ export function MessengerWorkspace({
                 </div>
               </div>
 
-              {canRequestPayment && !isSupportThread && (
+              {!isSupportThread && (
                 <div className="flex items-center gap-2 shrink-0">
-                  {activeThread.partnerRole === 'buyer' && (
+                  {canRequestPayment && activeThread.partnerRole === 'buyer' && (
                     <Link
                       href={`/module/seller/buyer-profile/${encodeURIComponent(activeThread.partnerId)}`}
                       className="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs font-extrabold text-[var(--text)] hover:border-[var(--primary)] transition"
@@ -578,15 +704,128 @@ export function MessengerWorkspace({
                   )}
                   <button
                     type="button"
-                    data-tour="request-payment"
-                    onClick={() => setShowRequestForm((v) => !v)}
-                    className="px-3 py-1.5 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] text-xs font-extrabold cursor-pointer"
+                    onClick={() => {
+                      const firstPay = activeThread.messages.find((m) => m.paymentId)
+                      setRefundPaymentId(firstPay?.paymentId || '')
+                      setRefundRefCode('')
+                      setRefundReasonInput('')
+                      setShowRefundModal(true)
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs font-extrabold text-[var(--text)] hover:border-[var(--primary)] transition cursor-pointer"
                   >
-                    + Request Payment
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Request Refund</span>
                   </button>
+                  {canRequestPayment && (
+                    <button
+                      type="button"
+                      data-tour="request-payment"
+                      onClick={() => setShowRequestForm((v) => !v)}
+                      className="px-3 py-1.5 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] text-xs font-extrabold cursor-pointer"
+                    >
+                      + Request Payment
+                    </button>
+                  )}
                 </div>
               )}
             </div>
+
+            <Dialog open={showRefundModal && !isSupportThread} onOpenChange={setShowRefundModal}>
+              <DialogContent className="sm:max-w-md rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">
+                <DialogHeader>
+                  <DialogTitle className="text-lg font-black text-[var(--text)] flex items-center gap-2">
+                    <RotateCcw className="w-5 h-5 text-[var(--primary)]" />
+                    Request Refund
+                  </DialogTitle>
+                  <DialogDescription className="text-xs text-[var(--text-muted)]">
+                    Submit a refund request to {activeThread.partnerName}. Kasafide Admins are notified and can review this chat to prevent fraud.
+                  </DialogDescription>
+                </DialogHeader>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    startTransition(async () => {
+                      const res = await withToast(
+                        submitRefundDisputeInThreadAction({
+                          recipientId: activeThread.partnerId,
+                          listingId: activeThread.listingId,
+                          paymentId: refundPaymentId || undefined,
+                          referenceCode: refundRefCode || undefined,
+                          reason: refundReasonInput,
+                        }),
+                      )
+                      if (res.ok) {
+                        setShowRefundModal(false)
+                        setRefundReasonInput('')
+                        setRefundRefCode('')
+                        router.refresh()
+                      }
+                    })
+                  }}
+                  className="space-y-3 pt-2"
+                >
+                  {activeThread.messages.some((m) => m.paymentId) && (
+                    <div>
+                      <label className="block text-xs font-bold mb-1">Select Payment (optional)</label>
+                      <select
+                        value={refundPaymentId}
+                        onChange={(e) => setRefundPaymentId(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                      >
+                        <option value="">-- Enter reference code manually --</option>
+                        {activeThread.messages
+                          .filter((m) => m.paymentId)
+                          .map((m) => (
+                            <option key={m.paymentId} value={m.paymentId}>
+                              {peso(Number(m.requestedAmount) || 0)} · {m.paymentStatus} ({m.listingTitle || 'Payment'})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  )}
+                  {!refundPaymentId && (
+                    <div>
+                      <label className="block text-xs font-bold mb-1">Payment Reference Code (if any)</label>
+                      <input
+                        type="text"
+                        value={refundRefCode}
+                        onChange={(e) => setRefundRefCode(e.target.value)}
+                        placeholder="e.g. KF-PM-... or KF-QR-..."
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                      />
+                    </div>
+                  )}
+                  <div>
+                    <label className="block text-xs font-bold mb-1">Reason for Refund</label>
+                    <textarea
+                      required
+                      minLength={3}
+                      rows={3}
+                      value={refundReasonInput}
+                      onChange={(e) => setRefundReasonInput(e.target.value)}
+                      placeholder="Explain why you are requesting a refund…"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowRefundModal(false)}
+                      className="px-4 py-2 rounded-xl border border-[var(--border)] text-xs font-bold cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isPending || refundReasonInput.trim().length < 3}
+                      className="px-5 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                    >
+                      {isPending ? 'Submitting…' : 'Submit Refund Request'}
+                    </button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
 
             <Dialog open={showRequestForm && !isSupportThread} onOpenChange={setShowRequestForm}>
               <DialogContent className="sm:max-w-md rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">
@@ -722,7 +961,13 @@ export function MessengerWorkspace({
                     )}
 
                     {m.messageType === 'payment_request' ? (
-                      <PaymentCard m={m} onPay={() => setPayingId(m.id)} />
+                      <PaymentCard
+                        m={m}
+                        partnerId={activeThread.partnerId}
+                        listingId={activeThread.listingId}
+                        onPay={() => setPayingId(m.id)}
+                        onUpdated={() => router.refresh()}
+                      />
                     ) : (
                       <div className="max-w-[82%]">
                         {m.senderName && (
@@ -833,9 +1078,28 @@ function parseQrPhFromPeriod(raw?: string): { cleanPeriod: string; qrString: str
   }
 }
 
-function PaymentCard({ m, onPay }: { m: ThreadView['messages'][number]; onPay: () => void }) {
+function PaymentCard({
+  m,
+  partnerId,
+  listingId,
+  onPay,
+  onUpdated,
+}: {
+  m: ThreadView['messages'][number]
+  partnerId: string
+  listingId?: string
+  onPay: () => void
+  onUpdated: () => void
+}) {
+  const [refundOpen, setRefundOpen] = useState(false)
+  const [refundReason, setRefundReason] = useState('')
+  const [pending, startRefundTransition] = useTransition()
   const chip = statusChip(m.paymentStatus, m.fromMe)
   const canPay = !m.fromMe && (m.paymentStatus === 'unpaid' || m.paymentStatus === 'rejected')
+  const canRequestRefund =
+    Boolean(m.paymentId) &&
+    (m.paymentStatus === 'confirmed' || m.paymentStatus === 'pending_verification')
+  const canProcessRefund = Boolean(m.paymentId) && m.fromMe && m.paymentStatus === 'refund_requested'
   const type = (m.requestedPaymentType || 'rent') as PaymentType
   const { cleanPeriod, qrString, refId } = parseQrPhFromPeriod(m.requestedPeriodLabel)
   return (
@@ -854,12 +1118,16 @@ function PaymentCard({ m, onPay }: { m: ThreadView['messages'][number]; onPay: (
           {qrString && (
             <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-center space-y-1.5">
               <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--primary)]">
-                QR Ph (Xendit)
+                QR Ph (PayMongo)
               </div>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrString)}`}
-                alt="Xendit QR Ph Payment Code"
+                src={
+                  qrString.startsWith('data:image/')
+                    ? qrString
+                    : `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrString)}`
+                }
+                alt="PayMongo QR Ph Payment Code"
                 className="w-36 h-36 mx-auto rounded-lg bg-white p-1.5"
               />
               {refId && (
@@ -880,6 +1148,106 @@ function PaymentCard({ m, onPay }: { m: ThreadView['messages'][number]; onPay: (
             >
               Pay now
             </button>
+          )}
+          {canRequestRefund && !refundOpen && (
+            <button
+              type="button"
+              onClick={() => setRefundOpen(true)}
+              className="w-full py-2 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] text-[var(--text)] font-bold text-xs cursor-pointer hover:border-[var(--primary)]"
+            >
+              Request Refund
+            </button>
+          )}
+          {canRequestRefund && refundOpen && (
+            <div className="space-y-2 pt-1">
+              <input
+                type="text"
+                value={refundReason}
+                onChange={(e) => setRefundReason(e.target.value)}
+                placeholder="Reason for refund…"
+                className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-xs"
+              />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRefundOpen(false)}
+                  className="flex-1 py-1.5 rounded-lg border border-[var(--border)] text-xs font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={pending || refundReason.trim().length < 3}
+                  onClick={() => {
+                    if (!m.paymentId) return
+                    startRefundTransition(async () => {
+                      const res = await withToast(
+                        requestRefundInThreadAction({
+                          paymentId: m.paymentId!,
+                          recipientId: partnerId,
+                          listingId,
+                          reason: refundReason,
+                        }),
+                      )
+                      if (res.ok) {
+                        setRefundOpen(false)
+                        setRefundReason('')
+                        onUpdated()
+                      }
+                    })
+                  }}
+                  className="flex-1 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                >
+                  {pending ? 'Sending…' : 'Send Request'}
+                </button>
+              </div>
+            </div>
+          )}
+          {canProcessRefund && (
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  if (!m.paymentId) return
+                  startRefundTransition(async () => {
+                    const res = await withToast(
+                      processRefundInThreadAction({
+                        paymentId: m.paymentId!,
+                        recipientId: partnerId,
+                        listingId,
+                        decision: 'refunded',
+                      }),
+                    )
+                    if (res.ok) onUpdated()
+                  })
+                }}
+                className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
+              >
+                {pending ? 'Processing…' : 'Approve Refund'}
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  if (!m.paymentId) return
+                  startRefundTransition(async () => {
+                    const res = await withToast(
+                      processRefundInThreadAction({
+                        paymentId: m.paymentId!,
+                        recipientId: partnerId,
+                        listingId,
+                        decision: 'confirmed',
+                      }),
+                    )
+                    if (res.ok) onUpdated()
+                  })
+                }}
+                className="flex-1 py-2 rounded-xl border border-[var(--border)] text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                Decline
+              </button>
+            </div>
           )}
         </div>
       </div>

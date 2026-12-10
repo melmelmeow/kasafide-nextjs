@@ -192,11 +192,13 @@ export function VerticalPropertyCarousel({
           --vc-text-primary: var(--text);
           --vc-text-secondary: var(--text-soft);
           --vc-text-muted: var(--text-muted);
+          --vc-accent: var(--primary);
         }
         [data-theme="light"] .kf-vc-card {
-          --vc-text-primary: var(--k-plum, #2B1B3D);
-          --vc-text-secondary: rgb(var(--k-plum-rgb, 43 27 61) / 0.84);
-          --vc-text-muted: rgb(var(--k-plum-rgb, 43 27 61) / 0.72);
+          --vc-text-primary: #2B1B3D;
+          --vc-text-secondary: #2B1B3D;
+          --vc-text-muted: #4A3B5E;
+          --vc-accent: #5B3A8E;
         }
       `}</style>
 
@@ -401,7 +403,7 @@ export function VerticalPropertyCarousel({
                         style={{
                           fontSize: isCardHovered ? "18px" : "16px",
                           fontWeight: 800,
-                          color: "var(--primary)",
+                          color: "var(--vc-accent)",
                           flexShrink: 0,
                           whiteSpace: "nowrap",
                         }}
@@ -466,7 +468,7 @@ export function VerticalPropertyCarousel({
                           flexShrink: 0,
                           whiteSpace: "nowrap",
                           fontWeight: 700,
-                          color: "var(--primary)",
+                          color: "var(--vc-accent)",
                         }}
                       >
                         {isCardHovered ? "View property ->" : "Inspect ->"}

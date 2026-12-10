@@ -4,6 +4,7 @@ import { Plus_Jakarta_Sans } from "next/font/google"
 import Script from "next/script"
 import { StarsBackground } from "@/components/kasafide/StarsBackground"
 import { SystemTheme } from "@/components/kasafide/SystemTheme"
+import { AnalyticsAndConsent } from "@/components/kasafide/AnalyticsAndConsent"
 import { THEME_INIT_SCRIPT } from "@/lib/theme-script"
 import "./styles.css"
 
@@ -75,6 +76,7 @@ export default function RootLayout({
           {children}
         </div>
         <SystemTheme />
+        <AnalyticsAndConsent />
       </body>
     </html>
   )

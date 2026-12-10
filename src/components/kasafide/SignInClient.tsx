@@ -132,6 +132,7 @@ export function SignInClient() {
         )}
 
         <form onSubmit={submitCredentials} className="space-y-4">
+          <input type="text" name="website_url" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
           <div>
             <Label htmlFor="signin-email" className="block mb-1.5">Email</Label>
             <Input

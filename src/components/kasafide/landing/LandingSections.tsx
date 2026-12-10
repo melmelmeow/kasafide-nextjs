@@ -68,9 +68,9 @@ function onEnter(open: () => void) {
 // ── Data ───────────────────────────────────────────────────────────────────────
 
 const categories = [
-  { name: 'Houses', type: 'house', fallbacks: ['/assets/img/types/house.jpg', '/assets/img/house_image.jpg'] },
-  { name: 'Apartments', type: 'apartment', fallbacks: ['/assets/img/types/apartment.jpg'] },
-  { name: 'Lots & Land', type: 'lot', fallbacks: ['/assets/img/types/lot.jpg'] },
+  { name: 'Houses', type: 'house', fallbacks: ['/assets/img/house_image.jpg'] },
+  { name: 'Apartments', type: 'apartment', fallbacks: ['/assets/img/house_image.jpg'] },
+  { name: 'Lots & Land', type: 'lot', fallbacks: ['/assets/img/house_image.jpg'] },
 ]
 
 const steps = [

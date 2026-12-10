@@ -30,6 +30,7 @@ export function PaymentDialog({
   const [method, setMethod] = useState<'qrph' | 'invoice'>('qrph')
   const [loading, setLoading] = useState(false)
   const [qrString, setQrString] = useState<string | null>(null)
+  const [qrImageUrl, setQrImageUrl] = useState<string | null>(null)
   const [refCode, setRefCode] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
@@ -38,7 +39,7 @@ export function PaymentDialog({
       setLoading(true)
       setErrorMsg(null)
 
-      const res = await fetch('/api/xendit/create-qr', {
+      const res = await fetch('/api/paymongo/create-qr', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ listingId, amount }),
@@ -47,7 +48,8 @@ export function PaymentDialog({
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to generate QR Ph')
 
-      setQrString(data.qrString)
+      setQrImageUrl(data.qrImageUrl || null)
+      setQrString(data.qrString || data.qrImageUrl || null)
       setRefCode(data.referenceId)
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'QR Generation failed')
@@ -61,7 +63,7 @@ export function PaymentDialog({
       setLoading(true)
       setErrorMsg(null)
 
-      const res = await fetch('/api/xendit/create-invoice', {
+      const res = await fetch('/api/paymongo/create-checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -72,10 +74,10 @@ export function PaymentDialog({
       })
 
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to create invoice')
+      if (!res.ok) throw new Error(data.error || 'Failed to create PayMongo checkout')
 
-      if (data.invoiceUrl) {
-        window.location.href = data.invoiceUrl
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Checkout initialization failed')
@@ -112,7 +114,7 @@ export function PaymentDialog({
             </Badge>
           </div>
           <DialogDescription className="text-xs text-[var(--text-muted)]">
-            Powered by Xendit Philippines • Zero processing fee for renters
+            Powered by PayMongo Philippines • Zero processing fee for renters
           </DialogDescription>
         </DialogHeader>
 
@@ -169,11 +171,13 @@ export function PaymentDialog({
             ) : qrString ? (
               <>
                 <div className="p-3 bg-white rounded-2xl shadow-md border-2 border-[var(--border)]">
-                  {/* Render standard QR Code */}
                   <img
-                    src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=4&data=${encodeURIComponent(
-                      qrString
-                    )}`}
+                    src={
+                      qrImageUrl ||
+                      `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=4&data=${encodeURIComponent(
+                        qrString
+                      )}`
+                    }
                     alt="QR Ph Payment"
                     className="w-48 h-48 rounded-lg"
                   />
@@ -201,7 +205,7 @@ export function PaymentDialog({
         ) : (
           <div className="flex flex-col py-3 space-y-4">
             <div className="text-xs text-[var(--text-muted)] space-y-2">
-              <p>You will be redirected to Xendit's secure payment portal where you can pay using:</p>
+              <p>You will be redirected to PayMongo&apos;s secure payment portal where you can pay using:</p>
               <div className="flex flex-wrap gap-2 pt-1">
                 <Badge variant="secondary">GCash</Badge>
                 <Badge variant="secondary">Maya</Badge>

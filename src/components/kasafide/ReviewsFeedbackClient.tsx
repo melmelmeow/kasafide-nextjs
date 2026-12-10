@@ -305,6 +305,7 @@ export function ReviewsFeedbackClient({
                 Property
               </label>
               <select
+                required
                 value={selectedListing?.id || ''}
                 onChange={(e) => setSelectedListingId(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--border)] text-sm font-semibold text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
@@ -357,6 +358,9 @@ export function ReviewsFeedbackClient({
               Your Feedback
             </label>
             <textarea
+              required
+              minLength={5}
+              maxLength={1000}
               rows={3}
               value={comment}
               onChange={(e) => setComment(e.target.value)}

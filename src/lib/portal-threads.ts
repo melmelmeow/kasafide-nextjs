@@ -22,9 +22,9 @@ function payToOf(u: User | null): PayToAccounts {
   }
 }
 
-/** Latest status of the payment made against each request message. */
+/** Latest status + payment ID of the payment made against each request message. */
 async function paymentStatusByRequest(messageIds: string[]) {
-  const map = new Map<string, Payment['status']>()
+  const map = new Map<string, { status: Payment['status']; paymentId: string }>()
   if (messageIds.length === 0) return map
   const payload = await getPayloadClient()
   const res = await payload.find({
@@ -36,7 +36,9 @@ async function paymentStatusByRequest(messageIds: string[]) {
     where: { requestMessage: { in: messageIds } },
   })
   for (const p of res.docs as Payment[]) {
-    if (p.requestMessage) map.set(idOf(p.requestMessage), p.status)
+    if (p.requestMessage) {
+      map.set(idOf(p.requestMessage), { status: p.status, paymentId: String(p.id) })
+    }
   }
   return map
 }
@@ -105,7 +107,8 @@ export async function buildThreadsForUser(rawUser: User): Promise<ThreadView[]> 
       requestedPaymentType: m.requestedPaymentType || null,
       requestedPeriodLabel: m.requestedPeriodLabel || '',
       listingTitle: listingObj?.title,
-      paymentStatus: isRequest ? statusByRequest.get(String(m.id)) || 'unpaid' : undefined,
+      paymentStatus: isRequest ? statusByRequest.get(String(m.id))?.status || 'unpaid' : undefined,
+      paymentId: isRequest ? statusByRequest.get(String(m.id))?.paymentId : undefined,
       // Only the person asked to pay gets the seller's account details.
       payTo: isRequest && !fromMe ? payToOf(senderObj) : undefined,
       createdAt: m.createdAt,

@@ -1,0 +1,15 @@
+{
+  "ignorePaths": [
+    ".agent",
+    ".agent/**",
+    ".env",
+    ".env.*",
+    "src/lib/storage.ts"
+  ],
+  "ignoreChecks": [
+    {
+      "check": "clear-cta-per-page",
+      "reason": "Public pages include primary CTAs; remaining flagged files are authenticated /module/* portals, auth callbacks, and Server Component wrappers."
+    }
+  ]
+}

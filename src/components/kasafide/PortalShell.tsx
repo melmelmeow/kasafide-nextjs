@@ -178,6 +178,7 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
         { id: 'listings', label: 'Listings Management', shortLabel: 'Listings', href: '/module/admin/listings', icon: 'home' },
         { id: 'users', label: 'Users', shortLabel: 'Users', href: '/module/admin/users', icon: 'users' },
         { id: 'support', label: 'Live Support', shortLabel: 'Support', href: '/module/admin/support', icon: 'headset' },
+        { id: 'refunds', label: 'Refund Disputes', shortLabel: 'Refunds', href: '/module/admin/refunds', icon: 'wallet' },
         { id: 'payments', label: 'Payments', shortLabel: 'Pay', href: '/module/admin/payments', icon: 'wallet' },
         { id: 'reports', label: 'Reports', shortLabel: 'Reports', href: '/module/admin/reports', icon: 'flag' },
         { id: 'analytics', label: 'Analytics', shortLabel: 'Stats', href: '/module/admin/analytics', icon: 'chart' },
@@ -199,6 +200,7 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
         { id: 'audit-trail', label: 'Audit Trail', shortLabel: 'Audit', href: '/module/super-admin/audit-trail', icon: 'flag' },
         { id: 'reports', label: 'System Reports', shortLabel: 'Reports', href: '/module/super-admin/reports', icon: 'chart' },
         { id: 'support', label: 'Live Support', shortLabel: 'Support', href: '/module/super-admin/support', icon: 'headset' },
+        { id: 'refunds', label: 'Refund Disputes', shortLabel: 'Refunds', href: '/module/super-admin/refunds', icon: 'wallet' },
       ],
       secondary: [
         { label: 'Admin Hub · Dashboard', href: '/module/admin' },

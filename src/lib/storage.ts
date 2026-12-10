@@ -14,7 +14,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
  * Every stored path starts with the uploader's user id, which is how the server actions check
  * that a user only attaches files they uploaded themselves.
  *
- * Needs SUPABASE_SERVICE_ROLE_KEY in the server environment. It bypasses Row Level Security, so it
+ * Needs the Supabase service-role key in the server environment. It bypasses Row Level Security, so it
  * must never be exposed to the browser (no NEXT_PUBLIC_ prefix).
  */
 

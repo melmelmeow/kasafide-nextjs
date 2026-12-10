@@ -12,10 +12,16 @@ import {
   Eye,
   Home,
   Maximize2,
+  Pencil,
+  RotateCcw,
   Trash2,
   UserCheck,
+  X,
 } from 'lucide-react'
-import { sellerUpdateListingAvailabilityAction } from '@/app/actions/kasafide'
+import {
+  sellerUpdateListingAvailabilityAction,
+  sellerUpdateListingDetailsAction,
+} from '@/app/actions/kasafide'
 import {
   DEFAULT_PROPERTY_FILTERS,
   PropertyFiltersBar,
@@ -31,6 +37,54 @@ export function SellerListingsClient({ listings }: { listings: ListingCardView[]
   const [tab, setTab] = useState<'all' | 'approved' | 'pending' | 'closed'>('all')
   const [filters, setFilters] = useState<PropertyFilterState>(DEFAULT_PROPERTY_FILTERS)
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [editing, setEditing] = useState<ListingCardView | null>(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [editPrice, setEditPrice] = useState('')
+  const [editAddress, setEditAddress] = useState('')
+  const [editBeds, setEditBeds] = useState('0')
+  const [editBaths, setEditBaths] = useState('0')
+  const [editTotalUnits, setEditTotalUnits] = useState('1')
+  const [editAvailableUnits, setEditAvailableUnits] = useState('1')
+  const [editDescription, setEditDescription] = useState('')
+  const [editReopen, setEditReopen] = useState(false)
+
+  function openEditModal(item: ListingCardView) {
+    setEditing(item)
+    setEditTitle(item.title)
+    setEditPrice(String(item.price))
+    setEditAddress(item.address)
+    setEditBeds(String(item.bedrooms))
+    setEditBaths(String(item.bathrooms))
+    setEditTotalUnits(String(item.totalUnits))
+    setEditAvailableUnits(String(item.status === 'closed' ? Math.max(1, item.availableUnits) : item.availableUnits))
+    setEditDescription(item.description || '')
+    setEditReopen(item.status === 'closed')
+  }
+
+  function submitEdit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editing) return
+    startTransition(async () => {
+      const res = await withToast(
+        sellerUpdateListingDetailsAction({
+          listingId: editing.id,
+          title: editTitle,
+          price: Number(editPrice),
+          address: editAddress,
+          bedrooms: Number(editBeds),
+          bathrooms: Number(editBaths),
+          totalUnits: Number(editTotalUnits),
+          availableUnits: Number(editAvailableUnits),
+          description: editDescription,
+          reopenListing: editReopen,
+        }),
+      )
+      if (res.ok) {
+        setEditing(null)
+        router.refresh()
+      }
+    })
+  }
 
   const barangays = useMemo(() => {
     const map = new Map<string, { id: string; name: string; slug: string }>()
@@ -283,6 +337,15 @@ export function SellerListingsClient({ listings }: { listings: ListingCardView[]
                       </button>
                     )}
 
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(item)}
+                      className="inline-flex items-center gap-1.5 font-bold text-[var(--text)] hover:text-[var(--primary)] transition cursor-pointer"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>Edit</span>
+                    </button>
+
                     <Link
                       href={detailHref}
                       className="inline-flex items-center gap-1.5 font-bold text-[var(--text)] hover:text-[var(--primary)] transition"
@@ -291,7 +354,35 @@ export function SellerListingsClient({ listings }: { listings: ListingCardView[]
                       <span>Preview</span>
                     </Link>
 
-                    {item.status !== 'closed' && (
+                    {item.status === 'closed' ? (
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => {
+                          startTransition(async () => {
+                            await withToast(
+                              sellerUpdateListingDetailsAction({
+                                listingId: item.id,
+                                title: item.title,
+                                price: item.price,
+                                address: item.address,
+                                bedrooms: item.bedrooms,
+                                bathrooms: item.bathrooms,
+                                totalUnits: item.totalUnits,
+                                availableUnits: Math.max(1, item.availableUnits || 1),
+                                description: item.description,
+                                reopenListing: true,
+                              }),
+                            )
+                            router.refresh()
+                          })
+                        }}
+                        className="inline-flex items-center gap-1.5 font-bold text-emerald-500 hover:opacity-80 transition cursor-pointer disabled:opacity-50"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>Reopen Listing</span>
+                      </button>
+                    ) : (
                       <button
                         type="button"
                         disabled={isPending}
@@ -327,6 +418,147 @@ export function SellerListingsClient({ listings }: { listings: ListingCardView[]
           >
             + Post a Property
           </Link>
+        </div>
+      )}
+
+      {editing && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={() => setEditing(null)}
+        >
+          <form
+            onSubmit={submitEdit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-black text-[var(--text)]">Edit Property Details</h2>
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                aria-label="Close edit modal"
+                className="p-1.5 rounded-lg hover:bg-[var(--surface-soft)] text-[var(--text-muted)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold mb-1">Property Title</label>
+              <input
+                type="text"
+                required
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold mb-1">Price (₱)</label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={editPrice}
+                  onChange={(e) => setEditPrice(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Address / Street</label>
+                <input
+                  type="text"
+                  required
+                  value={editAddress}
+                  onChange={(e) => setEditAddress(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-3">
+              <div>
+                <label className="block text-xs font-bold mb-1">Beds</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editBeds}
+                  onChange={(e) => setEditBeds(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Baths</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editBaths}
+                  onChange={(e) => setEditBaths(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Total Units</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={editTotalUnits}
+                  onChange={(e) => setEditTotalUnits(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Available</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editAvailableUnits}
+                  onChange={(e) => setEditAvailableUnits(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold mb-1">Description</label>
+              <textarea
+                rows={3}
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+              />
+            </div>
+
+            {editing.status === 'closed' && (
+              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-bold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editReopen}
+                  onChange={(e) => setEditReopen(e.target.checked)}
+                />
+                <span>Reopen listing (renter contract ended — make live in Browse again)</span>
+              </label>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className="px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="px-5 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer disabled:opacity-50"
+              >
+                {isPending ? 'Saving…' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
