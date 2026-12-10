@@ -2,6 +2,7 @@ import { getPayloadClient } from '@/lib/payload'
 import { formatPeso } from '@/lib/kasafide-data'
 import { requirePortalUser } from '@/lib/portal-guard'
 import { PortalShell } from '@/components/kasafide/PortalShell'
+import { AdminReleaseControl } from './AdminReleaseControl'
 import type { Listing, Payment, User } from '@/payload-types'
 
 export default async function AdminPaymentsPage() {
@@ -46,7 +47,10 @@ export default async function AdminPaymentsPage() {
               <th className="py-3.5 px-5">Property</th>
               <th className="py-3.5 px-5">Method</th>
               <th className="py-3.5 px-5">Amount</th>
+              <th className="py-3.5 px-5">Kasafide 10%</th>
+              <th className="py-3.5 px-5">Seller Net</th>
               <th className="py-3.5 px-5">Status</th>
+              <th className="py-3.5 px-5">Release to Seller</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border)]/50">
@@ -75,10 +79,28 @@ export default async function AdminPaymentsPage() {
                   <td data-label="Amount" className="py-3.5 px-5 font-black">
                     {formatPeso(p.amount)}
                   </td>
+                  <td data-label="Kasafide 10%" className="py-3.5 px-5 text-xs font-bold text-[var(--primary)]">
+                    {formatPeso(Number(p.platformFeeAmount) || Number(p.amount) * 0.1)}
+                  </td>
+                  <td data-label="Seller Net" className="py-3.5 px-5 text-xs font-bold">
+                    {formatPeso(Number(p.sellerNetAmount) || Number(p.amount) * 0.9)}
+                  </td>
                   <td data-label="Status" className="py-3.5 px-5">
                     <span className="px-2.5 py-1 rounded-full bg-[var(--surface-soft)] text-xs font-extrabold capitalize">
                       {p.status.replace('_', ' ')}
                     </span>
+                    {p.releasedAt && (
+                      <div className="text-[10px] text-[var(--text-muted)] mt-1">
+                        Released {new Date(p.releasedAt).toLocaleDateString()} · {p.payoutReference || ''}
+                      </div>
+                    )}
+                  </td>
+                  <td data-label="Release" className="py-3.5 px-5">
+                    {p.status === 'confirmed' ? (
+                      <AdminReleaseControl paymentId={String(p.id)} released={Boolean(p.releasedAt)} />
+                    ) : (
+                      <span className="text-[11px] text-[var(--text-muted)]">After verification</span>
+                    )}
                   </td>
                 </tr>
               )

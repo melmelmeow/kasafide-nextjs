@@ -1,6 +1,6 @@
 # Kasafide — Real Estate Marketplace Platform
 
-Kasafide is a verified real estate and property rental marketplace tailored for Santa Maria, Bulacan, Philippines. It features localized barangay-level property mapping, multi-role portal management (Buyer, Seller, Admin, Super Admin), direct messaging, viewing requests, and payment processing via Xendit.
+Kasafide is a verified real estate and property rental marketplace tailored for Santa Maria, Bulacan, Philippines. It features localized barangay-level property mapping, multi-role portal management (Buyer, Seller, Admin, Super Admin), direct messaging, viewing requests, and payment processing via PayMongo.
 
 ---
 
@@ -12,7 +12,7 @@ Kasafide is a verified real estate and property rental marketplace tailored for 
 * **Database:** PostgreSQL (Self-hosted via Supabase / Postgres connection pooler)
 * **Styling:** [Tailwind CSS v4](https://tailwindcss.com/) with PostCSS & Radix UI primitives
 * **Authentication:** NextAuth / Payload JWT session cookie / Supabase client integration
-* **Payments:** [Xendit](https://www.xendit.co/) (Invoices, QR code payments, Webhook callbacks)
+* **Payments:** [PayMongo](https://www.paymongo.com/) (Checkout Sessions, QR Ph, signed webhooks)
 * **Icons & UI:** Lucide React icons, Monaco editor, Radix Dialog / Label / Slot
 
 ### Key Configuration Files
@@ -146,10 +146,10 @@ src/
   * `/api/app-auth/signup`
   * `/api/app-auth/logout`
   * `/api/app-auth/session`
-* **Payment APIs (Xendit):**
-  * `/api/xendit/create-invoice`
-  * `/api/xendit/create-qr`
-  * `/api/xendit/webhook` (processes status updates from Xendit)
+* **Payment APIs (PayMongo):**
+  * `/api/paymongo/create-checkout`
+  * `/api/paymongo/create-qr`
+  * `/api/paymongo/webhook` (HMAC-verified status updates from PayMongo; secret optional in local dev)
 
 ---
 
@@ -174,7 +174,7 @@ flowchart TD
         subgraph CoreLib["Core Business & Auth Layer"]
             AppAuth["Unified Session Resolver (app-auth.ts)"]
             PortalGuard["RBAC Guard (portal-guard.ts)"]
-            XenditLib["Payment SDK (xendit.ts)"]
+            PaymongoLib["Payment SDK (paymongo.ts)"]
         end
     end
 
@@ -190,7 +190,7 @@ flowchart TD
 
     subgraph ThirdParty["External Services"]
         GoogleOAuth["Google Cloud OAuth 2.0"]
-        XenditAPI["Xendit Payment Gateway (QR Ph / Invoices)"]
+        PayMongoAPI["PayMongo Payment Gateway (QR Ph / Checkout)"]
     end
 
     %% Interactions
@@ -202,8 +202,8 @@ flowchart TD
 
     AppAuth -->|OAuth Flow| GoogleOAuth
     AppAuth -->|Auth verification| HostingerSB
-    XenditLib -->|Create Invoices / QR| XenditAPI
-    XenditAPI -->|Realtime Webhook POST| APIRoutes
+    PaymongoLib -->|Create Checkout / QR| PayMongoAPI
+    PayMongoAPI -->|Realtime Webhook POST| APIRoutes
 ```
 
 ### Tri-Hybrid Authentication Model
@@ -228,23 +228,23 @@ flowchart LR
 3. **NextAuth (Google OAuth):** Google SSO mapping directly into the local `users` collection via `src/lib/oauth-user-sync.ts`.
 4. **Portal Guard (`src/lib/portal-guard.ts`):** Server-side RBAC guaranteeing role isolation for buyers, sellers, and administrators.
 
-### Financial & Payment Sequence (Xendit)
+### Financial & Payment Sequence (PayMongo)
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor Buyer as Buyer / Tenant
     participant App as Kasafide Next.js App
-    participant Xendit as Xendit Payment Gateway
+    participant PayMongo as PayMongo Payment Gateway
     participant DB as PostgreSQL (payments collection)
 
     Buyer->>App: Clicks "Pay Rent / Deposit" or scans QR
-    App->>Xendit: POST /v2/invoices or /qr_codes
-    Xendit-->>App: Returns Checkout URL / QR Ph String
+    App->>PayMongo: POST /v1/checkout_sessions or payment_intents (QR Ph)
+    PayMongo-->>App: Returns Checkout URL / QR Ph String
     App->>DB: Creates 'pending' payment record with external_id
-    App-->>Buyer: Shows Dynamic QR Ph / Redirects to Xendit
-    Buyer->>Xendit: Pays via GCash / Maya / Bank Transfer
-    Xendit->>App: Real-time POST /api/xendit/webhook (x-callback-token)
+    App-->>Buyer: Shows Dynamic QR Ph / Redirects to PayMongo checkout
+    Buyer->>PayMongo: Pays via GCash / Maya / Card / Bank Transfer
+    PayMongo->>App: Real-time POST /api/paymongo/webhook (Paymongo-Signature, HMAC)
     App->>DB: Updates payment status to 'confirmed'
     App->>DB: Generates receipt notification for Buyer & Seller
 ```
@@ -324,8 +324,8 @@ Set these in `.env` (local) or `.env.production` / container environment config 
 | `AUTH_URL` | No | NextAuth canonical URL (e.g. `https://kasafide.com`) |
 | `AUTH_GOOGLE_ID` | No | Google OAuth 2.0 Client ID |
 | `AUTH_GOOGLE_SECRET` | No | Google OAuth 2.0 Client Secret |
-| `XENDIT_SECRET_KEY` | No | Xendit API secret key for invoices & QR Ph |
-| `XENDIT_WEBHOOK_VERIFICATION_TOKEN` | No | Xendit webhook callback verification token |
+| `PAYMONGO_SECRET_KEY` | No | PayMongo secret key for checkout sessions, QR Ph & refunds (server-only) |
+| `PAYMONGO_WEBHOOK_SECRET` | No | PayMongo webhook signing secret; optional in local dev (verification skipped when unset), required in production |
 | `GEMINI_API_KEY` | No | Google Gemini API key (Meowrie assistant) |
 | `OPENAI_API_KEY` | No | OpenAI API key (optional fallback) |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | No | Google Maps browser API key |

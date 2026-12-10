@@ -1,4 +1,4 @@
-﻿'use server'
+'use server'
 
 /**
  * Server actions for: seller payment accounts, in-chat payment requests and paying them,
@@ -13,6 +13,7 @@ import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
 import { ownsPath } from '@/lib/storage'
 import { MOBILE_EWALLETS } from '@/lib/payout-options'
+import { createCheckoutSession, createQrPhPaymentIntent } from '@/lib/paymongo'
 import type { ActionResult } from './kasafide'
 
 const STAFF = ['admin', 'superadmin', 'super_duper_admin']
@@ -53,9 +54,9 @@ function folderFor(role?: string | null) {
   return role === 'seller' ? 'seller' : role === 'admin' ? 'admin' : isStaff(role) ? 'super-admin' : 'buyer'
 }
 
-// â”€â”€ Seller payment accounts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Seller payment accounts ─────────────────────────────────────────────────
 
-/** "0917 123 4567", "+63 917â€¦", "917â€¦" â†’ "09171234567"; '' when blank; null when not a PH mobile. */
+/** "0917 123 4567", "+63 917…", "917…" → "09171234567"; '' when blank; null when not a PH mobile. */
 function normalizeMobile(raw: string): string | null {
   const digits = String(raw || '').replace(/\D/g, '')
   if (!digits) return ''
@@ -118,7 +119,7 @@ export async function savePayoutAccountsAction(input: {
   return { ok: true, message: 'Payout settings saved. Buyers will see them when they pay your requests.' }
 }
 
-// â”€â”€ In-chat payment request (seller â†’ buyer) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── In-chat payment request (seller → buyer) ─────────────────────────────────
 
 export async function requestPaymentAction(input: {
   recipientId: string
@@ -141,7 +142,7 @@ export async function requestPaymentAction(input: {
   if (!user.ewalletNumber && !user.bankAccountNumber) {
     return {
       ok: false,
-      error: 'Add your e-wallet or bank account in Payments â†’ Payout Settings first, so the buyer knows where to pay.',
+      error: 'Add your e-wallet or bank account in Payments → Payout Settings first, so the buyer knows where to pay.',
     }
   }
 
@@ -174,7 +175,7 @@ export async function requestPaymentAction(input: {
   await notify(
     input.recipientId,
     'New payment request',
-    `${user.fullName} sent a ${PAY_TYPE_LABEL[input.paymentType].toLowerCase()} request of â‚±${amount.toLocaleString('en-PH')} for ${listing.title}.`,
+    `${user.fullName} sent a ${PAY_TYPE_LABEL[input.paymentType].toLowerCase()} request of ₱${amount.toLocaleString('en-PH')} for ${listing.title}.`,
     'payment',
     `/module/buyer/messages?thread=${user.id}`,
   )
@@ -182,26 +183,37 @@ export async function requestPaymentAction(input: {
   return { ok: true, message: 'Payment request sent to the chat.' }
 }
 
-// â”€â”€ Paying a request (buyer) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Paying a request (buyer) ─────────────────────────────────────────────────
 
-export async function payRequestAction(input: {
+export type PayRequestQrResult = ActionResult & {
+  qrString?: string
+  qrImageUrl?: string
+  checkoutUrl?: string
+  referenceId?: string
+}
+
+/**
+ * Paying a request (buyer) — PayMongo ONLY. Direct-to-seller payments were
+ * removed: typed references/screenshots can be faked. The buyer scans a
+ * dynamic QR Ph (any GCash/Maya/banking app) or opens the PayMongo checkout;
+ * money settles to Kasafide's PayMongo account, the webhook confirms it, an
+ * admin verifies the chat/payment, then releases the seller's net proceeds
+ * (amount − 10% platform fee).
+ */
+export async function payRequestQrAction(input: {
   messageId: string
-  method: PayMethod
-  reference: string
-  proofPath?: string
-}): Promise<ActionResult> {
+}): Promise<PayRequestQrResult> {
   const user = await appAuth.getCurrentUser()
   if (!user) return { ok: false, error: 'Please sign in to pay.' }
 
-  const reference = String(input.reference || '').trim().replace(/\s+/g, '').slice(0, 40)
-  if (reference.length < 4) {
-    return { ok: false, error: 'Enter the reference number from your e-wallet or bank receipt.' }
-  }
-  if (!['ewallet', 'bank_transfer'].includes(input.method)) {
-    return { ok: false, error: 'Choose E-Wallet or Bank Transfer.' }
-  }
-  if (input.proofPath && !ownsPath(String(user.id), 'payment-proof', input.proofPath)) {
-    return { ok: false, error: 'Please attach the receipt again.' }
+  if ((user as unknown as { accountStatus?: string }).accountStatus !== 'verified') {
+    const payload0 = await getPayloadClient()
+    const me = await payload0
+      .findByID({ collection: 'users', id: user.id, user, overrideAccess: false, depth: 0 })
+      .catch(() => null)
+    if ((me as unknown as { accountStatus?: string } | null)?.accountStatus !== 'verified') {
+      return { ok: false, error: 'Please complete identity verification first — only verified members can make payments.' }
+    }
   }
 
   const payload = await getPayloadClient()
@@ -226,30 +238,38 @@ export async function payRequestAction(input: {
     },
   })
   if (existing.docs.length > 0) {
-    return { ok: false, error: 'You already paid this request. Wait for the seller to confirm it.' }
+    return { ok: false, error: 'You already paid this request. Kasafide is verifying it — check Payments for its status.' }
   }
 
-  const seller = await payload.findByID({
-    collection: 'users',
-    id: idOf(msg.sender),
-    overrideAccess: true,
-    depth: 0,
-  })
-  const isBank = input.method === 'bank_transfer'
-  const hasMethod = isBank ? Boolean(seller.bankAccountNumber) : Boolean(seller.ewalletNumber)
-  if (!hasMethod) return { ok: false, error: 'The seller does not accept that payment method.' }
+  const referenceCode = `KF-QR-${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+  const origin = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
 
-  // Stored method keeps GCash/Maya apart for the analytics; any other wallet is 'ewallet'.
-  const methodLabel = (isBank ? seller.bankName : seller.ewalletProvider) || (isBank ? 'Bank' : 'E-Wallet')
-  const method = isBank
-    ? 'bank_transfer'
-    : methodLabel === 'GCash'
-      ? 'gcash'
-      : methodLabel === 'Maya'
-        ? 'maya'
-        : 'ewallet'
-  const prefix = isBank ? 'BK' : method === 'gcash' ? 'GC' : method === 'maya' ? 'MY' : 'EW'
-  const referenceCode = `KF-${prefix}-${Date.now().toString(36).toUpperCase()}`
+  let qrString: string | undefined
+  let qrImageUrl: string | undefined
+  let checkoutUrl: string | undefined
+  try {
+    const qr = await createQrPhPaymentIntent({
+      referenceNumber: referenceCode,
+      amount: Number(msg.requestedAmount),
+      description: `Kasafide payment request (${referenceCode})`,
+      payerName: user.fullName || undefined,
+      payerEmail: user.email,
+    })
+    qrString = qr.qrString
+    qrImageUrl = qr.qrImageUrl
+  } catch {
+    const session = await createCheckoutSession({
+      referenceNumber: referenceCode,
+      amount: Number(msg.requestedAmount),
+      description: `Kasafide payment request (${referenceCode})`,
+      payerName: user.fullName || undefined,
+      payerEmail: user.email,
+      successUrl: `${origin}/module/buyer/payments?ref=${referenceCode}&status=success`,
+      cancelUrl: `${origin}/module/buyer/payments?ref=${referenceCode}&status=cancelled`,
+    })
+    checkoutUrl = session.checkoutUrl
+    qrString = session.checkoutUrl
+  }
 
   await payload.create({
     collection: 'payments',
@@ -259,33 +279,44 @@ export async function payRequestAction(input: {
       referenceCode,
       listing: asId(msg.listing),
       payer: user.id,
-      payee: seller.id,
+      payee: asId(msg.sender),
       paymentType: (msg.requestedPaymentType as PayType) || 'rent',
-      method,
-      methodLabel,
-      amount: msg.requestedAmount,
+      method: 'qrph',
+      methodLabel: 'QR Ph',
+      amount: Number(msg.requestedAmount),
       periodLabel: msg.requestedPeriodLabel || 'Current Period',
       status: 'pending_verification',
       requestMessage: msg.id,
-      payerReference: reference,
-      proofPath: input.proofPath || undefined,
+      notes: 'Awaiting QR Ph payment to Kasafide (PayMongo)',
     },
   })
 
-  await notify(
-    seller.id,
-    'Payment received â€” please confirm',
-    `${user.fullName} paid â‚±${Number(msg.requestedAmount).toLocaleString('en-PH')} via ${isBank ? `bank transfer (${methodLabel})` : methodLabel} (ref ${reference}). Check your account, then confirm it in Payments.`,
-    'payment',
-    '/module/seller/payments',
-  )
-
-  return { ok: true, message: 'Payment sent! The seller will confirm once it reaches their account.' }
+  return {
+    ok: true,
+    message: 'Scan the QR Ph code to pay. Payment auto-confirms when PayMongo verifies it.',
+    qrString,
+    qrImageUrl,
+    checkoutUrl,
+    referenceId: referenceCode,
+  }
 }
 
-// â”€â”€ Live agent (member â†” admins) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+/** @deprecated Direct-to-seller payments are disabled — use payRequestQrAction. */
+export async function payRequestAction(_input: {
+  messageId: string
+  method: PayMethod
+  reference: string
+  proofPath?: string
+}): Promise<ActionResult> {
+  return {
+    ok: false,
+    error: 'Direct seller payments are disabled for your protection. Please pay via QR Ph — Kasafide verifies every payment before releasing it to the seller.',
+  }
+}
 
-/** A member writes to Kasafide support. Any admin can answer from Admin â†’ Live Support. */
+// ── Live agent (member ↔ admins) ─────────────────────────────────────────────
+
+/** A member writes to Kasafide support. Any admin can answer from Admin → Live Support. */
 export async function contactSupportAction(input: { body: string }): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
   if (!user) return { ok: false, error: 'Please sign in so an admin can reply to you.' }
@@ -360,7 +391,7 @@ export async function replySupportAction(input: { memberId: string; body: string
   return { ok: true, message: 'Reply sent.' }
 }
 
-// â”€â”€ First-time guide â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── First-time guide ─────────────────────────────────────────────────────────
 
 export async function completeOnboardingAction(): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
@@ -376,7 +407,7 @@ export async function completeOnboardingAction(): Promise<ActionResult> {
   return { ok: true }
 }
 
-// â”€â”€ Buyer â†’ Seller upgrade â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Buyer → Seller upgrade ───────────────────────────────────────────────────
 
 export async function upgradeToSellerAction(input: { signatureName: string; signaturePng?: string | null; agreed: boolean }): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
@@ -410,7 +441,7 @@ export async function upgradeToSellerAction(input: { signatureName: string; sign
         actorName: user.fullName,
         actorEmail: user.email,
         actorRole: 'buyer',
-        action: 'Upgraded account: Buyer â†’ Seller',
+        action: 'Upgraded account: Buyer → Seller',
         status: 'success',
         details: `MOA signed as "${name}"`,
       },

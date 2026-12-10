@@ -6,6 +6,11 @@ COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
 COPY . .
+# NEXT_PUBLIC_* are inlined at build time (next.config.ts) — pass the real site
+# URL or the image bakes http://localhost:3000 into sitemap/auth/OG metadata:
+#   docker build --build-arg NEXT_PUBLIC_SITE_URL=https://kasafide.com .
+ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 ENV NODE_OPTIONS="--no-deprecation --max-old-space-size=2048"
 RUN pnpm exec payload generate:importmap && pnpm exec payload generate:types && pnpm exec next build --webpack
 

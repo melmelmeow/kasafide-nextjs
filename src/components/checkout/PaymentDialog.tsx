@@ -74,7 +74,7 @@ export function PaymentDialog({
       })
 
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to create PayMongo checkout')
+      if (!res.ok) throw new Error(data.error || 'Failed to create checkout')
 
       if (data.checkoutUrl) {
         window.location.href = data.checkoutUrl
@@ -114,7 +114,7 @@ export function PaymentDialog({
             </Badge>
           </div>
           <DialogDescription className="text-xs text-[var(--text-muted)]">
-            Powered by PayMongo Philippines • Zero processing fee for renters
+Pay with QR Ph • Zero processing fee for renters
           </DialogDescription>
         </DialogHeader>
 
@@ -156,7 +156,7 @@ export function PaymentDialog({
                 : 'text-[var(--text-muted)] hover:text-[var(--text)]'
             }`}
           >
-            <CreditCard className="w-4 h-4" /> GCash / Cards
+            <CreditCard className="w-4 h-4" /> GCash / Maya / Cards
           </button>
         </div>
 
@@ -205,12 +205,13 @@ export function PaymentDialog({
         ) : (
           <div className="flex flex-col py-3 space-y-4">
             <div className="text-xs text-[var(--text-muted)] space-y-2">
-              <p>You will be redirected to PayMongo&apos;s secure payment portal where you can pay using:</p>
+              <p>You will be redirected to our secure payment portal where you can pay using:</p>
               <div className="flex flex-wrap gap-2 pt-1">
                 <Badge variant="secondary">GCash</Badge>
                 <Badge variant="secondary">Maya</Badge>
                 <Badge variant="secondary">Visa / Mastercard</Badge>
-                <Badge variant="secondary">BDO / BPI / UnionBank</Badge>
+                <Badge variant="secondary">GrabPay</Badge>
+                <Badge variant="secondary">Bank apps via QR Ph tab</Badge>
               </div>
             </div>
 

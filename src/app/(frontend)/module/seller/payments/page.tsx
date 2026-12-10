@@ -1,4 +1,4 @@
-﻿import { getPayloadClient } from '@/lib/payload'
+import { getPayloadClient } from '@/lib/payload'
 import { formatPeso } from '@/lib/kasafide-data'
 import { requirePortalUser } from '@/lib/portal-guard'
 import { signedUrl } from '@/lib/storage'
@@ -77,7 +77,7 @@ export default async function SellerPaymentsPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-[var(--text)]">Payment Management</h1>
           <p className="text-sm text-[var(--text-muted)] mt-1">
-            Accept instant QR Ph payments via PayMongo, manage manual payout accounts, and track collections.
+            Accept instant QR Ph payments, set your payout account for releases, and track collections.
           </p>
         </div>
         <div className="px-5 py-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)]">

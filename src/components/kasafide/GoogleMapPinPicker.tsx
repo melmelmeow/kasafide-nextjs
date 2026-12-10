@@ -178,7 +178,7 @@ export function GoogleMapPinPicker({
           <span>
             {useInteractiveSdk
               ? 'Drag the red pin or click on the map to pinpoint your property'
-              : 'Property Coordinates (Google Maps)'}
+              : 'Pinpoint your property on the map'}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -236,7 +236,7 @@ export function GoogleMapPinPicker({
       ) : (
         <div className="space-y-2">
           <div className="rounded-lg border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-3 py-2 text-[11px] font-medium text-[var(--warning)]">
-            Interactive pin-dragging requires <code className="font-mono font-bold">NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code> in your <code className="font-mono font-bold">.env</code> file (then restart the dev server). Currently showing a read-only preview—use <strong>My Location</strong>, <strong>Paste Google Maps Link</strong>, or <strong>Latitude / Longitude</strong> below to set the pin.
+            Interactive pin-dragging requires <code className="font-mono font-bold">NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code> in your <code className="font-mono font-bold">.env</code> file (then restart the dev server). Currently showing a read-only preview—use <strong>My Location</strong>, <strong>Paste Google Maps Link</strong>, or <strong>Paste Google Maps Link</strong> below to set the pin.
           </div>
           <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
             <iframe
@@ -264,44 +264,6 @@ export function GoogleMapPinPicker({
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
-        <div>
-          <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
-            Latitude
-          </label>
-          <input
-            type="number"
-            step="0.000001"
-            value={currentPos.lat}
-            onChange={(e) => {
-              const lat = Number(e.target.value)
-              if (Number.isFinite(lat)) {
-                setPinSaved(false)
-                onChange({ lat, lng: currentPos.lng })
-              }
-            }}
-            className="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-xs font-mono text-[var(--text)]"
-          />
-        </div>
-        <div>
-          <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
-            Longitude
-          </label>
-          <input
-            type="number"
-            step="0.000001"
-            value={currentPos.lng}
-            onChange={(e) => {
-              const lng = Number(e.target.value)
-              if (Number.isFinite(lng)) {
-                setPinSaved(false)
-                onChange({ lat: currentPos.lat, lng })
-              }
-            }}
-            className="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-xs font-mono text-[var(--text)]"
-          />
-        </div>
-      </div>
     </div>
   )
 }

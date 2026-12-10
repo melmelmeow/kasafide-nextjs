@@ -85,10 +85,10 @@ export async function POST(request: Request) {
                   ? paymentType
                   : 'reservation',
               method: 'qrph',
-              methodLabel: 'QR Ph (PayMongo)',
+              methodLabel: 'QR Ph',
               amount: Number(amount),
               status: 'pending_verification',
-              notes: 'Awaiting PayMongo QR Ph payment',
+              notes: 'Awaiting QR Ph payment',
             },
           })
           .catch((err) => console.warn('Could not pre-record QR payment:', err))
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('Error generating PayMongo QR Ph:', error)
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to generate PayMongo QR Ph' },
+      { error: error instanceof Error ? error.message : 'Failed to generate QR Ph' },
       { status: 500 },
     )
   }

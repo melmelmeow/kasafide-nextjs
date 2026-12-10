@@ -700,6 +700,24 @@ export interface Payment {
   periodLabel?: string | null;
   status: 'pending_verification' | 'confirmed' | 'rejected' | 'refund_requested' | 'refunded';
   notes?: string | null;
+  /**
+   * Kasafide 10% fee withheld from seller proceeds.
+   */
+  platformFeeAmount?: number | null;
+  /**
+   * Amount released to the seller after the 10% fee.
+   */
+  sellerNetAmount?: number | null;
+  releasedAt?: string | null;
+  /**
+   * GCash/bank reference when the admin sent the net amount to the seller.
+   */
+  payoutReference?: string | null;
+  /**
+   * Snapshot of the seller payout account used at release.
+   */
+  payoutAccountLabel?: string | null;
+  releasedBy?: string | null;
   requestMessage?: (number | null) | Message;
   methodLabel?: string | null;
   payerReference?: string | null;
@@ -1280,6 +1298,12 @@ export interface PaymentsSelect<T extends boolean = true> {
   periodLabel?: T;
   status?: T;
   notes?: T;
+  platformFeeAmount?: T;
+  sellerNetAmount?: T;
+  releasedAt?: T;
+  payoutReference?: T;
+  payoutAccountLabel?: T;
+  releasedBy?: T;
   requestMessage?: T;
   methodLabel?: T;
   payerReference?: T;

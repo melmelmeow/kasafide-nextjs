@@ -158,12 +158,17 @@ export async function deleteMessageAction(messageId: string | number): Promise<A
     return { ok: false, error: 'You can only delete your own messages or payment requests.' }
   }
 
-  await payload.delete({
-    collection: 'messages',
-    id,
-    user,
-    overrideAccess: false,
-  })
+  try {
+    await payload.delete({
+      collection: 'messages',
+      id,
+      user,
+      overrideAccess: false,
+    })
+  } catch (err) {
+    console.error('deleteMessageAction failed:', err)
+    return { ok: false, error: 'Could not delete this message.' }
+  }
 
   return { ok: true, message: 'Deleted.' }
 }
@@ -187,6 +192,30 @@ export async function sendMessageAction(input: {
   if (!cleanBody) return { ok: false, error: 'Message cannot be empty.' }
 
   const payload = await getPayloadClient()
+
+  // Verified-only messaging: an unverified member cannot message a seller/buyer
+  // (text, viewing, or payment request) until an admin verifies their account.
+  // Support chats with Kasafide staff stay open so they can ask for help verifying.
+  const isSupportMsg = input.messageType === 'support'
+  const userCollection = (user as unknown as { collection?: string }).collection
+  const isStaffUser =
+    userCollection === 'admins' ||
+    ['admin', 'superadmin', 'super_duper_admin'].includes(String((user as unknown as { role?: string }).role ?? ''))
+  if (!isSupportMsg && !isStaffUser) {
+    const senderDoc = await payload
+      .findByID({ collection: 'users', id: user.id, user, overrideAccess: false, depth: 0 })
+      .catch(() => null)
+    const status =
+      (senderDoc as unknown as { accountStatus?: string } | null)?.accountStatus ??
+      (user as unknown as { accountStatus?: string }).accountStatus
+    if (status !== 'verified') {
+      return {
+        ok: false,
+        error: 'Please complete identity verification first — only verified members can message sellers. Open Verification in your portal to get verified.',
+      }
+    }
+  }
+
   await payload.create({
     collection: 'messages',
     user,
@@ -216,6 +245,16 @@ export async function submitPaymentAction(input: {
 }): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
   if (!user) return { ok: false, error: 'Please sign in to submit a payment.' }
+
+  // Direct-to-seller payments (typed references / screenshot uploads) are
+  // disabled: receipts can be faked. All money must arrive via PayMongo
+  // (QR Ph / checkout), which the webhook verifies and Kasafide holds.
+  if (input.method !== 'qrph') {
+    return {
+      ok: false,
+      error: 'Direct seller payments are disabled. Please pay via QR Ph or the secure checkout so Kasafide can verify and protect your payment.',
+    }
+  }
 
   const payload = await getPayloadClient()
   // Compute price server-side from the listing document (matches Kasafide architecture rule!)
@@ -254,17 +293,15 @@ export async function submitPaymentAction(input: {
       method: input.method,
       amount: computedAmount,
       periodLabel: input.periodLabel.trim() || 'Current Period',
-      status: input.method === 'qrph' ? 'confirmed' : 'pending_verification',
+      // Never self-confirm: only the PayMongo webhook (or an admin) confirms.
+      status: 'pending_verification',
       notes: input.notes?.trim() || '',
     },
   })
 
   return {
     ok: true,
-    message:
-      input.method === 'qrph'
-        ? 'QR Ph charge confirmed and recorded!'
-        : 'Payment proof recorded! Waiting for landowner confirmation.',
+    message: 'Payment recorded. Kasafide will verify it once PayMongo confirms receipt.',
   }
 }
 
@@ -274,6 +311,17 @@ export async function decidePaymentAction(input: {
 }): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
   if (!user) return { ok: false, error: 'Unauthorized' }
+
+  // Members may only REQUEST a refund. Confirming payment, ruling on a dispute,
+  // and releasing funds to the seller are Kasafide-admin actions (the admin
+  // reviews the chat transcript; see adminDecideRefundAction / release).
+  const isStaff = ['admin', 'superadmin', 'super_duper_admin'].includes(user.role)
+  if (!isStaff && input.decision !== 'refund_requested') {
+    return {
+      ok: false,
+      error: 'Only Kasafide admins can verify or release payments. You can request a refund and an admin will review your chat.',
+    }
+  }
 
   const payload = await getPayloadClient()
   await payload.update({
@@ -577,6 +625,96 @@ export async function adminDecideRefundAction(input: {
     ok: true,
     message: input.decision === 'refunded' ? 'Refund approved and recorded.' : 'Refund request declined.',
   }
+}
+
+// Admin releases the seller's net proceeds (amount − 10% Kasafide fee) after
+// verifying the PayMongo payment / ruling a dispute for the seller. The admin
+// sends the money to the seller's payout account manually (GCash/bank) and
+// records that reference here — Kasafide never auto-sends to personal wallets.
+export async function adminReleasePaymentAction(input: {
+  paymentId: string
+  payoutReference: string
+}): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Unauthorized' }
+  const isStaff = ['admin', 'superadmin', 'super_duper_admin'].includes(user.role)
+  if (!isStaff) return { ok: false, error: 'Admin access required.' }
+
+  const payoutReference = String(input.payoutReference || '').trim()
+  if (payoutReference.length < 4) {
+    return { ok: false, error: 'Enter the GCash/bank payout reference you used to send the seller their proceeds.' }
+  }
+
+  const payload = await getPayloadClient()
+  const payment = await payload
+    .findByID({ collection: 'payments', id: input.paymentId, overrideAccess: true, depth: 0 })
+    .catch(() => null)
+  if (!payment) return { ok: false, error: 'Payment not found.' }
+  if (payment.status !== 'confirmed') {
+    return { ok: false, error: 'Only verified (confirmed) payments can be released to the seller.' }
+  }
+  if (payment.releasedAt) return { ok: false, error: 'This payment was already released to the seller.' }
+
+  const amount = Number(payment.amount) || 0
+  const fee = Number(payment.platformFeeAmount) || Math.round(amount * 0.1 * 100) / 100
+  const net = Number(payment.sellerNetAmount) || Math.round((amount - fee) * 100) / 100
+
+  const payeeId = extractIdValue(payment.payee)
+  const seller = payeeId
+    ? await payload.findByID({ collection: 'users', id: payeeId, overrideAccess: true, depth: 0 }).catch(() => null)
+    : null
+  const payoutAccountLabel = seller
+    ? seller.bankAccountNumber
+      ? `${seller.bankName || 'Bank'} ····${String(seller.bankAccountNumber).slice(-4)} (${seller.bankAccountName || seller.fullName || ''})`
+      : seller.ewalletNumber
+        ? `${seller.ewalletProvider || 'E-Wallet'} ${seller.ewalletNumber} (${seller.ewalletName || seller.fullName || ''})`
+        : ''
+    : ''
+
+  await payload.update({
+    collection: 'payments',
+    id: input.paymentId,
+    overrideAccess: true,
+    data: {
+      releasedAt: new Date().toISOString(),
+      payoutReference,
+      payoutAccountLabel: payoutAccountLabel || undefined,
+      releasedBy: String(user.fullName || user.email || user.id),
+      platformFeeAmount: fee,
+      sellerNetAmount: net,
+      notes: `${payment.notes ? `${payment.notes}\n` : ''}[Admin ${user.fullName || user.email}] Released ₱${net.toLocaleString('en-PH', { minimumFractionDigits: 2 })} to seller (10% fee ₱${fee.toLocaleString('en-PH', { minimumFractionDigits: 2 })} retained). Payout ref: ${payoutReference}`,
+    },
+  })
+
+  const payerId = extractIdValue(payment.payer)
+  const releaseNotes: Array<{ recipient: string | number; title: string; body: string; link: string }> = []
+  if (payeeId !== undefined) {
+    releaseNotes.push({
+      recipient: payeeId,
+      title: 'Payment released to you',
+      body: `Kasafide released ₱${net.toLocaleString('en-PH', { minimumFractionDigits: 2 })} for ${payment.referenceCode} (10% platform fee ₱${fee.toLocaleString('en-PH', { minimumFractionDigits: 2 })} deducted). Payout ref: ${payoutReference}.`,
+      link: '/module/seller/payments',
+    })
+  }
+  if (payerId !== undefined) {
+    releaseNotes.push({
+      recipient: payerId,
+      title: 'Seller payment released',
+      body: `Your payment ${payment.referenceCode} was verified and the seller's proceeds have been released.`,
+      link: '/module/buyer/payments',
+    })
+  }
+  await Promise.all(
+    releaseNotes.map((n) =>
+      payload.create({
+        collection: 'notifications',
+        overrideAccess: true,
+        data: { recipient: n.recipient, title: n.title, body: n.body, type: 'payment', link: n.link, unread: true },
+      }),
+    ),
+  ).catch(() => null)
+
+  return { ok: true, message: `Released ₱${net.toLocaleString('en-PH')} to seller; ₱${fee.toLocaleString('en-PH')} platform fee retained.` }
 }
 
 export async function createSellerListingAction(input: {

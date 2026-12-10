@@ -4,6 +4,7 @@ import * as migration_20261127_113433_payments_support_onboarding from './202611
 import * as migration_20261127_132105_payout_choices from './20261127_132105_payout_choices';
 import * as migration_20261129_182836_phase2_phase3_verification_maps from './20261129_182836_phase2_phase3_verification_maps';
 import * as migration_20261201_164138_add_moa_signature_png from './20261201_164138_add_moa_signature_png';
+import * as migration_20261210_204043_add_kasafide_fee_release from './20261210_204043_add_kasafide_fee_release';
 
 export const migrations = [
   {
@@ -34,6 +35,11 @@ export const migrations = [
   {
     up: migration_20261201_164138_add_moa_signature_png.up,
     down: migration_20261201_164138_add_moa_signature_png.down,
-    name: '20261201_164138_add_moa_signature_png'
+    name: '20261201_164138_add_moa_signature_png',
+  },
+  {
+    up: migration_20261210_204043_add_kasafide_fee_release.up,
+    down: migration_20261210_204043_add_kasafide_fee_release.down,
+    name: '20261210_204043_add_kasafide_fee_release'
   },
 ];

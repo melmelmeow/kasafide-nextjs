@@ -210,7 +210,7 @@ export function AdminRefundsClient({ cases }: { cases: RefundCaseView[] }) {
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Approve &amp; Refund</span>
+                        <span>Rule for Buyer — Refund</span>
                       </button>
                       <button
                         type="button"
@@ -230,7 +230,7 @@ export function AdminRefundsClient({ cases }: { cases: RefundCaseView[] }) {
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--danger)]/15 text-[var(--danger)] text-xs font-extrabold cursor-pointer disabled:opacity-50"
                       >
                         <XCircle className="w-3.5 h-3.5" />
-                        <span>Decline Refund</span>
+                        <span>Rule for Seller — Release Funds</span>
                       </button>
                     </div>
                   </div>

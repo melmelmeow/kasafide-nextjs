@@ -44,7 +44,7 @@ export async function POST(request: Request) {
           overrideAccess: true,
           data: {
             status: 'confirmed',
-            notes: `Paid via PayMongo webhook (${eventType}) at ${new Date().toISOString()}${
+            notes: `Paid via QR Ph webhook (${eventType}) at ${new Date().toISOString()}${
               paymongoPaymentId ? ` [PM_PAY:${paymongoPaymentId}]` : ''
             }`,
           },
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
             data: {
               recipient: payerId,
               title: 'Payment Confirmed',
-              body: `Your PayMongo payment (${referenceCode}) has been confirmed.`,
+              body: `Your QR Ph payment (${referenceCode}) has been confirmed.`,
               type: 'payment',
               link: '/module/buyer/payments',
               unread: true,
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
             data: {
               recipient: payeeId,
               title: 'New Verified Payment Received',
-              body: `PayMongo payment ${referenceCode} (₱${Number(doc.amount).toLocaleString('en-PH')}) is confirmed.`,
+              body: `QR Ph payment ${referenceCode} (₱${Number(doc.amount).toLocaleString('en-PH')}) is confirmed.`,
               type: 'payment',
               link: '/module/seller/payments',
               unread: true,
@@ -94,7 +94,7 @@ export async function POST(request: Request) {
           overrideAccess: true,
           data: {
             status: 'refunded',
-            notes: `Refunded via PayMongo webhook at ${new Date().toISOString()}`,
+            notes: `Refunded via QR Ph webhook at ${new Date().toISOString()}`,
           },
         })
       }

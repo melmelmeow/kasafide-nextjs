@@ -62,10 +62,10 @@ export async function POST(request: Request) {
                   ? paymentType
                   : 'reservation',
               method: 'ewallet',
-              methodLabel: 'PayMongo Checkout (GCash / Maya / Card / QR Ph)',
+              methodLabel: 'Checkout (GCash / Maya / Card / QR Ph)',
               amount: Number(amount),
               status: 'pending_verification',
-              notes: `PayMongo Checkout ${session.id}`,
+              notes: `Checkout ${session.id}`,
             },
           })
           .catch((err) => console.warn('Could not pre-record PayMongo checkout:', err))
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('Error creating PayMongo checkout:', error)
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to create PayMongo checkout' },
+      { error: error instanceof Error ? error.message : 'Failed to create checkout' },
       { status: 500 },
     )
   }

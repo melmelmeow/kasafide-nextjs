@@ -1,5 +1,9 @@
+import { extractRelId, publishKasafideRealtime } from '../lib/realtime-bus'
 import type { AccessResult, CollectionConfig } from 'payload'
-import { getReqUser, hasStaffReq, isAppStaff, isAppUser } from '../access/kasafideAccess'
+import { getReqUser, hasStaffReq, isAppStaff, isAppStaffField, isAppUser } from '../access/kasafideAccess'
+
+/** Kasafide platform fee withheld from seller proceeds on admin release (10%). */
+export const PLATFORM_FEE_PERCENT = 10
 
 export const Payments: CollectionConfig = {
   slug: 'payments',
@@ -33,6 +37,20 @@ export const Payments: CollectionConfig = {
     delete: isAppStaff,
   },
   hooks: {
+    beforeValidate: [
+      // All buyer money settles to Kasafide's PayMongo account first; the seller
+      // is released only the net amount after the 10% platform fee. Computed at
+      // creation for every payment path (QR, checkout, in-chat requests).
+      ({ data, operation }) => {
+        if (!data) return data
+        const amount = Number(data.amount)
+        if (operation === 'create' && Number.isFinite(amount) && amount > 0) {
+          data.platformFeeAmount = Math.round(amount * (PLATFORM_FEE_PERCENT / 100) * 100) / 100
+          data.sellerNetAmount = Math.round((amount - data.platformFeeAmount) * 100) / 100
+        }
+        return data
+      },
+    ],
     beforeChange: [
       // Update access lets either side touch the row; this decides WHAT each side may change.
       // Without it a buyer could mark their own payment "confirmed" or change the amount.
@@ -45,20 +63,43 @@ export const Payments: CollectionConfig = {
         const isPayee = idOf(originalDoc.payee) === me
         const isPayer = idOf(originalDoc.payer) === me
         const next = data?.status
+        // Non-staff can only REQUEST a refund. Confirming/rejecting payment,
+        // ruling on disputes, and releasing funds to the seller are admin-only
+        // (staff bypass above); admins read the chat transcript to adjudicate.
         const allowed: Record<string, string[]> = {
-          pending_verification: isPayee
-            ? ['confirmed', 'rejected', 'refund_requested']
-            : isPayer
-              ? ['refund_requested']
-              : [],
+          pending_verification: isPayer || isPayee ? ['refund_requested'] : [],
           confirmed: isPayer || isPayee ? ['refund_requested'] : [],
-          refund_requested: isPayee ? ['refunded', 'confirmed'] : [],
+          refund_requested: [],
         }
         if (next && next !== originalDoc.status && !(allowed[originalDoc.status] ?? []).includes(next)) {
           throw new Error('You cannot change this payment to that status.')
         }
         // Everything else stays as it was recorded.
         return { ...originalDoc, status: next ?? originalDoc.status }
+      },
+    ],
+    // Client (MessengerWorkspace SSE) listens for 'payments' events, but nothing
+    // published them — payment status only appeared on the 5s poll / refresh.
+    afterChange: [
+      ({ doc, operation }) => {
+        publishKasafideRealtime({
+          collection: 'payments',
+          operation,
+          userIds: [extractRelId(doc.payer), extractRelId(doc.payee)].filter(Boolean),
+          docId: String(doc.id),
+          timestamp: Date.now(),
+        })
+      },
+    ],
+    afterDelete: [
+      ({ doc }) => {
+        publishKasafideRealtime({
+          collection: 'payments',
+          operation: 'delete',
+          userIds: [extractRelId(doc.payer), extractRelId(doc.payee)].filter(Boolean),
+          docId: String(doc.id),
+          timestamp: Date.now(),
+        })
       },
     ],
   },
@@ -86,7 +127,7 @@ export const Payments: CollectionConfig = {
           type: 'select',
           required: true,
           options: [
-            { label: 'QR Ph (Xendit)', value: 'qrph' },
+            { label: 'QR Ph', value: 'qrph' },
             { label: 'GCash', value: 'gcash' },
             { label: 'Maya', value: 'maya' },
             { label: 'E-Wallet (other)', value: 'ewallet' },
@@ -113,6 +154,45 @@ export const Payments: CollectionConfig = {
       admin: { position: 'sidebar' },
     },
     { name: 'notes', type: 'textarea' },
+    // Custody ledger: buyer pays Kasafide (PayMongo); admin releases the net.
+    {
+      name: 'platformFeeAmount',
+      type: 'number',
+      min: 0,
+      access: { update: isAppStaffField },
+      admin: { position: 'sidebar', description: 'Kasafide 10% fee withheld from seller proceeds.' },
+    },
+    {
+      name: 'sellerNetAmount',
+      type: 'number',
+      min: 0,
+      access: { update: isAppStaffField },
+      admin: { position: 'sidebar', description: 'Amount released to the seller after the 10% fee.' },
+    },
+    {
+      name: 'releasedAt',
+      type: 'date',
+      access: { update: isAppStaffField },
+      admin: { position: 'sidebar' },
+    },
+    {
+      name: 'payoutReference',
+      type: 'text',
+      access: { update: isAppStaffField },
+      admin: { position: 'sidebar', description: 'GCash/bank reference when the admin sent the net amount to the seller.' },
+    },
+    {
+      name: 'payoutAccountLabel',
+      type: 'text',
+      access: { update: isAppStaffField },
+      admin: { position: 'sidebar', description: 'Snapshot of the seller payout account used at release.' },
+    },
+    {
+      name: 'releasedBy',
+      type: 'text',
+      access: { update: isAppStaffField },
+      admin: { position: 'sidebar' },
+    },
     {
       // The in-chat payment request this payment answers, so the card in Messages can show
       // "Paid" / "Waiting for confirmation" instead of offering Pay now again.

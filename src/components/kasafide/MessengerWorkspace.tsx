@@ -1,11 +1,10 @@
-﻿'use client'
+'use client'
 
 import { useEffect, useRef, useState, useTransition } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CalendarDays, CreditCard, Headset, House, Landmark, Reply, RotateCcw, Send, Sparkles, Trash2, Wallet, X } from 'lucide-react'
-import { ewalletLogo } from '@/lib/payout-options'
+import { CalendarDays, CreditCard, Headset, House, Reply, RotateCcw, Send, Sparkles, Trash2, X } from 'lucide-react'
 import {
   deleteMessageAction,
   processRefundInThreadAction,
@@ -16,11 +15,12 @@ import {
 import { ChatComposerBar, type ChatAttachmentItem } from './ChatComposer'
 import {
   contactSupportAction,
-  payRequestAction,
+  payRequestQrAction,
   replySupportAction,
   requestPaymentAction,
 } from '@/app/actions/portal'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { askMeowrieAction } from '@/app/actions/meowrie'
 import { uploadFile } from '@/lib/upload-client'
 import { withToast } from '@/lib/toast'
 
@@ -80,16 +80,16 @@ const TYPE_LABEL: Record<PaymentType, string> = {
   security_deposit: 'Security Deposit',
   purchase: 'Property Purchase',
 }
-const peso = (n: number) => `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+const peso = (n: number) => `?${n.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
 
 function statusChip(status: string | undefined, fromMe: boolean) {
   switch (status) {
     case 'pending_verification':
-      return { text: fromMe ? 'Paid · confirm in Payments' : 'Paid · waiting for seller', cls: 'bg-[var(--warning)]/20 text-[var(--warning)]' }
+      return { text: fromMe ? 'Paid � confirm in Payments' : 'Paid � waiting for seller', cls: 'bg-[var(--warning)]/20 text-[var(--warning)]' }
     case 'confirmed':
       return { text: 'Paid & confirmed', cls: 'bg-[var(--success)]/20 text-[var(--success)]' }
     case 'rejected':
-      return { text: fromMe ? 'Payment rejected' : 'Rejected · pay again', cls: 'bg-[var(--danger)]/20 text-[var(--danger)]' }
+      return { text: fromMe ? 'Payment rejected' : 'Rejected � pay again', cls: 'bg-[var(--danger)]/20 text-[var(--danger)]' }
     case 'refund_requested':
       return { text: 'Refund requested', cls: 'bg-[var(--warning)]/20 text-[var(--warning)]' }
     case 'refunded':
@@ -113,7 +113,7 @@ export function MessengerWorkspace({
   const [isPending, startTransition] = useTransition()
 
   // Members see Meowrie (which handles both Gemini AI and live Admin escalation) + direct user threads.
-  // Never show a duplicate "Kasafide Support · Live Agent" entry in the member sidebar.
+  // Never show a duplicate "Kasafide Support � Live Agent" entry in the member sidebar.
   const supportThread = mode === 'member' ? threads.find((t) => t.partnerId === SUPPORT_ID) : undefined
   const memberVisibleThreads = mode === 'member' ? threads.filter((t) => t.partnerId !== SUPPORT_ID) : threads
   const memberExtraThreads: ThreadView[] = []
@@ -156,7 +156,7 @@ export function MessengerWorkspace({
     {
       id: 'welcome',
       from: 'bot',
-      text: "Meow! Hi, I'm Meowrie — Kasafide's Gemini AI customer service for Sta. Maria, Bulacan. Ask me anything, or escalate to a live Admin/Super Admin anytime!",
+      text: "Meow! Hi, I'm Meowrie � Kasafide's Gemini AI customer service for Sta. Maria, Bulacan. Ask me anything, or escalate to a live Admin/Super Admin anytime!",
     },
   ])
   const [meowrieInput, setMeowrieInput] = useState('')
@@ -207,28 +207,23 @@ export function MessengerWorkspace({
     setMeowrieInput('')
     setMeowrieLoading(true)
     try {
-      const res = await fetch('/api/meowrie', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: question,
-          history: meowrieLines.map((l) => ({ from: l.from, text: l.text })),
-        }),
+      // Server Action: logic runs server-side (with AI timeouts + instant rule
+      // fallback), so a slow/blocked Gemini/OpenAI call can no longer hang the chat.
+      const data = await askMeowrieAction({
+        message: question,
+        history: meowrieLines.map((l) => ({ from: l.from, text: l.text })),
       })
-      const data = await res.json().catch(() => ({}))
       const replyText =
         typeof data.reply === 'string' && data.reply.trim()
           ? data.reply.trim()
-          : typeof data.answer === 'string' && data.answer.trim()
-            ? data.answer.trim()
-            : "Meow! I'm not sure about that one yet. You can tap 'Talk to Live Admin' below so an Admin or Super Admin can chat with you right here."
+          : "Meow! I'm not sure about that one yet. You can tap 'Talk to Live Admin' below so an Admin or Super Admin can chat with you right here."
       setMeowrieLines((prev) => [
         ...prev,
         {
           id: `b-${Date.now()}`,
           from: 'bot',
           text: replyText,
-          offerAgent: Boolean(data.needsHuman ?? data.offerAgent ?? replyText.toLowerCase().includes('live agent')),
+          offerAgent: Boolean(data.needsHuman ?? replyText.toLowerCase().includes('live agent')),
         },
       ])
     } catch {
@@ -310,9 +305,9 @@ export function MessengerWorkspace({
       }
 
       const replyPrefix = currentReply
-        ? `↪ Replying to "${currentReply.body.slice(0, 70)}${currentReply.body.length > 70 ? '…' : ''}"\n\n`
+        ? `? Replying to "${currentReply.body.slice(0, 70)}${currentReply.body.length > 70 ? '�' : ''}"\n\n`
         : ''
-      const attachmentSuffix = uploadedUrls.length > 0 ? `\n\n📎 Attachments:\n${uploadedUrls.join('\n')}` : ''
+      const attachmentSuffix = uploadedUrls.length > 0 ? `\n\n?? Attachments:\n${uploadedUrls.join('\n')}` : ''
       const fullBody = `${replyPrefix}${rawDraft}${attachmentSuffix}`.trim()
 
       const call =
@@ -369,7 +364,7 @@ export function MessengerWorkspace({
           } else {
             await withToast({
               ok: false,
-              error: qrJson.error || 'Could not generate PayMongo QR Ph code.',
+              error: qrJson.error || 'Could not generate QR Ph code.',
             })
             return
           }
@@ -404,8 +399,8 @@ export function MessengerWorkspace({
         </h2>
         <p className="text-sm text-[var(--text-muted)]">
           {mode === 'admin-support'
-            ? 'When a member taps “Talk to a live agent” in Meowrie, their chat shows up here.'
-            : 'Open any verified property listing and tap “Message Seller” to start a secure thread.'}
+            ? 'When a member taps �Talk to a live agent� in Meowrie, their chat shows up here.'
+            : 'Open any verified property listing and tap �Message Seller� to start a secure thread.'}
         </p>
       </div>
     )
@@ -481,7 +476,7 @@ export function MessengerWorkspace({
                       ? lastMeowrie?.text || 'Ask Kasafide verification & housing questions'
                       : last
                         ? last.messageType === 'payment_request'
-                          ? `Payment request · ${peso(Number(last.requestedAmount) || 0)}`
+                          ? `Payment request � ${peso(Number(last.requestedAmount) || 0)}`
                           : last.body
                         : support
                           ? 'Talk to a Kasafide admin'
@@ -613,7 +608,7 @@ export function MessengerWorkspace({
                     <Image src="/assets/img/kasafide-chatbot-avatar.svg" alt="Meowrie" width={28} height={28} className="w-full h-full object-cover" />
                   </div>
                   <div className="rounded-2xl px-3.5 py-2.5 bg-[var(--surface-soft)] font-semibold">
-                    Meowrie is typing…
+                    Meowrie is typing�
                   </div>
                 </div>
               )}
@@ -651,8 +646,8 @@ export function MessengerWorkspace({
                 onChange={(e) => setMeowrieInput(e.target.value)}
                 placeholder={
                   meowrieLiveMode
-                    ? 'Message Kasafide Admin / Super Admin…'
-                    : 'Ask Meowrie anything about Kasafide…'
+                    ? 'Message Kasafide Admin / Super Admin�'
+                    : 'Ask Meowrie anything about Kasafide�'
                 }
                 disabled={meowrieLoading}
                 className="flex-1 px-4 py-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
@@ -683,7 +678,7 @@ export function MessengerWorkspace({
                   <div className="text-[11px] text-[var(--text-muted)] truncate">
                     {isSupportThread
                       ? mode === 'admin-support'
-                        ? `${activeThread.partnerRole} · replies are sent as Kasafide Support`
+                        ? `${activeThread.partnerRole} � replies are sent as Kasafide Support`
                         : 'A Kasafide admin will reply here'
                       : activeThread.listingTitle
                         ? `Re: ${activeThread.listingTitle}`
@@ -777,7 +772,7 @@ export function MessengerWorkspace({
                           .filter((m) => m.paymentId)
                           .map((m) => (
                             <option key={m.paymentId} value={m.paymentId}>
-                              {peso(Number(m.requestedAmount) || 0)} · {m.paymentStatus} ({m.listingTitle || 'Payment'})
+                              {peso(Number(m.requestedAmount) || 0)} � {m.paymentStatus} ({m.listingTitle || 'Payment'})
                             </option>
                           ))}
                       </select>
@@ -803,7 +798,7 @@ export function MessengerWorkspace({
                       rows={3}
                       value={refundReasonInput}
                       onChange={(e) => setRefundReasonInput(e.target.value)}
-                      placeholder="Explain why you are requesting a refund…"
+                      placeholder="Explain why you are requesting a refund�"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
                     />
                   </div>
@@ -820,7 +815,7 @@ export function MessengerWorkspace({
                       disabled={isPending || refundReasonInput.trim().length < 3}
                       className="px-5 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer disabled:opacity-50"
                     >
-                      {isPending ? 'Submitting…' : 'Submit Refund Request'}
+                      {isPending ? 'Submitting�' : 'Submit Refund Request'}
                     </button>
                   </div>
                 </form>
@@ -864,7 +859,7 @@ export function MessengerWorkspace({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-extrabold text-[var(--text)] mb-1.5">Amount (₱)</label>
+                        <label className="block text-xs font-extrabold text-[var(--text)] mb-1.5">Amount (?)</label>
                         <input
                           type="number"
                           min={1}
@@ -889,7 +884,7 @@ export function MessengerWorkspace({
 
                     <label className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/70 px-3.5 py-2.5 cursor-pointer">
                       <div>
-                        <div className="text-xs font-extrabold text-[var(--text)]">Attach Xendit QR Ph Code</div>
+                        <div className="text-xs font-extrabold text-[var(--text)]">Attach QR Ph Code</div>
                         <div className="text-[11px] text-[var(--text-muted)]">
                           Generates a scannable QR Ph code for GCash, Maya &amp; banking apps
                         </div>
@@ -1043,7 +1038,7 @@ export function MessengerWorkspace({
                     : 'Hi! I would like to request a property viewing for this listing.',
                 )
               }}
-              placeholder={isSupportThread && mode === 'member' ? 'Ask a Kasafide admin…' : 'Write a message…'}
+              placeholder={isSupportThread && mode === 'member' ? 'Ask a Kasafide admin�' : 'Write a message�'}
             />
           </>
         )}
@@ -1063,7 +1058,7 @@ export function MessengerWorkspace({
   )
 }
 
-// ── Payment request card ─────────────────────────────────────────────────────
+// -- Payment request card -----------------------------------------------------
 
 function parseQrPhFromPeriod(raw?: string): { cleanPeriod: string; qrString: string; refId: string } {
   if (!raw) return { cleanPeriod: '', qrString: '', refId: '' }
@@ -1110,7 +1105,7 @@ function PaymentCard({
           <div className="text-2xl font-black mt-0.5">{peso(Number(m.requestedAmount) || 0)}</div>
           <div className="text-xs opacity-90">
             {TYPE_LABEL[type]}
-            {cleanPeriod ? ` · ${cleanPeriod}` : ''}
+            {cleanPeriod ? ` � ${cleanPeriod}` : ''}
           </div>
         </div>
         <div className="px-4 py-3 space-y-2.5">
@@ -1118,7 +1113,7 @@ function PaymentCard({
           {qrString && (
             <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-center space-y-1.5">
               <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--primary)]">
-                QR Ph (PayMongo)
+                QR Ph
               </div>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -1127,7 +1122,7 @@ function PaymentCard({
                     ? qrString
                     : `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrString)}`
                 }
-                alt="PayMongo QR Ph Payment Code"
+                alt="QR Ph Payment Code"
                 className="w-36 h-36 mx-auto rounded-lg bg-white p-1.5"
               />
               {refId && (
@@ -1164,7 +1159,7 @@ function PaymentCard({
                 type="text"
                 value={refundReason}
                 onChange={(e) => setRefundReason(e.target.value)}
-                placeholder="Reason for refund…"
+                placeholder="Reason for refund�"
                 className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-xs"
               />
               <div className="flex gap-2">
@@ -1198,7 +1193,7 @@ function PaymentCard({
                   }}
                   className="flex-1 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer disabled:opacity-50"
                 >
-                  {pending ? 'Sending…' : 'Send Request'}
+                  {pending ? 'Sending�' : 'Send Request'}
                 </button>
               </div>
             </div>
@@ -1224,7 +1219,7 @@ function PaymentCard({
                 }}
                 className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
               >
-                {pending ? 'Processing…' : 'Approve Refund'}
+                {pending ? 'Processing�' : 'Approve Refund'}
               </button>
               <button
                 type="button"
@@ -1255,7 +1250,7 @@ function PaymentCard({
   )
 }
 
-// ── Pay now popup: E-Wallet or Bank ──────────────────────────────────────────
+// -- Pay now popup: E-Wallet or Bank ------------------------------------------
 
 function CopyRow({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false)
@@ -1289,40 +1284,25 @@ function PayNowDialog({
   onClose: () => void
   onPaid: () => void
 }) {
-  const payTo = message.payTo || {}
-  const wallet = payTo.ewallet
-  const walletLogo = ewalletLogo(wallet?.provider)
-  const [route, setRoute] = useState<'ewallet' | 'bank' | null>(null)
-  const [reference, setReference] = useState('')
-  const [proof, setProof] = useState<{ path: string; name: string } | null>(null)
-  const [uploading, setUploading] = useState(false)
+  const [qr, setQr] = useState<{ qrString?: string; qrImageUrl?: string; checkoutUrl?: string; referenceId?: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const amount = Number(message.requestedAmount) || 0
+  const fee = Math.round(amount * 0.1 * 100) / 100
+  const sellerNet = Math.round((amount - fee) * 100) / 100
 
-  async function onProofPicked(file: File | undefined) {
-    if (!file) return
-    setUploading(true)
-    setError(null)
-    const res = await uploadFile('payment-proof', file)
-    setUploading(false)
-    if (res.ok) setProof({ path: res.path, name: file.name })
-    else setError(res.error)
-  }
-
-  function submit() {
-    const method = route === 'bank' ? 'bank_transfer' : 'ewallet'
+  function generate() {
     setError(null)
     startTransition(async () => {
-      const res = await withToast(
-        payRequestAction({ messageId: message.id, method, reference, proofPath: proof?.path }),
-      )
-      if (res.ok) onPaid()
-      else setError(res.error || 'Payment could not be recorded.')
+      const res = await payRequestQrAction({ messageId: message.id })
+      if (!res.ok) {
+        setError(res.error || 'Could not generate the QR Ph code.')
+        return
+      }
+      setQr({ qrString: res.qrString, qrImageUrl: res.qrImageUrl, checkoutUrl: res.checkoutUrl, referenceId: res.referenceId })
+      onPaid()
     })
   }
-
-  const account = route === 'bank' ? payTo.bank : route === 'ewallet' ? wallet : undefined
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -1336,121 +1316,73 @@ function PayNowDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {!route ? (
-          <div className="space-y-2.5">
-            <div className="text-xs font-bold text-[var(--text-muted)]">How do you want to pay?</div>
-            <button
-              type="button"
-              disabled={!wallet}
-              onClick={() => setRoute('ewallet')}
-              className="w-full flex items-center gap-3 p-4 rounded-2xl border border-[var(--border)] hover:border-[var(--primary)] text-left cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              {walletLogo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={walletLogo} alt="" className="w-9 h-9 rounded-full object-cover shrink-0" />
-              ) : (
-                <div className="w-9 h-9 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0">
-                  <Wallet className="w-5 h-5" />
-                </div>
-              )}
-              <div>
-                <div className="font-extrabold text-sm">E-Wallet</div>
-                <div className="text-xs text-[var(--text-muted)]">
-                  {wallet ? wallet.provider : 'The seller has not added an e-wallet'}
-                </div>
-              </div>
-            </button>
-            <button
-              type="button"
-              disabled={!payTo.bank}
-              onClick={() => setRoute('bank')}
-              className="w-full flex items-center gap-3 p-4 rounded-2xl border border-[var(--border)] hover:border-[var(--primary)] text-left cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <div className="w-9 h-9 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center text-lg shrink-0">
-                <Landmark className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="font-extrabold text-sm">Bank Transfer</div>
-                <div className="text-xs text-[var(--text-muted)]">
-                  {payTo.bank ? `${payTo.bank.bank} · InstaPay / PESONet` : 'The seller has not added a bank account'}
-                </div>
-              </div>
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <button
-              type="button"
-              onClick={() => setRoute(null)}
-              className="text-xs font-bold text-[var(--primary)] cursor-pointer"
-            >
-              &larr; Change payment method
-            </button>
-
-            {account && (
-              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-2 divide-y divide-[var(--border)]/60">
-                <div className="py-1.5 text-xs text-[var(--text-muted)]">
-                  1. Send exactly <strong className="text-[var(--text)]">{peso(amount)}</strong> to:
-                </div>
-                {route === 'bank' && payTo.bank && <CopyRow label="Bank" value={payTo.bank.bank} />}
-                <CopyRow
-                  label={route === 'bank' ? 'Account number' : `${wallet?.provider ?? 'E-wallet'} number`}
-                  value={account.number}
-                />
-                <CopyRow label="Account name" value={account.name} />
-                <CopyRow label="Amount" value={String(amount)} />
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-bold mb-1.5">2. Reference number from your receipt</label>
-              <input
-                type="text"
-                value={reference}
-                onChange={(e) => setReference(e.target.value)}
-                placeholder={route === 'bank' ? 'e.g. 202612010001234' : 'e.g. 1023 456 789012'}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold mb-1.5">3. Screenshot of the receipt (optional)</label>
-              <label className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-dashed border-[var(--border)] text-xs cursor-pointer hover:border-[var(--primary)]">
-                <span className="truncate">
-                  {uploading ? 'Uploading…' : proof ? `✓ ${proof.name}` : 'Choose an image'}
-                </span>
-                <span className="font-bold text-[var(--primary)]">Browse</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => void onProofPicked(e.target.files?.[0])}
-                />
-              </label>
-            </div>
-
-            {error && (
-              <p className="text-xs text-[var(--danger)] bg-[var(--danger)]/10 p-2 rounded-lg">{error}</p>
-            )}
-
-            <button
-              type="button"
-              disabled={isPending || uploading || reference.trim().length < 4}
-              onClick={submit}
-              className="w-full py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-black text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isPending ? 'Sending…' : `I've paid ${peso(amount)}`}
-            </button>
-            <p className="text-[11px] text-center text-[var(--text-muted)]">
-              The seller confirms once the money reaches their account. You&apos;ll see it in Payments → History.
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-4 py-3 text-xs space-y-1.5">
+            <p>
+              <strong className="text-[var(--text)]">You pay Kasafide securely via QR Ph</strong> — scan with
+              GCash, Maya, or any Philippine banking app (UnionBank, BDO, BPI, …).
+            </p>
+            <p className="text-[var(--text-muted)]">
+              Kasafide verifies your payment, keeps a 10% platform fee ({peso(fee)}), and releases{' '}
+              <strong className="text-[var(--text)]">{peso(sellerNet)}</strong> to the seller. Direct payments to
+              sellers are disabled so fake receipts can't be used.
             </p>
           </div>
-        )}
+
+          {!qr ? (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={generate}
+              className="w-full py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-black text-sm cursor-pointer disabled:opacity-50"
+            >
+              {isPending ? 'Generating QR Ph…' : `Generate QR Ph code for ${peso(amount)}`}
+            </button>
+          ) : (
+            <div className="flex flex-col items-center space-y-3 text-center">
+              {qr.qrImageUrl || qr.qrString ? (
+                <div className="p-3 bg-white rounded-2xl border border-[var(--border)] shadow-xs">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={
+                      qr.qrImageUrl ||
+                      `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=${encodeURIComponent(qr.qrString || '')}`
+                    }
+                    alt="QR Ph payment code"
+                    className="w-52 h-52 mx-auto rounded-lg"
+                  />
+                </div>
+              ) : null}
+              {qr.referenceId && (
+                <p className="text-[11px] font-mono text-[var(--text-muted)]">Ref: {qr.referenceId}</p>
+              )}
+              <p className="text-xs text-[var(--text-muted)]">
+                Scan to pay <strong className="text-[var(--text)]">{peso(amount)}</strong>. Your payment confirms
+                automatically once PayMongo verifies it — keep this chat open and watch Payments → History.
+              </p>
+              {qr.checkoutUrl && (
+                <a
+                  href={qr.checkoutUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-extrabold text-[var(--primary)] underline"
+                >
+                  Or open the secure checkout (GCash / Maya / Card) →
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-xl border border-[var(--border)] text-xs font-extrabold cursor-pointer"
+              >
+                Done — I'll check Payments
+              </button>
+            </div>
+          )}
+
+          {error && <p className="text-xs text-[var(--danger)] bg-[var(--danger)]/10 p-2 rounded-lg">{error}</p>}
+        </div>
       </DialogContent>
     </Dialog>
   )
 }
-
-
-
-

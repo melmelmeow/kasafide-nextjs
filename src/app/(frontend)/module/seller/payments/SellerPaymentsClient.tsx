@@ -3,7 +3,6 @@
 import { useEffect, useState, useTransition } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Landmark, QrCode, RotateCcw, Wallet, X } from 'lucide-react'
-import { decidePaymentAction } from '@/app/actions/kasafide'
 import { savePayoutAccountsAction } from '@/app/actions/portal'
 import { PaymentsTable, Tabs, type PaymentRowView } from '../../buyer/payments/BuyerPaymentsClient'
 import { formatPeso } from '@/lib/format'
@@ -37,7 +36,6 @@ export function SellerPaymentsClient({
   canEditAccounts: boolean
 }) {
   const router = useRouter()
-  const [isPending, startTransition] = useTransition()
   const [qrModalOpen, setQrModalOpen] = useState(false)
   const toConfirm = rows.filter((r) => r.status === 'pending_verification' || r.status === 'refund_requested')
   const history = rows.filter((r) => !toConfirm.includes(r))
@@ -57,13 +55,6 @@ export function SellerPaymentsClient({
 
   const shownRows = tab === 'confirm' ? toConfirm : tab === 'refunds' ? refunds : history
 
-  function decide(id: string, decision: 'confirmed' | 'rejected' | 'refunded') {
-    startTransition(async () => {
-      await withToast(decidePaymentAction({ paymentId: id, decision }))
-      router.refresh()
-    })
-  }
-
   return (
     <div className="space-y-6">
       {canEditAccounts && (
@@ -71,7 +62,7 @@ export function SellerPaymentsClient({
       )}
 
       {qrModalOpen && (
-        <PayMongoQrModal
+        <QrPhModal
           listings={listings}
           onClose={() => {
             setQrModalOpen(false)
@@ -86,7 +77,7 @@ export function SellerPaymentsClient({
             value={tab}
             onChange={setTab}
             tabs={[
-              { id: 'confirm', label: 'To Confirm', count: toConfirm.length },
+              { id: 'confirm', label: 'Held / Verifying', count: toConfirm.length },
               { id: 'history', label: 'Payment History', count: history.length },
               { id: 'refunds', label: 'Refunds', count: refunds.length },
             ]}
@@ -109,8 +100,8 @@ export function SellerPaymentsClient({
         </div>
         {tab === 'refunds' && (
           <p className="text-xs text-[var(--text-muted)] mb-4 -mt-1">
-            Buyers can ask for a refund on a confirmed security deposit. Send the money back to the buyer first,
-            then press <strong className="text-[var(--text)]">Mark Refunded</strong> so they see it in their Payments.
+            Buyers can ask for a refund on a confirmed security deposit. A Kasafide admin reviews your chat
+            history and decides: refund the buyer from held funds, or release the money to you.
           </p>
         )}
         <PaymentsTable
@@ -118,7 +109,7 @@ export function SellerPaymentsClient({
           counterpartyLabel="Buyer / Tenant"
           empty={
             tab === 'confirm'
-              ? 'Nothing to confirm. When a buyer pays via QR Ph or Messages, it lands here.'
+              ? 'No held payments. Buyer payments land in Kasafide custody here until verified and released to you.'
               : tab === 'refunds'
                 ? 'No refund requests yet. When a buyer asks for their deposit back, it shows up here.'
                 : 'No finished payments yet.'
@@ -126,36 +117,17 @@ export function SellerPaymentsClient({
           action={(r) => (
             <div className="flex items-center gap-2">
               {r.status === 'pending_verification' && (
-                <>
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    onClick={() => decide(r.id, 'confirmed')}
-                    className="px-3 py-1.5 rounded-xl bg-[var(--success)]/20 text-[var(--success)] text-xs font-extrabold cursor-pointer"
-                  >
-                    Confirm
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    onClick={() => decide(r.id, 'rejected')}
-                    className="px-3 py-1.5 rounded-xl bg-[var(--danger)]/15 text-[var(--danger)] text-xs font-bold cursor-pointer"
-                  >
-                    Reject
-                  </button>
-                </>
+                <span className="text-xs font-bold text-[var(--text-muted)]">Waiting for payment / Kasafide verification</span>
               )}
               {r.status === 'refund_requested' && (
-                <button
-                  type="button"
-                  disabled={isPending}
-                  onClick={() => decide(r.id, 'refunded')}
-                  className="px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer"
-                >
-                  Mark Refunded
-                </button>
+                <span className="text-xs font-bold text-amber-600">Admin reviewing your chat — decision pending</span>
               )}
-              {r.status === 'confirmed' && <span className="text-xs text-[var(--success)] font-bold">✓ Verified</span>}
+              {r.status === 'confirmed' && (
+                <span className="text-xs text-[var(--success)] font-bold">
+                  ✓ Verified — Kasafide releases your net proceeds (after 10% fee)
+                </span>
+              )}
+              {r.status === 'refunded' && <span className="text-xs font-bold text-[var(--text-muted)]">Refunded to buyer</span>}
             </div>
           )}
         />
@@ -164,7 +136,7 @@ export function SellerPaymentsClient({
   )
 }
 
-function PayMongoQrModal({
+function QrPhModal({
   listings,
   onClose,
 }: {
@@ -194,7 +166,7 @@ function PayMongoQrModal({
       })
       const data = await res.json()
       if (!res.ok || (!data.qrString && !data.qrImageUrl)) {
-        throw new Error(data.error || 'Could not generate PayMongo QR Ph code.')
+        throw new Error(data.error || 'Could not generate QR Ph code.')
       }
       setQrData({
         referenceId: data.referenceId,
@@ -224,7 +196,7 @@ function PayMongoQrModal({
               <QrCode className="w-5 h-5" />
             </span>
             <div>
-              <h3 className="text-base font-black text-[var(--text)]">PayMongo QR Ph Checkout</h3>
+              <h3 className="text-base font-black text-[var(--text)]">QR Ph Checkout</h3>
               <p className="text-xs text-[var(--text-muted)]">
                 Scannable via GCash, Maya, BPI, BDO, UnionBank &amp; any QR Ph app
               </p>
@@ -302,7 +274,7 @@ function PayMongoQrModal({
               disabled={loading || Number(amount) <= 0}
               className="w-full py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-sm font-extrabold cursor-pointer disabled:opacity-50"
             >
-              {loading ? 'Generating PayMongo QR Ph…' : 'Generate Dynamic QR Ph'}
+              {loading ? 'Generating QR Ph…' : 'Generate Dynamic QR Ph'}
             </button>
           </form>
         ) : (
@@ -314,7 +286,7 @@ function PayMongoQrModal({
                   qrData.qrImageUrl ||
                   `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrData.qrString)}`
                 }
-                alt="PayMongo QR Ph Code"
+                alt="QR Ph Code"
                 className="w-52 h-52 mx-auto"
               />
             </div>
@@ -323,7 +295,7 @@ function PayMongoQrModal({
               <div className="text-xs font-mono text-[var(--text-muted)] mt-1">Ref: {qrData.referenceId}</div>
             </div>
             <p className="text-xs text-[var(--text-muted)]">
-              Ask the buyer to scan this QR Ph code with GCash, Maya, or any Philippine banking app. Payment status updates automatically via PayMongo webhook.
+              Ask the buyer to scan this QR Ph code with GCash, Maya, or any Philippine banking app. Payment status updates automatically.
             </p>
             <div className="flex gap-2">
               <button
@@ -454,7 +426,7 @@ function PayoutAccountsCard({
   const isMobileWallet = (EWALLET_PROVIDERS as readonly string[]).includes(provider)
 
   const summary = [
-    'QR Ph (PayMongo Active)',
+    'QR Ph Active',
     initial.ewalletNumber && `${initial.ewalletProvider} ${initial.ewalletNumber}`,
     initial.bankAccountNumber && `${initial.bankName} ${initial.bankAccountNumber}`,
   ].filter(Boolean)
@@ -487,11 +459,11 @@ function PayoutAccountsCard({
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-black text-[var(--text)]">Payment Channels &amp; Payout Settings</h2>
             <span className="px-2.5 py-0.5 rounded-full bg-[var(--success)]/15 text-[var(--success)] text-[11px] font-extrabold">
-              QR Ph via PayMongo Ready
+              QR Ph Ready
             </span>
           </div>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Buyers can scan dynamic <strong>QR Ph (PayMongo)</strong> codes automatically or send to your manual backup accounts below.
+            Buyers pay via dynamic <strong>QR Ph</strong> to Kasafide. Kasafide verifies each payment, keeps its 10% platform fee, then releases your net proceeds to the payout account below.
           </p>
           {!open && (
             <p className="text-sm font-bold text-[var(--text)] mt-2">
@@ -513,7 +485,7 @@ function PayoutAccountsCard({
             onClick={() => setOpen((v) => !v)}
             className="px-4 py-2 rounded-xl border border-[var(--border)] text-xs font-extrabold cursor-pointer hover:border-[var(--primary)]"
           >
-            {open ? 'Close' : 'Edit manual accounts'}
+            {open ? 'Close' : 'Edit payout account'}
           </button>
         </div>
       </div>
@@ -534,7 +506,7 @@ function PayoutAccountsCard({
               </span>
               <div>
                 <div className="text-sm font-black text-[var(--text)] flex items-center gap-2">
-                  <span>QR Ph (PayMongo API)</span>
+                  <span>QR Ph</span>
                   <span className="px-2 py-0.5 rounded-full bg-[var(--success)]/15 text-[var(--success)] text-[10px] font-extrabold uppercase">
                     Enabled
                   </span>
@@ -562,7 +534,7 @@ function PayoutAccountsCard({
                     <Wallet className="w-5 h-5" />
                   </span>
                   <div>
-                    <div className="text-sm font-extrabold">Manual E-Wallet Backup</div>
+                    <div className="text-sm font-extrabold">Payout E-Wallet (release destination)</div>
                     <div className="text-[11px] text-[var(--text-muted)]">GCash, Maya, ShopeePay and others</div>
                   </div>
                 </div>
@@ -667,7 +639,7 @@ function PayoutAccountsCard({
             disabled={isPending || (!walletOn && !bankOn)}
             className="px-6 py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-sm cursor-pointer disabled:opacity-50"
           >
-            {isPending ? 'Saving…' : 'Save manual backup settings'}
+            {isPending ? 'Saving…' : 'Save payout account'}
           </button>
         </form>
       )}
