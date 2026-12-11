@@ -2,12 +2,20 @@ import { NextResponse } from 'next/server'
 import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
 import { createCheckoutSession, createQrPhPaymentIntent } from '@/lib/paymongo'
+import { isVerifiedMember } from '@/lib/verified-member'
 
 export async function POST(request: Request) {
   try {
     const user = await appAuth.getCurrentUser()
     if (!user) {
       return NextResponse.json({ error: 'Please sign in to pay.' }, { status: 401 })
+    }
+    // Verified members only, either portal role (lib/verified-member.ts).
+    if (!(await isVerifiedMember(user.id))) {
+      return NextResponse.json(
+        { error: 'Please complete identity verification first — only verified members can make payments.' },
+        { status: 403 },
+      )
     }
 
     const body = await request.json()
@@ -30,6 +38,7 @@ export async function POST(request: Request) {
     let qrImageUrl: string | undefined
     let qrString: string | undefined
     let checkoutUrl: string | undefined
+    let externalId: string | undefined
     let status = 'awaiting_next_action'
 
     try {
@@ -42,6 +51,7 @@ export async function POST(request: Request) {
       })
       qrImageUrl = qrResult.qrImageUrl
       qrString = qrResult.qrString
+      externalId = qrResult.id || undefined
       status = qrResult.status
     } catch {
       // Fallback to PayMongo Checkout Session (which includes QR Ph) if direct QR Ph intent is unavailable
@@ -56,6 +66,7 @@ export async function POST(request: Request) {
       })
       checkoutUrl = session.checkoutUrl
       qrString = session.checkoutUrl
+      externalId = session.id || undefined
       status = session.status
     }
 
@@ -88,6 +99,7 @@ export async function POST(request: Request) {
               methodLabel: 'QR Ph',
               amount: Number(amount),
               status: 'pending_verification',
+              externalId: externalId || null,
               notes: 'Awaiting QR Ph payment',
             },
           })

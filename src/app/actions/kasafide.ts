@@ -4,6 +4,7 @@ import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
 import { createPaymongoRefund } from '@/lib/paymongo'
 import { ownsPath, ownsPublicUrl } from '@/lib/storage'
+import { isVerifiedMember } from '@/lib/verified-member'
 
 function toRelId(value: string | number | null | undefined): string | number | undefined {
   if (value === null || value === undefined || value === '') return undefined
@@ -202,13 +203,8 @@ export async function sendMessageAction(input: {
     userCollection === 'admins' ||
     ['admin', 'superadmin', 'super_duper_admin'].includes(String((user as unknown as { role?: string }).role ?? ''))
   if (!isSupportMsg && !isStaffUser) {
-    const senderDoc = await payload
-      .findByID({ collection: 'users', id: user.id, user, overrideAccess: false, depth: 0 })
-      .catch(() => null)
-    const status =
-      (senderDoc as unknown as { accountStatus?: string } | null)?.accountStatus ??
-      (user as unknown as { accountStatus?: string }).accountStatus
-    if (status !== 'verified') {
+    // Role-agnostic: a verified seller in Buyer Mode is a verified buyer.
+    if (!(await isVerifiedMember(user.id))) {
       return {
         ok: false,
         error: 'Please complete identity verification first — only verified members can message sellers. Open Verification in your portal to get verified.',

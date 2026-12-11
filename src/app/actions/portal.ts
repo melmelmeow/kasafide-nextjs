@@ -13,7 +13,8 @@ import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
 import { ownsPath } from '@/lib/storage'
 import { MOBILE_EWALLETS } from '@/lib/payout-options'
-import { createCheckoutSession, createQrPhPaymentIntent } from '@/lib/paymongo'
+import { createCheckoutSession, createQrPhPaymentIntent, createRedirectPaymentIntent } from '@/lib/paymongo'
+import { isVerifiedMember } from '@/lib/verified-member'
 import type { ActionResult } from './kasafide'
 
 const STAFF = ['admin', 'superadmin', 'super_duper_admin']
@@ -190,8 +191,11 @@ export type PayRequestQrResult = ActionResult & {
   qrString?: string
   qrImageUrl?: string
   checkoutUrl?: string
+  redirectUrl?: string
   referenceId?: string
 }
+
+export type PayRequestMethod = 'qrph' | 'gcash' | 'maya' | 'card'
 
 /**
  * Paying a request (buyer) — PayMongo ONLY. Direct-to-seller payments were
@@ -203,18 +207,16 @@ export type PayRequestQrResult = ActionResult & {
  */
 export async function payRequestQrAction(input: {
   messageId: string
+  /** Buyer-chosen method. qrph = inline QR; gcash/maya = wallet redirect; card = checkout (card/bank apps). */
+  method?: PayRequestMethod
 }): Promise<PayRequestQrResult> {
   const user = await appAuth.getCurrentUser()
   if (!user) return { ok: false, error: 'Please sign in to pay.' }
 
-  if ((user as unknown as { accountStatus?: string }).accountStatus !== 'verified') {
-    const payload0 = await getPayloadClient()
-    const me = await payload0
-      .findByID({ collection: 'users', id: user.id, user, overrideAccess: false, depth: 0 })
-      .catch(() => null)
-    if ((me as unknown as { accountStatus?: string } | null)?.accountStatus !== 'verified') {
-      return { ok: false, error: 'Please complete identity verification first — only verified members can make payments.' }
-    }
+  // One accountStatus gates both portals: a verified seller in Buyer Mode is
+  // a verified buyer (see lib/verified-member.ts).
+  if (!(await isVerifiedMember(user.id))) {
+    return { ok: false, error: 'Please complete identity verification first — only verified members can make payments.' }
   }
 
   const payload = await getPayloadClient()
@@ -239,40 +241,102 @@ export async function payRequestQrAction(input: {
     },
   })
   if (existing.docs.length > 0) {
-    return { ok: false, error: 'You already paid this request. Kasafide is verifying it — check Payments for its status.' }
+    const prior = existing.docs[0] as unknown as { id: string | number; status: string; createdAt: string }
+    // A record is created when the QR/link is *generated*, not when paid. A
+    // stale unpaid attempt must not block regeneration forever.
+    const ageMs = Date.now() - new Date(prior.createdAt).getTime()
+    const REGENERATE_AFTER_MS = 15 * 60 * 1000
+    if (prior.status !== 'pending_verification' || ageMs < REGENERATE_AFTER_MS) {
+      return { ok: false, error: 'You already paid this request. Kasafide is verifying it — check Payments for its status.' }
+    }
+    await payload.delete({ collection: 'payments', id: prior.id, overrideAccess: true }).catch(() => null)
   }
 
   const referenceCode = `KF-QR-${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`
   const origin = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
 
+  const chosen: PayRequestMethod =
+    input.method === 'gcash' || input.method === 'maya' || input.method === 'card' ? input.method : 'qrph'
+  const amount = Number(msg.requestedAmount)
+  const successUrl = `${origin}/module/buyer/payments?ref=${referenceCode}&status=success`
+  const failedUrl = `${origin}/module/buyer/payments?ref=${referenceCode}&status=cancelled`
+
   let qrString: string | undefined
   let qrImageUrl: string | undefined
   let checkoutUrl: string | undefined
-  try {
-    const qr = await createQrPhPaymentIntent({
+  let redirectUrl: string | undefined
+  let externalId: string | undefined
+  let paymentMethod: string = chosen === 'card' ? 'ewallet' : chosen
+  let methodLabel =
+    chosen === 'gcash'
+      ? 'GCash'
+      : chosen === 'maya'
+        ? 'Maya'
+        : chosen === 'card'
+          ? 'Checkout (Card / Bank)'
+          : 'QR Ph'
+
+  const makeCheckout = () =>
+    createCheckoutSession({
       referenceNumber: referenceCode,
-      amount: Number(msg.requestedAmount),
+      amount,
       description: `Kasafide payment request (${referenceCode})`,
       payerName: user.fullName || undefined,
       payerEmail: user.email,
+      successUrl,
+      cancelUrl: failedUrl,
+      paymentMethodTypes:
+        chosen === 'gcash'
+          ? ['gcash']
+          : chosen === 'maya'
+            ? ['paymaya']
+            : chosen === 'card'
+              ? ['card', 'grab_pay']
+              : undefined,
     })
-    qrString = qr.qrString
-    qrImageUrl = qr.qrImageUrl
-  } catch (qrErr) {
-    try {
-      const session = await createCheckoutSession({
+
+  try {
+    if (chosen === 'qrph') {
+      const qr = await createQrPhPaymentIntent({
         referenceNumber: referenceCode,
-        amount: Number(msg.requestedAmount),
+        amount,
         description: `Kasafide payment request (${referenceCode})`,
         payerName: user.fullName || undefined,
         payerEmail: user.email,
-        successUrl: `${origin}/module/buyer/payments?ref=${referenceCode}&status=success`,
-        cancelUrl: `${origin}/module/buyer/payments?ref=${referenceCode}&status=cancelled`,
       })
+      qrString = qr.qrString
+      qrImageUrl = qr.qrImageUrl
+      externalId = qr.id || undefined
+    } else if (chosen === 'gcash' || chosen === 'maya') {
+      const redirect = await createRedirectPaymentIntent({
+        referenceNumber: referenceCode,
+        amount,
+        description: `Kasafide payment request (${referenceCode})`,
+        method: chosen === 'gcash' ? 'gcash' : 'paymaya',
+        payerName: user.fullName || undefined,
+        payerEmail: user.email,
+        successUrl,
+        failedUrl,
+      })
+      redirectUrl = redirect.redirectUrl
+      externalId = redirect.id || undefined
+    } else {
+      const session = await makeCheckout()
       checkoutUrl = session.checkoutUrl
-      qrString = session.checkoutUrl
+      externalId = session.id || undefined
+    }
+  } catch (primaryErr) {
+    // Fall back to the hosted checkout, scoped to the chosen method where possible.
+    try {
+      const session = await makeCheckout()
+      checkoutUrl = session.checkoutUrl
+      externalId = session.id || undefined
+      if (chosen === 'gcash' || chosen === 'maya') {
+        paymentMethod = 'ewallet'
+        methodLabel = chosen === 'gcash' ? 'Checkout (GCash)' : 'Checkout (Maya)'
+      }
     } catch (sessionErr) {
-      console.error('[payRequestQr] QR intent and checkout both failed:', { qrErr, sessionErr })
+      console.error('[payRequestQr] chosen method and checkout both failed:', { chosen, primaryErr, sessionErr })
       return {
         ok: false,
         error:
@@ -291,22 +355,27 @@ export async function payRequestQrAction(input: {
       payer: user.id,
       payee: asId(msg.sender),
       paymentType: (msg.requestedPaymentType as PayType) || 'rent',
-      method: 'qrph',
-      methodLabel: 'QR Ph',
-      amount: Number(msg.requestedAmount),
+      method: paymentMethod as 'qrph',
+      methodLabel,
+      amount,
       periodLabel: msg.requestedPeriodLabel || 'Current Period',
       status: 'pending_verification',
       requestMessage: msg.id,
-      notes: 'Awaiting QR Ph payment to Kasafide (PayMongo)',
+      externalId: externalId || null,
+      notes: `Awaiting ${methodLabel} payment to Kasafide (PayMongo)`,
     },
   })
 
   return {
     ok: true,
-    message: 'Scan the QR Ph code to pay. Payment auto-confirms when PayMongo verifies it.',
+    message:
+      chosen === 'qrph'
+        ? 'Scan the QR Ph code to pay. Payment auto-confirms when PayMongo verifies it.'
+        : 'Continue to your wallet/checkout to pay. Payment auto-confirms when PayMongo verifies it.',
     qrString,
     qrImageUrl,
     checkoutUrl,
+    redirectUrl,
     referenceId: referenceCode,
   }
 }

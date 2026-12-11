@@ -42,11 +42,11 @@ export async function POST(request: Request) {
           collection: 'payments',
           id: doc.id,
           overrideAccess: true,
+          context: { paymongoWebhook: true },
           data: {
             status: 'confirmed',
-            notes: `Paid via QR Ph webhook (${eventType}) at ${new Date().toISOString()}${
-              paymongoPaymentId ? ` [PM_PAY:${paymongoPaymentId}]` : ''
-            }`,
+            ...(paymongoPaymentId ? { externalId: paymongoPaymentId } : {}),
+            notes: `Paid via PayMongo webhook (${eventType}) at ${new Date().toISOString()}`,
           },
         })
 
@@ -92,9 +92,11 @@ export async function POST(request: Request) {
           collection: 'payments',
           id: existing.docs[0].id,
           overrideAccess: true,
+          context: { paymongoWebhook: true },
           data: {
             status: 'refunded',
-            notes: `Refunded via QR Ph webhook at ${new Date().toISOString()}`,
+            ...(paymongoPaymentId ? { externalId: paymongoPaymentId } : {}),
+            notes: `Refunded via PayMongo webhook at ${new Date().toISOString()}`,
           },
         })
       }

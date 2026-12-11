@@ -55,6 +55,10 @@ export const Payments: CollectionConfig = {
       // Update access lets either side touch the row; this decides WHAT each side may change.
       // Without it a buyer could mark their own payment "confirmed" or change the amount.
       ({ data, originalDoc, operation, req }) => {
+        // The PayMongo webhook has no signed-in user; it identifies itself via
+        // context (see app/api/paymongo/webhook/route.ts). Without this bypass
+        // its confirm/refund updates throw here and payments never confirm.
+        if (req.context?.paymongoWebhook) return data
         if (operation !== 'update' || !originalDoc || hasStaffReq(req)) return data
         const user = getReqUser(req)
         const me = String(user?.id ?? '')
@@ -105,6 +109,14 @@ export const Payments: CollectionConfig = {
   },
   fields: [
     { name: 'referenceCode', type: 'text', required: true, unique: true, index: true },
+    // PayMongo object id: payment-intent id at QR generation, checkout-session
+    // id for checkout, overwritten with the payment id once the webhook confirms.
+    {
+      name: 'externalId',
+      type: 'text',
+      index: true,
+      admin: { position: 'sidebar', description: 'PayMongo payment / intent / checkout session ID.' },
+    },
     { name: 'listing', type: 'relationship', relationTo: 'listings', required: true, index: true },
     { name: 'payer', type: 'relationship', relationTo: 'users', required: true, index: true },
     { name: 'payee', type: 'relationship', relationTo: 'users', required: true, index: true },

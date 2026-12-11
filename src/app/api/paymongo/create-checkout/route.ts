@@ -2,12 +2,20 @@ import { NextResponse } from 'next/server'
 import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
 import { createCheckoutSession } from '@/lib/paymongo'
+import { isVerifiedMember } from '@/lib/verified-member'
 
 export async function POST(request: Request) {
   try {
     const user = await appAuth.getCurrentUser()
     if (!user) {
       return NextResponse.json({ error: 'Please sign in to pay.' }, { status: 401 })
+    }
+    // Verified members only, either portal role (lib/verified-member.ts).
+    if (!(await isVerifiedMember(user.id))) {
+      return NextResponse.json(
+        { error: 'Please complete identity verification first — only verified members can make payments.' },
+        { status: 403 },
+      )
     }
 
     const body = await request.json()
@@ -65,6 +73,7 @@ export async function POST(request: Request) {
               methodLabel: 'Checkout (GCash / Maya / Card / QR Ph)',
               amount: Number(amount),
               status: 'pending_verification',
+              externalId: session.id || null,
               notes: `Checkout ${session.id}`,
             },
           })

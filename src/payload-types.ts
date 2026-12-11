@@ -697,6 +697,10 @@ export interface Message {
 export interface Payment {
   id: number;
   referenceCode: string;
+  /**
+   * PayMongo payment / intent / checkout session ID.
+   */
+  externalId?: string | null;
   listing: number | Listing;
   payer: number | User;
   payee: number | User;
@@ -1333,6 +1337,7 @@ export interface MessagesSelect<T extends boolean = true> {
  */
 export interface PaymentsSelect<T extends boolean = true> {
   referenceCode?: T;
+  externalId?: T;
   listing?: T;
   payer?: T;
   payee?: T;

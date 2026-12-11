@@ -25,6 +25,7 @@ export type CreateCheckoutParams = {
   payerName?: string
   successUrl: string
   cancelUrl: string
+  paymentMethodTypes?: string[]
 }
 
 export type CheckoutSessionResponse = {
@@ -78,7 +79,9 @@ export async function createCheckoutSession(
           show_line_items: true,
           description: params.description,
           reference_number: params.referenceNumber,
-          payment_method_types: ['qrph', 'gcash', 'paymaya', 'card', 'grab_pay'],
+          payment_method_types: params.paymentMethodTypes?.length
+    ? params.paymentMethodTypes
+    : ['qrph', 'gcash', 'paymaya', 'card', 'grab_pay'],
           line_items: [
             {
               currency: 'PHP',
@@ -213,6 +216,120 @@ export async function createQrPhPaymentIntent(params: CreateQrPhParams): Promise
   }
 }
 
+export type CreateRedirectParams = CreateQrPhParams & {
+  method: 'gcash' | 'paymaya'
+  successUrl: string
+  failedUrl: string
+}
+
+export type RedirectPaymentResponse = {
+  id: string
+  referenceNumber: string
+  redirectUrl: string
+  status: string
+}
+
+/**
+ * GCash/Maya via PaymentIntent: create intent → payment method → attach with
+ * redirect. Returns the wallet redirect URL the buyer must be sent to; the
+ * webhook (payment.paid, metadata.reference_code) confirms settlement.
+ */
+export async function createRedirectPaymentIntent(params: CreateRedirectParams): Promise<RedirectPaymentResponse> {
+  const amountCentavos = Math.round(params.amount * 100)
+  if (!Number.isFinite(amountCentavos) || amountCentavos < 100) {
+    throw new Error('PayMongo requires a minimum amount of ₱1.00.')
+  }
+  const label = params.method === 'gcash' ? 'GCash' : 'Maya'
+
+  const intentRes = await fetch(`${PAYMONGO_BASE_URL}/payment_intents`, {
+    method: 'POST',
+    headers: {
+      Authorization: getAuthHeader(),
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      data: {
+        attributes: {
+          amount: amountCentavos,
+          payment_method_allowed: [params.method],
+          currency: 'PHP',
+          capture_type: 'automatic',
+          description: params.description,
+          metadata: { reference_code: params.referenceNumber },
+        },
+      },
+    }),
+  })
+  const intentJson = await intentRes.json().catch(() => ({}))
+  if (!intentRes.ok) {
+    const detail = intentJson?.errors?.[0]?.detail || `PayMongo ${label} intent failed (${intentRes.status})`
+    throw new Error(detail)
+  }
+  const intentId = String(intentJson?.data?.id || '')
+
+  const pmRes = await fetch(`${PAYMONGO_BASE_URL}/payment_methods`, {
+    method: 'POST',
+    headers: {
+      Authorization: getAuthHeader(),
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      data: {
+        attributes: {
+          type: params.method,
+          billing: {
+            name: params.payerName || 'Kasafide Member',
+            email: params.payerEmail || 'payments@kasafide.com',
+          },
+        },
+      },
+    }),
+  })
+  const pmJson = await pmRes.json().catch(() => ({}))
+  if (!pmRes.ok) {
+    const detail = pmJson?.errors?.[0]?.detail || `PayMongo ${label} method failed (${pmRes.status})`
+    throw new Error(detail)
+  }
+  const pmId = String(pmJson?.data?.id || '')
+
+  const attachRes = await fetch(`${PAYMONGO_BASE_URL}/payment_intents/${intentId}/attach`, {
+    method: 'POST',
+    headers: {
+      Authorization: getAuthHeader(),
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      data: {
+        attributes: {
+          payment_method: pmId,
+          // GCash/Maya attach requires return_url (verified against the live API).
+          return_url: params.successUrl,
+        },
+      },
+    }),
+  })
+  const attachJson = await attachRes.json().catch(() => ({}))
+  if (!attachRes.ok) {
+    const detail = attachJson?.errors?.[0]?.detail || `PayMongo ${label} attach failed (${attachRes.status})`
+    throw new Error(detail)
+  }
+
+  const attr = attachJson?.data?.attributes || {}
+  const redirectUrl = attr?.next_action?.redirect?.url ? String(attr.next_action.redirect.url) : ''
+  if (!redirectUrl) {
+    throw new Error(`PayMongo ${label} did not return a redirect URL.`)
+  }
+  return {
+    id: intentId,
+    referenceNumber: params.referenceNumber,
+    redirectUrl,
+    status: String(attr.status || 'awaiting_next_action'),
+  }
+}
+
 export async function createPaymongoRefund(params: {
   paymentId: string
   amount: number
@@ -259,7 +376,11 @@ export function verifyPaymongoWebhookSignature(
   signatureHeader: string | null,
 ): boolean {
   const webhookSecret = process.env.PAYMONGO_WEBHOOK_SECRET || ''
-  if (!webhookSecret) return true // Allow local dev if secret isn't configured yet
+  if (!webhookSecret) {
+    // Fail closed in production: without a secret, anyone could forge
+    // "payment.paid" events. Local dev (no secret) still allows unsigned calls.
+    return process.env.NODE_ENV !== 'production'
+  }
   if (!signatureHeader) return false
 
   const parts = Object.fromEntries(
@@ -270,13 +391,17 @@ export function verifyPaymongoWebhookSignature(
   )
 
   const timestamp = parts.t
-  const expectedSig = parts.li || parts.te
-  if (!timestamp || !expectedSig) return false
+  if (!timestamp) return false
 
   const signedPayload = `${timestamp}.${rawBody}`
   const computed = createHmac('sha256', webhookSecret).update(signedPayload).digest('hex')
 
-  const a = Buffer.from(computed, 'utf8')
-  const b = Buffer.from(expectedSig, 'utf8')
-  return a.length === b.length && timingSafeEqual(a, b)
+  // PayMongo sends both te (test secret) and li (live secret) signatures;
+  // accept whichever matches the configured secret for this environment.
+  return [parts.li, parts.te].some((expectedSig) => {
+    if (!expectedSig) return false
+    const a = Buffer.from(computed, 'utf8')
+    const b = Buffer.from(expectedSig, 'utf8')
+    return a.length === b.length && timingSafeEqual(a, b)
+  })
 }

@@ -1389,8 +1389,9 @@ function PayNowDialog({
   onClose: () => void
   onPaid: () => void
 }) {
-  const [qr, setQr] = useState<{ qrString?: string; qrImageUrl?: string; checkoutUrl?: string; referenceId?: string } | null>(null)
+  const [qr, setQr] = useState<{ qrString?: string; qrImageUrl?: string; checkoutUrl?: string; redirectUrl?: string; referenceId?: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [payMethod, setPayMethod] = useState<'qrph' | 'gcash' | 'maya' | 'card'>('qrph')
   const [isPending, startTransition] = useTransition()
   const amount = Number(message.requestedAmount) || 0
   const fee = Math.round(amount * 0.1 * 100) / 100
@@ -1398,24 +1399,37 @@ function PayNowDialog({
 
   const [qrImgFailed, setQrImgFailed] = useState(false)
 
+  const METHOD_OPTIONS: Array<{ value: typeof payMethod; label: string; hint: string }> = [
+    { value: 'qrph', label: 'QR Ph', hint: 'Scan with any app' },
+    { value: 'gcash', label: 'GCash', hint: 'Redirect to GCash' },
+    { value: 'maya', label: 'Maya', hint: 'Redirect to Maya' },
+    { value: 'card', label: 'Card / Bank', hint: 'Secure checkout' },
+  ]
+
   function generate() {
     setError(null)
     setQrImgFailed(false)
     startTransition(async () => {
       try {
-        const res = await payRequestQrAction({ messageId: message.id })
+        const res = await payRequestQrAction({ messageId: message.id, method: payMethod })
         if (!res.ok) {
-          setError(res.error || 'Could not generate the QR Ph code. Please try again.')
+          setError(res.error || 'Could not generate the payment code. Please try again.')
           return
         }
-        if (!res.qrImageUrl && !res.qrString && !res.checkoutUrl) {
+        if (!res.qrImageUrl && !res.qrString && !res.checkoutUrl && !res.redirectUrl) {
           setError('PayMongo did not return a QR code or payment link. Please try again in a moment.')
           return
         }
-        setQr({ qrString: res.qrString, qrImageUrl: res.qrImageUrl, checkoutUrl: res.checkoutUrl, referenceId: res.referenceId })
+        setQr({
+          qrString: res.qrString,
+          qrImageUrl: res.qrImageUrl,
+          checkoutUrl: res.checkoutUrl,
+          redirectUrl: res.redirectUrl,
+          referenceId: res.referenceId,
+        })
         onPaid()
       } catch {
-        setError('Connection problem — the QR Ph code could not be generated. Check your internet and try again.')
+        setError('Connection problem — the payment code could not be generated. Check your internet and try again.')
       }
     })
   }
@@ -1440,8 +1454,8 @@ function PayNowDialog({
         <div className="space-y-4">
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-4 py-3 text-xs space-y-1.5">
             <p>
-              <strong className="text-[var(--text)]">You pay Kasafide securely via QR Ph</strong> — scan with
-              GCash, Maya, or any Philippine banking app (UnionBank, BDO, BPI, …).
+              <strong className="text-[var(--text)]">You pay Kasafide securely</strong> — via QR Ph (any
+              Philippine banking/e-wallet app), GCash, Maya, or card/bank checkout.
             </p>
             <p className="text-[var(--text-muted)]">
               Kasafide verifies your payment, keeps a 10% platform fee ({peso(fee)}), and releases{' '}
@@ -1451,14 +1465,49 @@ function PayNowDialog({
           </div>
 
           {!qr ? (
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={generate}
-              className="w-full py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-black text-sm cursor-pointer disabled:opacity-50"
-            >
-              {isPending ? 'Generating QR Ph…' : error ? 'Try again' : `Generate QR Ph code for ${peso(amount)}`}
-            </button>
+            <>
+              <div>
+                <p className="text-xs font-bold text-[var(--text)] mb-2">How do you want to pay?</p>
+                <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Payment method">
+                  {METHOD_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={payMethod === opt.value}
+                      onClick={() => {
+                        setPayMethod(opt.value)
+                        setError(null)
+                      }}
+                      className={`rounded-xl border px-2 py-2.5 text-center cursor-pointer transition-colors ${
+                        payMethod === opt.value
+                          ? 'border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--text)]'
+                          : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-soft)]'
+                      }`}
+                    >
+                      <span className="block text-xs font-black">{opt.label}</span>
+                      <span className="block text-[10px] mt-0.5">{opt.hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={generate}
+                className="w-full py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-black text-sm cursor-pointer disabled:opacity-50"
+              >
+                {isPending
+                  ? 'Preparing payment…'
+                  : payMethod === 'qrph'
+                    ? `Generate QR Ph code for ${peso(amount)}`
+                    : payMethod === 'gcash'
+                      ? `Continue to GCash — ${peso(amount)}`
+                      : payMethod === 'maya'
+                        ? `Continue to Maya — ${peso(amount)}`
+                        : `Continue to secure checkout — ${peso(amount)}`}
+              </button>
+            </>
           ) : (
             <div className="flex flex-col items-center space-y-3 text-center">
               {showQrImage ? (
@@ -1494,6 +1543,22 @@ function PayNowDialog({
                 >
                   Open GCash / Maya / Card checkout →
                 </a>
+              )}
+              {qr.redirectUrl && (
+                <a
+                  href={qr.redirectUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-black text-sm"
+                >
+                  Continue in {payMethod === 'gcash' ? 'GCash' : 'Maya'} to pay {peso(amount)} →
+                </a>
+              )}
+              {qr.redirectUrl && (
+                <p className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 p-3 text-xs text-[var(--text-muted)]">
+                  Finish the payment in your {payMethod === 'gcash' ? 'GCash' : 'Maya'} app, then come back — this chat
+                  updates automatically once PayMongo confirms.
+                </p>
               )}
               {qr.referenceId && (
                 <p className="text-[11px] font-mono text-[var(--text-muted)]">Ref: {qr.referenceId}</p>
