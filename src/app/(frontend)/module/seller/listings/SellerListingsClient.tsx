@@ -289,9 +289,19 @@ export function SellerListingsClient({
 
                     {/* Inline Compact Stats Row (Bundui Variant 01 style) */}
                     <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-[var(--text-muted)]">
-                      <span className="inline-flex items-center gap-1.5" title="Available units">
-                        <Home className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                        {item.availableUnits}/{item.totalUnits} units
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-bold ${
+                          item.availableUnits > 0
+                            ? 'bg-[var(--success)]/12 text-[var(--success)]'
+                            : 'bg-[var(--danger)]/12 text-[var(--danger)]'
+                        }`}
+                        title={`${item.availableUnits} of ${item.totalUnits} slot${item.totalUnits === 1 ? '' : 's'} available`}
+                      >
+                        <Home className="h-3.5 w-3.5" />
+                        {item.availableUnits > 0
+                          ? `${item.availableUnits} available slot${item.availableUnits === 1 ? '' : 's'}`
+                          : 'No slots available'}
+                        <span className="font-semibold opacity-75">/ {item.totalUnits}</span>
                       </span>
                       {item.propertyType !== 'lot' && (
                         <>

@@ -731,6 +731,8 @@ export async function createSellerListingAction(input: {
   priceNegotiable: boolean
   hasMultipleUnits: boolean
   totalUnits: number
+  /** Slots open right now (0..totalUnits). Omitted → every unit is available. */
+  availableUnits?: number
   ownershipDocType: 'tct' | 'cct' | 'deed_of_sale' | 'tax_declaration' | 'spa_authorization'
   /** Public URLs returned by /api/uploads (kind 'listing-photo'); the first one is the cover. */
   photoUrls: string[]
@@ -786,6 +788,13 @@ export async function createSellerListingAction(input: {
     .replace(/^-|-$/g, '')
   const uniqueSlug = `${slugBase}-${Date.now().toString(36).slice(-4)}`
 
+  // Same clamping as updateSellerListingUnitsAction: whole number, 0..totalUnits.
+  const totalUnits = Math.max(1, Math.floor(Number(input.totalUnits) || 1))
+  const requestedAvailable = Number(input.availableUnits)
+  const availableUnits = Number.isFinite(requestedAvailable)
+    ? Math.min(totalUnits, Math.max(0, Math.floor(requestedAvailable)))
+    : totalUnits
+
   try {
     const created = await payload.create({
       collection: 'listings',
@@ -814,8 +823,8 @@ export async function createSellerListingAction(input: {
         amenities: input.amenities.filter(Boolean).map((label) => ({ label })),
         priceNegotiable: Boolean(input.priceNegotiable),
         hasMultipleUnits: Boolean(input.hasMultipleUnits),
-        totalUnits: Math.max(1, Number(input.totalUnits) || 1),
-        availableUnits: Math.max(1, Number(input.totalUnits) || 1),
+        totalUnits,
+        availableUnits,
         ownershipDocType: input.ownershipDocType as 'tct' | 'deed_of_sale' | 'tax_declaration',
         ownershipDocPath: input.ownershipDocPath,
         photoUrls,

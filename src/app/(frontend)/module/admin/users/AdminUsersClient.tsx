@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
+import { Search, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { adminModerateUserAction } from '@/app/actions/kasafide'
 import { AdminVerificationReviewDrawer } from '@/components/kasafide/AdminVerificationReviewDrawer'
@@ -21,13 +22,44 @@ export function AdminUsersClient({ rows }: { rows: AdminUserRow[] }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [roleFilter, setRoleFilter] = useState('')
+  const [query, setQuery] = useState('')
   const [reviewUser, setReviewUser] = useState<AdminUserRow | null>(null)
 
-  const shown = rows.filter((u) => (!roleFilter ? true : u.role === roleFilter))
+  const q = query.trim().toLowerCase()
+  const shown = rows.filter(
+    (u) =>
+      (!roleFilter || u.role === roleFilter) &&
+      (!q ||
+        u.fullName.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        u.role.toLowerCase().includes(q) ||
+        u.accountStatus.toLowerCase().includes(q)),
+  )
 
   return (
     <div>
-      <div className="flex flex-wrap gap-2 mb-5">
+      <div className="flex flex-wrap items-center gap-2 mb-5">
+        <div className="relative w-full sm:w-auto sm:min-w-[280px] sm:flex-1 sm:max-w-md order-first">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--primary)] pointer-events-none" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search name, email, role, or status…"
+            aria-label="Search users"
+            className="w-full pl-10 pr-9 py-2.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
         {[
           ['', 'All Accounts'],
           ['seller', 'Sellers'],
@@ -60,6 +92,13 @@ export function AdminUsersClient({ rows }: { rows: AdminUserRow[] }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border)]/50">
+            {shown.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-10 px-5 text-center text-sm text-[var(--text-muted)]">
+                  {q ? <>No users match &ldquo;{query.trim()}&rdquo;.</> : 'No users found.'}
+                </td>
+              </tr>
+            )}
             {shown.map((u) => (
               <tr key={u.id}>
                 <td data-label="User" className="py-3.5 px-5 font-extrabold">

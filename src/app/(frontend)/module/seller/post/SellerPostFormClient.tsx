@@ -45,7 +45,7 @@ export function SellerPostFormClient({
   const [bathrooms, setBathrooms] = useState('1')
   const [floorAreaSqm, setFloorAreaSqm] = useState('65')
   const [lotAreaSqm, setLotAreaSqm] = useState('80')
-  // Frontend-only for now: not sent to the backend yet.
+  // Slots open right now; saved as the listing's availableUnits (capped at total units).
   const [availableSlots, setAvailableSlots] = useState('1')
   const [description, setDescription] = useState('')
   const [ownershipDocType, setOwnershipDocType] = useState<
@@ -54,6 +54,8 @@ export function SellerPostFormClient({
   const [priceNegotiable, setPriceNegotiable] = useState(true)
   const [hasMultipleUnits, setHasMultipleUnits] = useState(false)
   const [totalUnits, setTotalUnits] = useState('1')
+  // Without Multi-Unit Building the listing is a single unit.
+  const maxSlots = hasMultipleUnits ? Math.max(1, Math.floor(Number(totalUnits) || 1)) : 1
   const [amenities, setAmenities] = useState<string[]>(['Flood-Free Area', 'Own Meralco & Water Meter'])
   const [feedback, setFeedback] = useState<string | null>(null)
   const [photos, setPhotos] = useState<Photo[]>([])
@@ -149,7 +151,8 @@ export function SellerPostFormClient({
             amenities,
             priceNegotiable,
             hasMultipleUnits,
-            totalUnits: Number(totalUnits),
+            totalUnits: maxSlots,
+            availableUnits: Math.min(maxSlots, Math.max(0, Math.floor(Number(availableSlots) || 0))),
             ownershipDocType,
             photoUrls: photos.map((p) => p.url),
             ownershipDocPath: ownershipDoc.path,
@@ -408,10 +411,17 @@ export function SellerPostFormClient({
               <input
                 type="number"
                 min={0}
+                max={maxSlots}
                 value={availableSlots}
                 onChange={(e) => setAvailableSlots(e.target.value)}
+                onBlur={() =>
+                  setAvailableSlots(String(Math.min(maxSlots, Math.max(0, Math.floor(Number(availableSlots) || 0)))))
+                }
                 className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)]"
               />
+              <p className="mt-1 text-[10.5px] text-[var(--text-muted)]">
+                of {maxSlots} total{maxSlots === 1 ? ' · tick Multi-Unit Building below for more' : ''}
+              </p>
             </div>
           </div>
         </section>
