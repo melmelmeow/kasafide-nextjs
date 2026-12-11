@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CalendarDays, CreditCard, Headset, House, Reply, RotateCcw, Send, Sparkles, Trash2, X } from 'lucide-react'
+import { CalendarDays, CreditCard, Headset, House, QrCode, Reply, RotateCcw, Send, Sparkles, Trash2, X } from 'lucide-react'
 import {
   deleteMessageAction,
   processRefundInThreadAction,
@@ -87,11 +87,11 @@ const peso = (n: number) => `\u20B1${n.toLocaleString('en-PH', { minimumFraction
 function statusChip(status: string | undefined, fromMe: boolean) {
   switch (status) {
     case 'pending_verification':
-      return { text: fromMe ? 'Paid � confirm in Payments' : 'Paid � waiting for seller', cls: 'bg-[var(--warning)]/20 text-[var(--warning)]' }
+      return { text: fromMe ? 'Paid · confirm in Payments' : 'Paid · waiting for seller', cls: 'bg-[var(--warning)]/20 text-[var(--warning)]' }
     case 'confirmed':
       return { text: 'Paid & confirmed', cls: 'bg-[var(--success)]/20 text-[var(--success)]' }
     case 'rejected':
-      return { text: fromMe ? 'Payment rejected' : 'Rejected � pay again', cls: 'bg-[var(--danger)]/20 text-[var(--danger)]' }
+      return { text: fromMe ? 'Payment rejected' : 'Rejected · pay again', cls: 'bg-[var(--danger)]/20 text-[var(--danger)]' }
     case 'refund_requested':
       return { text: 'Refund requested', cls: 'bg-[var(--warning)]/20 text-[var(--warning)]' }
     case 'refunded':
@@ -115,7 +115,7 @@ export function MessengerWorkspace({
   const [isPending, startTransition] = useTransition()
 
   // Members see Meowrie (which handles both Gemini AI and live Admin escalation) + direct user threads.
-  // Never show a duplicate "Kasafide Support � Live Agent" entry in the member sidebar.
+  // Never show a duplicate "Kasafide Support · Live Agent" entry in the member sidebar.
   const supportThread = mode === 'member' ? threads.find((t) => t.partnerId === SUPPORT_ID) : undefined
   const memberVisibleThreads = mode === 'member' ? threads.filter((t) => t.partnerId !== SUPPORT_ID) : threads
   const memberExtraThreads: ThreadView[] = []
@@ -158,7 +158,7 @@ export function MessengerWorkspace({
     {
       id: 'welcome',
       from: 'bot',
-      text: "Meow! Hi, I'm Meowrie � Kasafide's Gemini AI customer service for Sta. Maria, Bulacan. Ask me anything, or escalate to a live Admin/Super Admin anytime!",
+      text: "Meow! Hi, I'm Meowrie · Kasafide's Gemini AI customer service for Sta. Maria, Bulacan. Ask me anything, or escalate to a live Admin/Super Admin anytime!",
     },
   ])
   const [meowrieInput, setMeowrieInput] = useState('')
@@ -309,7 +309,7 @@ export function MessengerWorkspace({
       }
 
       const replyPrefix = currentReply
-        ? `? Replying to "${currentReply.body.slice(0, 70)}${currentReply.body.length > 70 ? '�' : ''}"\n\n`
+        ? `? Replying to "${(parseQrMessage(currentReply.body)?.text ?? currentReply.body).slice(0, 70)}${currentReply.body.length > 70 ? '…' : ''}"\n\n`
         : ''
       const attachmentSuffix = uploadedUrls.length > 0 ? `\n\n?? Attachments:\n${uploadedUrls.join('\n')}` : ''
       const fullBody = `${replyPrefix}${rawDraft}${attachmentSuffix}`.trim()
@@ -338,6 +338,58 @@ export function MessengerWorkspace({
     startTransition(async () => {
       const res = await withToast(deleteMessageAction(messageId))
       if (res.ok) router.refresh()
+    })
+  }
+
+  // Backup path: same QR Ph generator as Seller → Payments (/api/paymongo/create-qr),
+  // sent into the chat as a QR message the buyer can scan directly.
+  function sendQrPhInChat() {
+    if (!activeThread) return
+    const amount = Number(reqAmount)
+    if (!(amount > 0)) return
+    startTransition(async () => {
+      try {
+        const res = await fetch('/api/paymongo/create-qr', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            listingId: activeThread.listingId || undefined,
+            paymentType: reqType,
+            amount,
+          }),
+        })
+        const data = await res.json().catch(() => ({}))
+        const code: string = data.qrString || data.qrImageUrl || ''
+        if (!res.ok || !code) {
+          await withToast(Promise.resolve({ ok: false, error: data.error || 'Could not generate QR Ph code.' }))
+          return
+        }
+        const period = reqPeriod.trim()
+        const body = [
+          `QR Ph payment · ${peso(amount)} (${TYPE_LABEL[reqType]}${period ? ` · ${period}` : ''})`,
+          'Scan with GCash, Maya, or any bank app.',
+          data.referenceId ? `Ref: ${data.referenceId}` : '',
+          `${QR_MARK_OPEN}${code}${QR_MARK_CLOSE}`,
+        ]
+          .filter(Boolean)
+          .join('\n')
+        const sent = await withToast(
+          sendMessageAction({
+            recipientId: activeThread.partnerId,
+            listingId: activeThread.listingId,
+            body,
+            messageType: 'text',
+          }),
+        )
+        if (sent.ok) {
+          setReqAmount('')
+          setReqPeriod('')
+          setShowRequestForm(false)
+          router.refresh()
+        }
+      } catch {
+        await withToast(Promise.resolve({ ok: false, error: 'Could not generate QR Ph code.' }))
+      }
     })
   }
 
@@ -375,8 +427,8 @@ export function MessengerWorkspace({
         </h2>
         <p className="text-sm text-[var(--text-muted)]">
           {mode === 'admin-support'
-            ? 'When a member taps �Talk to a live agent� in Meowrie, their chat shows up here.'
-            : 'Open any verified property listing and tap �Message Seller� to start a secure thread.'}
+            ? 'When a member taps “Talk to a live agent” in Meowrie, their chat shows up here.'
+            : 'Open any verified property listing and tap “Message Seller” to start a secure thread.'}
         </p>
       </div>
     )
@@ -452,8 +504,8 @@ export function MessengerWorkspace({
                       ? lastMeowrie?.text || 'Ask Kasafide verification & housing questions'
                       : last
                         ? last.messageType === 'payment_request'
-                          ? `Payment request � ${peso(Number(last.requestedAmount) || 0)}`
-                          : last.body
+                          ? `Payment request · ${peso(Number(last.requestedAmount) || 0)}`
+                          : (parseQrMessage(last.body)?.text ?? last.body)
                         : support
                           ? 'Talk to a Kasafide admin'
                           : 'Start chatting'}
@@ -584,7 +636,7 @@ export function MessengerWorkspace({
                     <Image src="/assets/img/kasafide-chatbot-avatar.svg" alt="Meowrie" width={28} height={28} className="w-full h-full object-cover" />
                   </div>
                   <div className="rounded-2xl px-3.5 py-2.5 bg-[var(--surface-soft)] font-semibold">
-                    Meowrie is typing�
+                    Meowrie is typing…
                   </div>
                 </div>
               )}
@@ -622,8 +674,8 @@ export function MessengerWorkspace({
                 onChange={(e) => setMeowrieInput(e.target.value)}
                 placeholder={
                   meowrieLiveMode
-                    ? 'Message Kasafide Admin / Super Admin�'
-                    : 'Ask Meowrie anything about Kasafide�'
+                    ? 'Message Kasafide Admin / Super Admin…'
+                    : 'Ask Meowrie anything about Kasafide…'
                 }
                 disabled={meowrieLoading}
                 className="flex-1 px-4 py-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
@@ -654,7 +706,7 @@ export function MessengerWorkspace({
                   <div className="text-[11px] text-[var(--text-muted)] truncate">
                     {isSupportThread
                       ? mode === 'admin-support'
-                        ? `${activeThread.partnerRole} � replies are sent as Kasafide Support`
+                        ? `${activeThread.partnerRole} · replies are sent as Kasafide Support`
                         : 'A Kasafide admin will reply here'
                       : activeThread.listingTitle
                         ? `Re: ${activeThread.listingTitle}`
@@ -748,7 +800,7 @@ export function MessengerWorkspace({
                           .filter((m) => m.paymentId)
                           .map((m) => (
                             <option key={m.paymentId} value={m.paymentId}>
-                              {peso(Number(m.requestedAmount) || 0)} � {m.paymentStatus} ({m.listingTitle || 'Payment'})
+                              {peso(Number(m.requestedAmount) || 0)} · {m.paymentStatus} ({m.listingTitle || 'Payment'})
                             </option>
                           ))}
                       </select>
@@ -774,7 +826,7 @@ export function MessengerWorkspace({
                       rows={3}
                       value={refundReasonInput}
                       onChange={(e) => setRefundReasonInput(e.target.value)}
-                      placeholder="Explain why you are requesting a refund�"
+                      placeholder="Explain why you are requesting a refund…"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
                     />
                   </div>
@@ -791,7 +843,7 @@ export function MessengerWorkspace({
                       disabled={isPending || refundReasonInput.trim().length < 3}
                       className="px-5 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer disabled:opacity-50"
                     >
-                      {isPending ? 'Submitting�' : 'Submit Refund Request'}
+                      {isPending ? 'Submitting…' : 'Submit Refund Request'}
                     </button>
                   </div>
                 </form>
@@ -835,7 +887,7 @@ export function MessengerWorkspace({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-extrabold text-[var(--text)] mb-1.5">Amount (?)</label>
+                        <label className="block text-xs font-extrabold text-[var(--text)] mb-1.5">Amount (₱)</label>
                         <input
                           type="number"
                           min={1}
@@ -858,13 +910,23 @@ export function MessengerWorkspace({
                       </div>
                     </div>
 
-                    <div className="flex justify-end gap-2 pt-2">
+                    <div className="flex flex-wrap justify-end gap-2 pt-2">
                       <button
                         type="button"
                         onClick={() => setShowRequestForm(false)}
                         className="px-4 py-2.5 rounded-xl border border-[var(--border)] text-xs font-bold text-[var(--text)] cursor-pointer hover:bg-[var(--surface-soft)]"
                       >
                         Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isPending || !(Number(reqAmount) > 0)}
+                        onClick={sendQrPhInChat}
+                        title="Generate a QR Ph code (same as Seller → Payments) and send it in this chat"
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--primary)] text-[var(--primary)] text-xs font-extrabold cursor-pointer disabled:opacity-50 hover:bg-[var(--primary)]/10"
+                      >
+                        <QrCode className="w-3.5 h-3.5" />
+                        {isPending ? 'Generating…' : 'Send QR Ph code'}
                       </button>
                       <button
                         type="button"
@@ -943,7 +1005,16 @@ export function MessengerWorkspace({
                               <CalendarDays className="w-3.5 h-3.5 inline-block -mt-0.5 mr-1" />Viewing Request
                             </div>
                           )}
-                          {m.body}
+                          {(() => {
+                            const qr = parseQrMessage(m.body)
+                            if (!qr) return m.body
+                            return (
+                              <>
+                                {qr.text}
+                                <ChatQr code={qr.code} />
+                              </>
+                            )
+                          })()}
                         </div>
                       </div>
                     )}
@@ -971,7 +1042,7 @@ export function MessengerWorkspace({
                 <div className="flex items-center gap-2 min-w-0 text-xs">
                   <Reply className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
                   <span className="truncate text-[var(--text-muted)]">
-                    Replying to: <strong className="text-[var(--text)]">{replyTo.body}</strong>
+                    Replying to: <strong className="text-[var(--text)]">{parseQrMessage(replyTo.body)?.text ?? replyTo.body}</strong>
                   </span>
                 </div>
                 <button
@@ -999,7 +1070,7 @@ export function MessengerWorkspace({
                     : 'Hi! I would like to request a property viewing for this listing.',
                 )
               }}
-              placeholder={isSupportThread && mode === 'member' ? 'Ask a Kasafide admin�' : 'Write a message�'}
+              placeholder={isSupportThread && mode === 'member' ? 'Ask a Kasafide admin…' : 'Write a message…'}
             />
           </>
         )}
@@ -1008,13 +1079,67 @@ export function MessengerWorkspace({
       {payingMessage && (
         <PayNowDialog
           message={payingMessage}
-          onClose={() => setPayingId(null)}
-          onPaid={() => {
+          onClose={() => {
             setPayingId(null)
             router.refresh()
           }}
+          // Keep the dialog open after the QR is generated so the buyer can scan it;
+          // only refresh the thread in the background.
+          onPaid={() => router.refresh()}
         />
       )}
+    </div>
+  )
+}
+
+// -- QR Ph sent as a chat message ----------------------------------------------
+
+const QR_MARK_OPEN = '[[KFQR:'
+const QR_MARK_CLOSE = ']]'
+
+function parseQrMessage(body: string): { text: string; code: string } | null {
+  const start = body.indexOf(QR_MARK_OPEN)
+  if (start < 0) return null
+  const end = body.indexOf(QR_MARK_CLOSE, start + QR_MARK_OPEN.length)
+  if (end < 0) return null
+  const code = body.slice(start + QR_MARK_OPEN.length, end).trim()
+  if (!code) return null
+  const text = (body.slice(0, start) + body.slice(end + QR_MARK_CLOSE.length)).trim()
+  return { text, code }
+}
+
+function qrImageSrc(code: string): string {
+  return code.startsWith('data:image/') || /^https?:\/\/.+\.(png|jpe?g|svg)(\?|$)/i.test(code)
+    ? code
+    : `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=${encodeURIComponent(code)}`
+}
+
+function ChatQr({ code }: { code: string }) {
+  const [failed, setFailed] = useState(false)
+  const isCheckoutLink = /^https?:\/\//i.test(code) && !/\.(png|jpe?g|svg)(\?|$)/i.test(code)
+  if (isCheckoutLink) {
+    return (
+      <a
+        href={code}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-2.5 block w-fit px-4 py-2 rounded-xl bg-[#FF8A65] text-[#2B1B3D] text-xs font-black"
+      >
+        Open GCash / Maya / Card checkout →
+      </a>
+    )
+  }
+  if (failed) {
+    return (
+      <div className="mt-2.5 rounded-xl bg-[var(--danger)]/15 text-[var(--danger)] text-xs font-bold p-2.5">
+        QR code couldn&apos;t load. Ask the seller to send a new one.
+      </div>
+    )
+  }
+  return (
+    <div className="mt-2.5 rounded-xl bg-white p-2 w-fit">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={qrImageSrc(code)} alt="QR Ph payment code" onError={() => setFailed(true)} className="w-44 h-44 block" />
     </div>
   )
 }
@@ -1070,7 +1195,7 @@ function PaymentCard({
           <div className="text-2xl font-black mt-0.5">{peso(Number(m.requestedAmount) || 0)}</div>
           <div className="text-xs opacity-90">
             {TYPE_LABEL[type]}
-            {cleanPeriod ? ` � ${cleanPeriod}` : ''}
+            {cleanPeriod ? ` · ${cleanPeriod}` : ''}
           </div>
         </div>
         <div className="px-4 py-3 space-y-2.5">
@@ -1096,6 +1221,21 @@ function PaymentCard({
                 </div>
               )}
             </div>
+          )}
+          {!qrString && canPay && (
+            <button
+              type="button"
+              onClick={onPay}
+              className="w-full rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg)] p-3 flex items-center gap-3 text-left cursor-pointer hover:border-[var(--primary)]"
+            >
+              <span className="w-14 h-14 shrink-0 rounded-lg bg-white p-1.5 grid place-items-center">
+                <QrCode className="w-full h-full text-[#2B1B3D]" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--primary)]">QR Ph</span>
+                <span className="block text-xs text-[var(--text-muted)]">Tap to generate your QR code. Scan with GCash, Maya, or any bank app.</span>
+              </span>
+            </button>
           )}
           <span className={`inline-block px-2.5 py-1 rounded-full text-[11px] font-extrabold ${chip.cls}`}>
             {chip.text}
@@ -1124,7 +1264,7 @@ function PaymentCard({
                 type="text"
                 value={refundReason}
                 onChange={(e) => setRefundReason(e.target.value)}
-                placeholder="Reason for refund�"
+                placeholder="Reason for refund…"
                 className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-xs"
               />
               <div className="flex gap-2">
@@ -1158,7 +1298,7 @@ function PaymentCard({
                   }}
                   className="flex-1 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer disabled:opacity-50"
                 >
-                  {pending ? 'Sending�' : 'Send Request'}
+                  {pending ? 'Sending…' : 'Send Request'}
                 </button>
               </div>
             </div>
@@ -1184,7 +1324,7 @@ function PaymentCard({
                 }}
                 className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
               >
-                {pending ? 'Processing�' : 'Approve Refund'}
+                {pending ? 'Processing…' : 'Approve Refund'}
               </button>
               <button
                 type="button"
@@ -1256,18 +1396,34 @@ function PayNowDialog({
   const fee = Math.round(amount * 0.1 * 100) / 100
   const sellerNet = Math.round((amount - fee) * 100) / 100
 
+  const [qrImgFailed, setQrImgFailed] = useState(false)
+
   function generate() {
     setError(null)
+    setQrImgFailed(false)
     startTransition(async () => {
-      const res = await payRequestQrAction({ messageId: message.id })
-      if (!res.ok) {
-        setError(res.error || 'Could not generate the QR Ph code.')
-        return
+      try {
+        const res = await payRequestQrAction({ messageId: message.id })
+        if (!res.ok) {
+          setError(res.error || 'Could not generate the QR Ph code. Please try again.')
+          return
+        }
+        if (!res.qrImageUrl && !res.qrString && !res.checkoutUrl) {
+          setError('PayMongo did not return a QR code or payment link. Please try again in a moment.')
+          return
+        }
+        setQr({ qrString: res.qrString, qrImageUrl: res.qrImageUrl, checkoutUrl: res.checkoutUrl, referenceId: res.referenceId })
+        onPaid()
+      } catch {
+        setError('Connection problem — the QR Ph code could not be generated. Check your internet and try again.')
       }
-      setQr({ qrString: res.qrString, qrImageUrl: res.qrImageUrl, checkoutUrl: res.checkoutUrl, referenceId: res.referenceId })
-      onPaid()
     })
   }
+
+  // When PayMongo's direct QR is down, the server falls back to a checkout link; that "QR" is just
+  // a web link, so show it as a button instead of a QR that wallet apps can't scan as QR Ph.
+  const linkOnly = Boolean(qr && !qr.qrImageUrl && qr.checkoutUrl && (!qr.qrString || qr.qrString === qr.checkoutUrl))
+  const showQrImage = Boolean(qr && !linkOnly && (qr.qrImageUrl || qr.qrString) && !qrImgFailed)
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -1301,11 +1457,11 @@ function PayNowDialog({
               onClick={generate}
               className="w-full py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-black text-sm cursor-pointer disabled:opacity-50"
             >
-              {isPending ? 'Generating QR Ph…' : `Generate QR Ph code for ${peso(amount)}`}
+              {isPending ? 'Generating QR Ph…' : error ? 'Try again' : `Generate QR Ph code for ${peso(amount)}`}
             </button>
           ) : (
             <div className="flex flex-col items-center space-y-3 text-center">
-              {qr.qrImageUrl || qr.qrString ? (
+              {showQrImage ? (
                 <div className="p-3 bg-white rounded-2xl border border-[var(--border)] shadow-xs">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -1314,10 +1470,31 @@ function PayNowDialog({
                       `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=${encodeURIComponent(qr.qrString || '')}`
                     }
                     alt="QR Ph payment code"
+                    onError={() => setQrImgFailed(true)}
                     className="w-52 h-52 mx-auto rounded-lg"
                   />
                 </div>
               ) : null}
+              {qrImgFailed && !qr.checkoutUrl && (
+                <p className="w-full text-xs text-[var(--danger)] bg-[var(--danger)]/10 p-2 rounded-lg">
+                  The QR image couldn&apos;t load. Close this and tap Pay now again, or try again in a moment.
+                </p>
+              )}
+              {(linkOnly || (qrImgFailed && qr.checkoutUrl)) && (
+                <div className="w-full rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-xs text-[var(--text)]">
+                  QR Ph is unavailable right now. Pay through the secure PayMongo checkout instead.
+                </div>
+              )}
+              {(linkOnly || (qrImgFailed && qr.checkoutUrl)) && (
+                <a
+                  href={qr.checkoutUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-black text-sm"
+                >
+                  Open GCash / Maya / Card checkout →
+                </a>
+              )}
               {qr.referenceId && (
                 <p className="text-[11px] font-mono text-[var(--text-muted)]">Ref: {qr.referenceId}</p>
               )}
@@ -1325,7 +1502,7 @@ function PayNowDialog({
                 Scan to pay <strong className="text-[var(--text)]">{peso(amount)}</strong>. Your payment confirms
                 automatically once PayMongo verifies it — keep this chat open and watch Payments → History.
               </p>
-              {qr.checkoutUrl && (
+              {qr.checkoutUrl && !linkOnly && !qrImgFailed && (
                 <a
                   href={qr.checkoutUrl}
                   target="_blank"
