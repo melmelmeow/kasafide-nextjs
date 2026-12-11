@@ -32,6 +32,13 @@ const nextConfig: NextConfig = {
   experimental: {
     cpus: 2,
     optimizePackageImports: ['lucide-react', 'framer-motion'],
+    // Kasafide runs behind the Hostinger reverse proxy: browsers send
+    // Origin https://kasafide.com while Next sees the internal Host header,
+    // which made every Server Action fail live ("Invalid Server Actions
+    // request") while the same forms worked locally. Allow the public hosts.
+    serverActions: {
+      allowedOrigins: ['kasafide.com', 'www.kasafide.com', '*.kasafide.com', 'localhost:3000'],
+    },
   },
   env: {
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
