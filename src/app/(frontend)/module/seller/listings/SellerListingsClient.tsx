@@ -31,7 +31,42 @@ import { TrustBadge } from '@/components/kasafide/VerificationBadge'
 import type { ListingCardView } from '@/lib/kasafide-data'
 import { withToast } from '@/lib/toast'
 
-export function SellerListingsClient({ listings }: { listings: ListingCardView[] }) {
+/** Per-listing activity gathered by page.tsx (viewings, payments, reviews). Not rendered yet. */
+export type ListingHistorySummary = {
+  viewings: Array<{
+    id: string
+    requesterName: string
+    preferredDate: string
+    preferredTime: string
+    status: string
+    notes: string
+    createdAt: string
+  }>
+  payments: Array<{
+    id: string
+    payerName: string
+    amount: number
+    paymentType: string
+    method: string
+    referenceNumber: string
+    status: string
+    createdAt: string
+  }>
+  reviews: Array<{
+    id: string
+    reviewerName: string
+    rating: number
+    comment: string
+    createdAt: string
+  }>
+}
+
+export function SellerListingsClient({
+  listings,
+}: {
+  listings: ListingCardView[]
+  historyByListing?: Record<string, ListingHistorySummary>
+}) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [tab, setTab] = useState<'all' | 'approved' | 'pending' | 'closed'>('all')
@@ -46,6 +81,8 @@ export function SellerListingsClient({ listings }: { listings: ListingCardView[]
   const [editTotalUnits, setEditTotalUnits] = useState('1')
   const [editAvailableUnits, setEditAvailableUnits] = useState('1')
   const [editDescription, setEditDescription] = useState('')
+  // Frontend-only for now: not sent to the backend on save.
+  const [editPropertyType, setEditPropertyType] = useState<ListingCardView['propertyType']>('house')
   const [editReopen, setEditReopen] = useState(false)
 
   function openEditModal(item: ListingCardView) {
@@ -58,6 +95,7 @@ export function SellerListingsClient({ listings }: { listings: ListingCardView[]
     setEditTotalUnits(String(item.totalUnits))
     setEditAvailableUnits(String(item.status === 'closed' ? Math.max(1, item.availableUnits) : item.availableUnits))
     setEditDescription(item.description || '')
+    setEditPropertyType(item.propertyType)
     setEditReopen(item.status === 'closed')
   }
 
@@ -227,7 +265,7 @@ export function SellerListingsClient({ listings }: { listings: ListingCardView[]
                         </p>
                         <p className="text-xs font-semibold text-[var(--text-muted)] capitalize mt-0.5">
                           {item.propertyType} &middot;{' '}
-                          {item.listingType === 'rent' ? 'For Rent' : item.listingType === 'event_1day' ? 'For Event (1 Day)' : 'For Sale'}
+                          {item.listingType === 'rent' ? 'For Rent' : item.listingType === 'event_1day' ? 'For Event' : 'For Sale'}
                         </p>
                       </div>
 
@@ -452,6 +490,21 @@ export function SellerListingsClient({ listings }: { listings: ListingCardView[]
                 onChange={(e) => setEditTitle(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold mb-1">Property Type</label>
+              <select
+                value={editPropertyType}
+                onChange={(e) => setEditPropertyType(e.target.value as ListingCardView['propertyType'])}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm cursor-pointer"
+              >
+                <option value="house">House</option>
+                <option value="apartment">Apartment</option>
+                <option value="condo">Condo</option>
+                <option value="commercial">Commercial</option>
+                <option value="lot">Lot Only</option>
+              </select>
             </div>
 
             <div className="grid grid-cols-2 gap-3">

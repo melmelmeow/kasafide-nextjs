@@ -9,18 +9,33 @@ import {
   PropertyFiltersBar,
   type PropertyFilterState,
 } from './PropertyFiltersBar'
+import { Pencil, Sparkles } from 'lucide-react'
+import {
+  RenterPreferenceSurvey,
+  matchesPreferences,
+  summarizePreferences,
+  type RenterPreferences,
+} from './RenterPreferenceSurvey'
 
 export function BrowseCatalogClient({
   listings,
   barangays,
   detailHrefPrefix = '/listings',
   savedIds = [],
+  preferencesUserId,
 }: {
   listings: ListingCardView[]
   barangays: BarangayPinView[]
   detailHrefPrefix?: string
   savedIds?: string[]
+  /** When set, enables the renter preference survey and the "For you" filter (frontend only). */
+  preferencesUserId?: string
 }) {
+  const [prefs, setPrefs] = useState<RenterPreferences | null>(null)
+  const [prefsOn, setPrefsOn] = useState(true)
+  const [surveyOpen, setSurveyOpen] = useState(false)
+  const prefsActive = Boolean(prefs && prefsOn)
+
   const searchParams = useSearchParams()
   const initialType = searchParams.get('type') || searchParams.get('category') || ''
   const [filters, setFilters] = useState<PropertyFilterState>(() => ({
@@ -41,6 +56,7 @@ export function BrowseCatalogClient({
     () =>
       listings
         .filter((l) => {
+          if (prefsActive && prefs && !matchesPreferences(l, prefs)) return false
           if (filters.type && l.propertyType !== filters.type) return false
           if (filters.listingFor && l.listingType !== filters.listingFor) return false
           if (filters.barangay && l.barangaySlug !== filters.barangay) return false
@@ -71,16 +87,70 @@ export function BrowseCatalogClient({
           }
           return Number(b.featured) - Number(a.featured)
         }),
-    [listings, filters, savedSet],
+    [listings, filters, savedSet, prefsActive, prefs],
   )
+
+  const preferenceControls = preferencesUserId ? (
+    prefs ? (
+      <>
+        <button
+          type="button"
+          onClick={() => setPrefsOn((on) => !on)}
+          aria-pressed={prefsActive}
+          title={prefsActive ? 'Showing places that match your preferences. Click to show all.' : 'Show places that match your preferences'}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer min-w-0 ${
+            prefsActive
+              ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+              : 'bg-[var(--surface-soft)] text-[var(--text-soft)] hover:text-[var(--text)]'
+          }`}
+        >
+          <Sparkles className="w-3 h-3 shrink-0" />
+          <span className="shrink-0">For you</span>
+          <span className={`truncate max-w-[220px] font-semibold ${prefsActive ? 'opacity-85' : 'opacity-70'}`}>
+            · {summarizePreferences(prefs)}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSurveyOpen(true)}
+          aria-label="Edit my preferences"
+          title="Edit my preferences"
+          className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-full bg-[var(--surface-soft)] text-[var(--text-soft)] hover:text-[var(--text)] cursor-pointer"
+        >
+          <Pencil className="w-3 h-3" />
+        </button>
+      </>
+    ) : (
+      <button
+        type="button"
+        onClick={() => setSurveyOpen(true)}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-dashed border-[var(--primary)]/60 text-xs font-bold text-[var(--primary)] hover:bg-[var(--primary)]/10 cursor-pointer"
+      >
+        <Sparkles className="w-3 h-3" />
+        Set my preferences
+      </button>
+    )
+  ) : null
 
   return (
     <div className="min-w-0">
+      {preferencesUserId && (
+        <RenterPreferenceSurvey
+          userId={preferencesUserId}
+          open={surveyOpen}
+          onOpenChange={setSurveyOpen}
+          onSaved={(p) => {
+            setPrefs(p)
+            setPrefsOn(true)
+          }}
+        />
+      )}
       <PropertyFiltersBar
         filters={filters}
         onChange={setFilters}
         barangays={barangays}
         resultCount={filtered.length}
+        preferenceControls={preferenceControls}
       />
 
       {filtered.length > 0 ? (
@@ -99,8 +169,19 @@ export function BrowseCatalogClient({
         <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-12 text-center">
           <div className="font-extrabold text-base mb-1">No listings found</div>
           <p className="text-sm text-[var(--text-muted)]">
-            Try resetting or broadening your price and barangay filters.
+            {prefsActive
+              ? 'Nothing matches your preferences yet. Try showing all properties or editing your preferences.'
+              : 'Try resetting or broadening your price and barangay filters.'}
           </p>
+          {prefsActive && (
+            <button
+              type="button"
+              onClick={() => setPrefsOn(false)}
+              className="mt-4 px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-sm font-bold cursor-pointer hover:opacity-90"
+            >
+              Show all properties
+            </button>
+          )}
         </div>
       )}
     </div>

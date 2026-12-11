@@ -34,6 +34,7 @@ export default async function BuyerDashboardPage() {
         barangays={barangays}
         detailHrefPrefix="/module/buyer/listing"
         savedIds={savedIds}
+        preferencesUserId={user.id}
       />
     </PortalShell>
   )

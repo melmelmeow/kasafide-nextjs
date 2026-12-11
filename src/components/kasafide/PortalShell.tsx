@@ -199,6 +199,7 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
         { id: 'admins', label: 'Admin Management', shortLabel: 'Admins', href: '/module/super-admin/admins', icon: 'users' },
         { id: 'audit-trail', label: 'Audit Trail', shortLabel: 'Audit', href: '/module/super-admin/audit-trail', icon: 'flag' },
         { id: 'reports', label: 'System Reports', shortLabel: 'Reports', href: '/module/super-admin/reports', icon: 'chart' },
+        { id: 'analytics', label: 'Analytics', shortLabel: 'Stats', href: '/module/super-admin/analytics', icon: 'chart' },
         { id: 'support', label: 'Live Support', shortLabel: 'Support', href: '/module/super-admin/support', icon: 'headset' },
         { id: 'refunds', label: 'Refund Disputes', shortLabel: 'Refunds', href: '/module/super-admin/refunds', icon: 'wallet' },
       ],
@@ -373,12 +374,39 @@ export function PortalShell({
         className="hidden md:block kf-rail-slot relative z-40 shrink-0"
       >
         <div className="kf-rail-panel fixed top-0 left-0 bottom-0 bg-[var(--sidebar-bg)] border-r border-black/20 flex flex-col py-5 px-3 overflow-x-hidden overflow-y-auto">
-          <Link href={homeHref} className="flex items-center gap-2.5 px-2 mb-5 shrink-0">
-            <KasafideLogo size={28} variant="dark" />
-            <span className="kf-rail-label font-extrabold text-[17px] text-[#FBF6F0] whitespace-nowrap overflow-hidden transition-all">
-              Kasafide
-            </span>
-          </Link>
+          <div
+            className={`flex mb-5 shrink-0 ${
+              sidebarOpen ? 'items-center justify-between gap-2 px-2' : 'flex-col items-center gap-2'
+            }`}
+          >
+            <Link href={homeHref} className="flex items-center gap-2.5 min-w-0">
+              <KasafideLogo size={28} variant="dark" />
+              <span className="kf-rail-label font-extrabold text-[17px] text-[#FBF6F0] whitespace-nowrap overflow-hidden transition-all">
+                Kasafide
+              </span>
+            </Link>
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+              title={sidebarOpen ? 'Collapse panel' : 'Expand panel'}
+              className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition cursor-pointer"
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                {sidebarOpen ? (
+                  <>
+                    <polyline points="11 17 6 12 11 7" />
+                    <polyline points="18 17 13 12 18 7" />
+                  </>
+                ) : (
+                  <>
+                    <polyline points="13 17 18 12 13 7" />
+                    <polyline points="6 17 11 12 6 7" />
+                  </>
+                )}
+              </svg>
+            </button>
+          </div>
 
 
           <div className="kf-rail-label px-3 mb-1.5 text-[10px] font-extrabold tracking-widest text-white/40 uppercase whitespace-nowrap overflow-hidden">
@@ -472,37 +500,6 @@ export function PortalShell({
           </div>
 
           <div className="mt-auto pt-3 border-t border-white/10 space-y-1">
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-              title={sidebarOpen ? 'Collapse panel' : 'Expand panel'}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-white/70 hover:text-white hover:bg-white/10 transition cursor-pointer"
-            >
-              <svg
-                className="w-4 h-4 shrink-0 transition-transform duration-200"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                {sidebarOpen ? (
-                  <>
-                    <polyline points="11 17 6 12 11 7" />
-                    <polyline points="18 17 13 12 18 7" />
-                  </>
-                ) : (
-                  <>
-                    <polyline points="13 17 18 12 13 7" />
-                    <polyline points="6 17 11 12 6 7" />
-                  </>
-                )}
-              </svg>
-              <span className="kf-rail-label whitespace-nowrap overflow-hidden transition-all">
-                {sidebarOpen ? 'Collapse panel' : 'Expand panel'}
-              </span>
-            </button>
-
             <button
               type="button"
               onClick={() => void logout()}

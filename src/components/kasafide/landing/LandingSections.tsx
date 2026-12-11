@@ -7,6 +7,7 @@ import { GlassButton } from '@/components/kasafide/GlassButton'
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { KasafideLogo } from '../KasafideLogo'
+import { handleImageError } from '../imageFallback'
 import { VerticalPropertyCarousel, type PropertyCarouselCard } from '../VerticalPropertyCarousel'
 import type { BarangayPinView, ListingCardView } from '@/lib/kasafide-data'
 import './landing.css'
@@ -290,6 +291,7 @@ function Hero({ featured, allCards }: { featured: Card[]; allCards?: Card[] }) {
               src={s.image}
               alt=""
               decoding="async"
+              onError={handleImageError}
               className={`hero-bg-img${i === at ? ' is-active' : ''}`}
             />
           ))
@@ -436,7 +438,7 @@ function FeaturedCard({ prop }: { prop: Card }) {
     >
       <div className="fp-media">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="fp-img" src={prop.image} alt={prop.title} loading="lazy" />
+        <img className="fp-img" src={prop.image} alt={prop.title} loading="lazy" onError={handleImageError} />
         <span className={`fp-badge fp-badge-${prop.badgeType}`}>{prop.badge}</span>
         {prop.verified && <Svg className="fp-verified" html={checkIcon + '<span>Verified</span>'} />}
       </div>
@@ -695,6 +697,31 @@ const PIN_POSITIONS: Record<string, [number, number]> = {
 }
 const PART_OF: Record<string, string> = { 'Pulong Yantok': 'Pulong Buhangin' }
 
+const MAP_SVG_URL = '/assets/img/Sta. Maria Map.svg'
+// Shared across mounts so the map is downloaded once per visit, not every time the section shows.
+let mapSvgCache: string | null = null
+let mapSvgRequest: Promise<string> | null = null
+
+function loadMapSvg(): Promise<string> {
+  if (mapSvgCache) return Promise.resolve(mapSvgCache)
+  if (!mapSvgRequest) {
+    mapSvgRequest = fetch(MAP_SVG_URL)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.text()
+      })
+      .then((svg) => {
+        mapSvgCache = svg
+        return svg
+      })
+      .catch((err) => {
+        mapSvgRequest = null // allow a retry next time
+        throw err
+      })
+  }
+  return mapSvgRequest
+}
+
 function BarangayMap({ barangays }: { barangays: BarangayPinView[] }) {
   const mapWrapRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -702,19 +729,15 @@ function BarangayMap({ barangays }: { barangays: BarangayPinView[] }) {
   const [isDragging, setIsDragging] = useState(false)
   const [isRotating, setIsRotating] = useState(false)
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
-  const [svgContent, setSvgContent] = useState('')
-  const [near, setNear] = useState(false)
+  // Start from the cached copy if the map was already loaded earlier in this visit.
+  const [svgContent, setSvgContent] = useState(() => mapSvgCache ?? '')
 
+  // Pause map animations while the map is off screen.
   useEffect(() => {
     const wrap = mapWrapRef.current
-    if (!wrap) return
-    if (typeof IntersectionObserver !== 'function') {
-      setNear(true)
-      return
-    }
+    if (!wrap || typeof IntersectionObserver !== 'function') return
     const obs = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) setNear(true)
         wrap.classList.toggle('is-offscreen', !entry.isIntersecting)
       },
       { rootMargin: '400px 0px' },
@@ -723,19 +746,32 @@ function BarangayMap({ barangays }: { barangays: BarangayPinView[] }) {
     return () => obs.disconnect()
   }, [])
 
+  // Download the map in the background as soon as the page is idle, instead of waiting
+  // until the visitor scrolls near it, so it is ready by the time they get there.
   useEffect(() => {
-    if (!near) return
+    if (svgContent) return
     let cancelled = false
-    fetch('/assets/img/Sta. Maria Map.svg')
-      .then((res) => res.text())
-      .then((svg) => {
-        if (!cancelled) setSvgContent(svg)
-      })
-      .catch((err) => console.error('Could not load the map:', err))
+    const start = () => {
+      loadMapSvg()
+        .then((svg) => {
+          if (!cancelled) setSvgContent(svg)
+        })
+        .catch((err) => console.error('Could not load the map:', err))
+    }
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    let idleId: number | undefined
+    let timerId: ReturnType<typeof setTimeout> | undefined
+    if (w.requestIdleCallback) idleId = w.requestIdleCallback(start, { timeout: 1500 })
+    else timerId = setTimeout(start, 300)
     return () => {
       cancelled = true
+      if (idleId !== undefined) w.cancelIdleCallback?.(idleId)
+      if (timerId !== undefined) clearTimeout(timerId)
     }
-  }, [near])
+  }, [svgContent])
 
   const zoomBy = (d: number) =>
     setTransform((prev) => ({ ...prev, scale: Math.min(Math.max(MAP_MIN_SCALE, prev.scale + d), MAP_MAX_SCALE) }))

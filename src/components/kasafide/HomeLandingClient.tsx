@@ -238,7 +238,7 @@ export function HomeLandingClient({
                   </Link>
                   <div className="col-span-7 flex flex-col">
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FF8A65] mb-1">
-                      {activeSlide.listingType === 'rent' ? 'For Rent' : activeSlide.listingType === 'event_1day' ? 'For Event (1 Day)' : 'For Sale'} &middot;{' '}
+                      {activeSlide.listingType === 'rent' ? 'For Rent' : activeSlide.listingType === 'event_1day' ? 'For Event' : 'For Sale'} &middot;{' '}
                       {activeSlide.barangayName}
                     </span>
                     <Link
@@ -564,7 +564,6 @@ export function HomeLandingClient({
           >
             <option value="">For Sale &amp; Rent</option>
             <option value="rent">For Rent</option>
-            <option value="event_1day">For Event (1 Day)</option>
             <option value="sale">For Sale</option>
           </select>
 
@@ -623,7 +622,6 @@ export function HomeLandingClient({
               >
                 <option value="">For Sale &amp; Rent</option>
                 <option value="rent">For Rent</option>
-            <option value="event_1day">For Event (1 Day)</option>
                 <option value="sale">For Sale</option>
               </select>
               <select

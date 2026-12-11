@@ -36,7 +36,7 @@ export function SellerPostFormClient({
   const [isPending, startTransition] = useTransition()
   const [title, setTitle] = useState('')
   const [propertyType, setPropertyType] = useState<'house' | 'apartment' | 'condo' | 'commercial' | 'lot'>('house')
-  const [listingType, setListingType] = useState<'rent' | 'sale' | 'event_1day'>('rent')
+  const [listingType, setListingType] = useState<'rent' | 'sale'>('rent')
   const [price, setPrice] = useState('15000')
   const [barangayId, setBarangayId] = useState(barangays[0]?.id || '')
   const [address, setAddress] = useState('')
@@ -45,6 +45,8 @@ export function SellerPostFormClient({
   const [bathrooms, setBathrooms] = useState('1')
   const [floorAreaSqm, setFloorAreaSqm] = useState('65')
   const [lotAreaSqm, setLotAreaSqm] = useState('80')
+  // Frontend-only for now: not sent to the backend yet.
+  const [availableSlots, setAvailableSlots] = useState('1')
   const [description, setDescription] = useState('')
   const [ownershipDocType, setOwnershipDocType] = useState<
     'tct' | 'cct' | 'deed_of_sale' | 'tax_declaration' | 'spa_authorization'
@@ -256,7 +258,6 @@ export function SellerPostFormClient({
               >
                 <option value="rent">For Rent (Monthly)</option>
                 <option value="sale">For Sale</option>
-                <option value="event_1day">For Event (1 Day)</option>
               </select>
             </div>
             <div>
@@ -355,7 +356,7 @@ export function SellerPostFormClient({
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             <div>
               <label className="block text-xs font-bold mb-1 text-[var(--text)]">Bedrooms</label>
               <input
@@ -397,6 +398,18 @@ export function SellerPostFormClient({
                 min={0}
                 value={lotAreaSqm}
                 onChange={(e) => setLotAreaSqm(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1 text-[var(--text)]">
+                Available (slots)
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={availableSlots}
+                onChange={(e) => setAvailableSlots(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)]"
               />
             </div>

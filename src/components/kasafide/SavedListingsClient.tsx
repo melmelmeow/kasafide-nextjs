@@ -145,7 +145,7 @@ export function SavedListingsClient({
                           : 'bg-[#FF8A65] text-[#2B1B3D]'
                       }`}
                     >
-                      {property.listingType === 'rent' ? 'For Rent' : property.listingType === 'event_1day' ? 'For Event (1 Day)' : 'For Sale'}
+                      {property.listingType === 'rent' ? 'For Rent' : property.listingType === 'event_1day' ? 'For Event' : 'For Sale'}
                     </span>
 
                     {/* Remove from Saved Button */}

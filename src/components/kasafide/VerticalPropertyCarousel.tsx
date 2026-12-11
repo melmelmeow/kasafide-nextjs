@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { motion, useMotionValue, animate } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { handleImageError } from "./imageFallback";
 
 export interface PropertyCarouselCard {
   id: string | number;
@@ -300,6 +301,7 @@ export function VerticalPropertyCarousel({
                     <img
                       src={item.imageUrl}
                       alt={displayTitle}
+                      onError={handleImageError}
                       style={{
                         width: "100%",
                         height: "100%",

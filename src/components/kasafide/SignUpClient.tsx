@@ -30,6 +30,9 @@ export function SignUpClient() {
   const [password, setPassword] = useState('')
   const [confirmPw, setConfirmPw] = useState('')
   const [agreed, setAgreed] = useState(false)
+  // Self-declared age confirmation (frontend only; not stored on the account).
+  const [isAdult, setIsAdult] = useState(false)
+  const canSubmit = agreed && isAdult
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -45,6 +48,10 @@ export function SignUpClient() {
 
     if (!agreed) {
       setError('Please agree to Kasafide Terms of Service and Privacy Policy.')
+      return
+    }
+    if (!isAdult) {
+      setError('You must be 18 years old or older to create a Kasafide account.')
       return
     }
     if (password.length < 8) {
@@ -312,9 +319,16 @@ export function SignUpClient() {
               .
             </span>
           </label>
+
+          <label className="flex items-start gap-2.5 text-xs text-[var(--text-muted)] cursor-pointer">
+            <Checkbox id="signup-age" checked={isAdult} onCheckedChange={setIsAdult} className="mt-0.5" />
+            <span>
+              I confirm that I am <strong className="text-[var(--text)]">18 years old or older</strong>.
+            </span>
+          </label>
 <GlassButton
             type="submit"
-            disabled={busy || !agreed}
+            disabled={busy || !canSubmit}
             className="w-full py-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-extrabold text-sm transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
           >
             {busy ? 'Creating Account…' : 'Create Account'}
@@ -328,7 +342,18 @@ export function SignUpClient() {
         </div>
 
         {/* Sign Up with Google Button */}
-        <GoogleAuthButton mode="signup" preferredRole={role} />
+        {/* Google sign-up also requires the Terms and 18+ confirmations above. */}
+        <div
+          className={canSubmit ? '' : 'opacity-45 pointer-events-none select-none'}
+          aria-disabled={!canSubmit}
+        >
+          <GoogleAuthButton mode="signup" preferredRole={role} />
+        </div>
+        {!canSubmit && (
+          <p className="mt-2 text-[11px] text-center text-[var(--text-muted)]">
+            Check both boxes above to sign up with Google.
+          </p>
+        )}
 
         <p className="text-center text-xs text-[var(--text-muted)] mt-5">
           Already have an account?{' '}

@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation'
 import { toggleSavedListingAction } from '@/app/actions/kasafide'
 import type { ListingCardView } from '@/lib/kasafide-data'
 import { TrustBadge } from './VerificationBadge'
+import { FALLBACK_IMAGE } from './imageFallback'
 
 export function PropertyCard({
   property,
@@ -25,10 +26,16 @@ export function PropertyCard({
   const [optimisticSaved, setOptimisticSaved] = useState(isSaved)
   const [isPending, startTransition] = useTransition()
   const href = `${detailHrefPrefix}/${property.slug}`
+  // Fall back to the default photo if the listing photo fails to load.
+  const [imgSrc, setImgSrc] = useState(property.coverUrl)
 
   useEffect(() => {
     setOptimisticSaved(isSaved)
   }, [isSaved])
+
+  useEffect(() => {
+    setImgSrc(property.coverUrl)
+  }, [property.coverUrl])
 
   function onToggleSave(e: React.MouseEvent) {
     e.preventDefault()
@@ -53,8 +60,11 @@ export function PropertyCard({
     <article className="group rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-sm hover:border-[var(--primary)] hover:-translate-y-1 transition duration-200 flex flex-col">
       <Link href={href} className="relative block h-52 w-full overflow-hidden bg-[var(--surface-soft)]">
         <Image
-          src={property.coverUrl}
+          src={imgSrc}
           alt={property.coverAlt}
+          onError={() => {
+            if (imgSrc !== FALLBACK_IMAGE) setImgSrc(FALLBACK_IMAGE)
+          }}
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 33vw"
           className="object-cover group-hover:scale-105 transition duration-500"
@@ -69,7 +79,7 @@ export function PropertyCard({
               : 'bg-[#FF8A65] text-[#2B1B3D]'
           }`}
         >
-          {property.listingType === 'rent' ? 'For Rent' : property.listingType === 'event_1day' ? 'For Event (1 Day)' : 'For Sale'}
+          {property.listingType === 'rent' ? 'For Rent' : property.listingType === 'event_1day' ? 'For Event' : 'For Sale'}
         </span>
 
         {/* Verified Trust Badges */}

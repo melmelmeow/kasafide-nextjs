@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Check, Home, Building2, Trees } from 'lucide-react'
 import type { ListingCardView } from '@/lib/kasafide-data'
+import { handleImageError } from '../imageFallback'
 
 export type LandscapeSlide = {
   id: string
@@ -201,6 +202,7 @@ export function LandingPropertyCarousel({
               key={current.id}
               src={current.coverUrl}
               alt={current.title}
+              onError={handleImageError}
               className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
               loading="eager"
             />

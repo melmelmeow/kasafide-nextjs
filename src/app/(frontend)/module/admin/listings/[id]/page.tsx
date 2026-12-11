@@ -101,7 +101,7 @@ export default async function AdminListingDetailPage({
               {l.status}
             </span>
             <span className="px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase bg-[var(--surface-soft)] text-[var(--text)]">
-              {l.listingType === 'rent' ? 'For Rent' : l.listingType === 'event_1day' ? 'For Event (1 Day)' : 'For Sale'}
+              {l.listingType === 'rent' ? 'For Rent' : l.listingType === 'event_1day' ? 'For Event' : 'For Sale'}
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-[var(--text)]">{l.title}</h1>
@@ -169,7 +169,7 @@ export default async function AdminListingDetailPage({
                 value={`${l.priceFormatted}${l.listingType === 'rent' ? ' / month' : l.listingType === 'event_1day' ? ' / day' : ''}`}
               />
               <InfoItem label="Type" value={l.propertyType} />
-              <InfoItem label="For" value={l.listingType === 'rent' ? 'Rent' : l.listingType === 'event_1day' ? 'Event (1 Day)' : 'Sale'} />
+              <InfoItem label="For" value={l.listingType === 'rent' ? 'Rent' : l.listingType === 'event_1day' ? 'Event' : 'Sale'} />
               <InfoItem label="Bedrooms" value={l.bedrooms} />
               <InfoItem label="Bathrooms" value={l.bathrooms} />
               <InfoItem label="Floor Area" value={l.floorAreaSqm ? `${l.floorAreaSqm} sqm` : '—'} />

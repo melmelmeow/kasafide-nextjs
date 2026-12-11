@@ -323,7 +323,7 @@ export function ListingDetailClient({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-[#5B3A8E] px-3 py-1 text-xs font-extrabold uppercase text-[#FBF6F0]">
-                  {listing.listingType === 'rent' ? 'For Rent' : listing.listingType === 'event_1day' ? 'For Event (1 Day)' : 'For Sale'}
+                  {listing.listingType === 'rent' ? 'For Rent' : listing.listingType === 'event_1day' ? 'For Event' : 'For Sale'}
                 </span>
                 <TrustBadge
                   sellerVerified={listing.sellerVerified}
@@ -445,7 +445,7 @@ export function ListingDetailClient({
                 <div className="flex items-center justify-between pb-4">
                   <span className="text-[var(--text-muted)]">Status</span>
                   <span className="font-medium capitalize text-[var(--text)]">
-                    {listing.listingType === 'rent' ? 'For Rent' : listing.listingType === 'event_1day' ? 'For Event (1 Day)' : 'For Sale'} �{' '}
+                    {listing.listingType === 'rent' ? 'For Rent' : listing.listingType === 'event_1day' ? 'For Event' : 'For Sale'} �{' '}
                     {listing.propertyType}
                   </span>
                 </div>

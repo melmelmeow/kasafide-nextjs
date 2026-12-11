@@ -57,12 +57,15 @@ export function PropertyFiltersBar({
   barangays,
   resultCount,
   extraActions,
+  preferenceControls,
 }: {
   filters: PropertyFilterState
   onChange: (next: PropertyFilterState) => void
   barangays: Array<{ id: string; name: string; slug: string }>
   resultCount: number
   extraActions?: React.ReactNode
+  /** Optional "For you" preference toggle, shown with the property type pills. */
+  preferenceControls?: React.ReactNode
 }) {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
@@ -77,7 +80,7 @@ export function PropertyFiltersBar({
   if (filters.listingFor) {
     activeChips.push({
       key: 'listingFor',
-      label: filters.listingFor === 'rent' ? 'For Rent' : filters.listingFor === 'event_1day' ? 'For Event (1 Day)' : 'For Sale',
+      label: filters.listingFor === 'rent' ? 'For Rent' : filters.listingFor === 'event_1day' ? 'For Event' : 'For Sale',
     })
   }
   if (filters.type) {
@@ -132,45 +135,25 @@ export function PropertyFiltersBar({
           </span>
         </button>
       </div>
+      {preferenceControls && <div className="flex md:hidden items-center gap-1.5">{preferenceControls}</div>}
 
       {/* Desktop Bundui-Style Real Estate Property Filter Bar */}
       <div
         data-tour="browse-filters"
         className="hidden md:block rounded-3xl border border-[var(--glass-border)] kf-glass-pill p-4 space-y-3"
       >
+        {/* Row 1: prominent search + barangay, filters, sort */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Segmented Rent / Sale / All Switcher */}
-          <div className="inline-flex rounded-2xl bg-[var(--bg)]/80 p-1 border border-[var(--border)] shrink-0">
-            {[
-              { value: '', label: 'All' },
-              { value: 'rent', label: 'For Rent' },
-              { value: 'sale', label: 'For Sale' },
-              { value: 'event_1day', label: 'For Event (1 Day)' },
-            ].map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => set('listingFor', opt.value as PropertyFilterState['listingFor'])}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-                  filters.listingFor === opt.value
-                    ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-sm'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
           {/* Search Input */}
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative flex-1 min-w-[280px]">
+            <Search className="w-5 h-5 text-[var(--primary)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={filters.search}
               onChange={(e) => set('search', e.target.value)}
-              placeholder="Search title, street, or barangay…"
-              className="w-full pl-9 pr-3.5 py-2.5 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]"
+              placeholder="Search by title, street, or barangay…"
+              aria-label="Search properties"
+              className="w-full pl-12 pr-4 py-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-[15px] font-medium text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/25 transition"
             />
           </div>
 
@@ -181,7 +164,7 @@ export function PropertyFiltersBar({
               aria-label="Filter by barangay"
               value={filters.barangay}
               onChange={(e) => set('barangay', e.target.value)}
-              className="w-full pl-8 pr-3 py-2.5 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-xs font-bold text-[var(--text)]"
+              className="w-full pl-8 pr-3 py-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-xs font-bold text-[var(--text)]"
             >
               <option value="">All Barangays</option>
               {barangays.map((b) => (
@@ -196,7 +179,7 @@ export function PropertyFiltersBar({
           <button
             type="button"
             onClick={() => setAdvancedOpen((o) => !o)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl border text-xs font-extrabold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-3 rounded-2xl border text-xs font-extrabold transition cursor-pointer ${
               advancedOpen || activeCount > 0
                 ? 'border-[var(--primary)] bg-[var(--primary)]/12 text-[var(--primary)]'
                 : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text)]'
@@ -216,7 +199,7 @@ export function PropertyFiltersBar({
             aria-label="Sort listings"
             value={filters.sortBy}
             onChange={(e) => set('sortBy', e.target.value as PropertyFilterState['sortBy'])}
-            className="px-3.5 py-2.5 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-xs font-bold text-[var(--text)]"
+            className="px-3.5 py-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-xs font-bold text-[var(--text)]"
           >
             <option value="recommended">Recommended</option>
             <option value="price-asc">Price: Low to High</option>
@@ -227,8 +210,31 @@ export function PropertyFiltersBar({
           {extraActions}
         </div>
 
-        {/* Property Type Pill Strip */}
+        {/* Row 2: Rent / Sale switcher + property type pills */}
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <div className="inline-flex rounded-full bg-[var(--bg)]/80 p-0.5 border border-[var(--border)] shrink-0">
+            {[
+              { value: '', label: 'All' },
+              { value: 'rent', label: 'For Rent' },
+              { value: 'sale', label: 'For Sale' },
+            ].map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => set('listingFor', opt.value as PropertyFilterState['listingFor'])}
+                className={`px-3 py-1 rounded-full text-xs font-extrabold transition cursor-pointer ${
+                  filters.listingFor === opt.value
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-sm'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <span className="mx-1.5 h-5 w-px bg-[var(--border)] shrink-0" aria-hidden />
+
           {PROPERTY_TYPES.map((t) => (
             <button
               key={t.value}
@@ -244,6 +250,9 @@ export function PropertyFiltersBar({
               {t.label}
             </button>
           ))}
+          {preferenceControls && (
+            <div className="ml-auto flex items-center gap-1.5 min-w-0">{preferenceControls}</div>
+          )}
         </div>
 
         {/* Expandable Price + Bedrooms Row */}
