@@ -17,7 +17,8 @@ export const Users: CollectionConfig = {
     depth: 0,
     forgotPassword: {
       // Payload's default link opens /admin/reset/<token> (the CMS panel). Members reset theirs on
-      // the Kasafide page instead. The mail itself still needs an email adapter in payload.config.ts.
+      // the Kasafide page instead. Mail is sent by the Resend adapter in payload.config.ts
+      // (src/lib/email.ts) when RESEND_API_KEY is set.
       generateEmailSubject: () => 'Reset your Kasafide password',
       generateEmailHTML: ({ req, token } = {}) => {
         const host = req?.headers?.get('host')
@@ -177,6 +178,18 @@ export const Users: CollectionConfig = {
       access: {
         read: isSelfOrStaffField,
       },
+    },
+    {
+      // Email-OTP MFA for Payload local logins (src/lib/email-otp.ts). Supabase/Google
+      // sign-ins are unaffected; those keep Supabase TOTP/SMS (MfaDialog).
+      name: 'mfaEmailEnabled',
+      type: 'checkbox',
+      defaultValue: false,
+      access: {
+        read: isSelfOrStaffField,
+        update: isSelfOrStaffField,
+      },
+      admin: { position: 'sidebar', description: 'Require a 6-digit email code after password sign-in' },
     },
     {
       name: 'phoneVerified',

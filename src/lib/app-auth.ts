@@ -5,10 +5,14 @@ import { randomBytes } from 'node:crypto'
 import { getPayloadClient } from '@/lib/payload'
 import { auth } from '@/auth'
 import { createClient as createSupabaseClient } from '@/lib/supabase/server'
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import { issueEmailOtp, verifyEmailOtp } from '@/lib/email-otp'
 import type { Config, User } from '@/payload-types'
 
 const APP_SESSION_COOKIE = 'app-session'
 const APP_SESSION_MAX_AGE = 30 * 24 * 60 * 60
+const MFA_CHALLENGE_COOKIE = 'app-mfa-challenge'
+const MFA_CHALLENGE_MAX_AGE = 10 * 60
 
 type AppUserSlug = 'users'
 
@@ -180,7 +184,33 @@ export function createAppAuth(appUserCollection: AppUserSlug) {
     return await getOAuthSessionUser()
   })
 
-  async function loginWithEmailPassword(email: string, password: string): Promise<User> {
+  function sessionCookieOptions(maxAge: number) {
+    const isProd = process.env.NODE_ENV === 'production' && !process.env.VERCEL_ENV?.includes('preview')
+    return { httpOnly: true, secure: isProd, sameSite: 'lax' as const, path: '/', maxAge }
+  }
+
+  async function setSessionCookie(token: string) {
+    const cookieStore = await cookies()
+    cookieStore.set(APP_SESSION_COOKIE, token, sessionCookieOptions(APP_SESSION_MAX_AGE))
+  }
+
+  function signChallenge(userId: string | number): string {
+    const raw = String(userId)
+    const sig = createHmac('sha256', process.env.PAYLOAD_SECRET || '').update(raw).digest('base64url')
+    return `${raw}.${sig}`
+  }
+
+  function readChallenge(value?: string): string | null {
+    if (!value) return null
+    const dot = value.lastIndexOf('.')
+    if (dot < 1) return null
+    const raw = value.slice(0, dot)
+    const expected = Buffer.from(signChallenge(raw))
+    const given = Buffer.from(value)
+    return expected.length === given.length && timingSafeEqual(expected, given) ? raw : null
+  }
+
+  async function passwordLogin(email: string, password: string) {
     const payload = await getPayloadClient()
     const result = await payload.login({
       collection: appUserCollection,
@@ -189,16 +219,55 @@ export function createAppAuth(appUserCollection: AppUserSlug) {
     if (!result.token || !result.user) {
       throw new Error('Invalid email or password')
     }
+    return { token: result.token, user: result.user as User }
+  }
+
+  async function loginWithEmailPassword(email: string, password: string): Promise<User> {
+    const { token, user } = await passwordLogin(email, password)
+    await setSessionCookie(token)
+    return user
+  }
+
+  /**
+   * Password login for the sign-in route. When the account has email-OTP MFA
+   * on, no session cookie is set yet: the session token is parked encrypted
+   * (see email-otp.ts) behind a 6-digit code emailed via Resend, and the
+   * caller must complete verifyMfaChallenge() before the user is signed in.
+   */
+  async function loginWithEmailPasswordMfa(
+    email: string,
+    password: string,
+  ): Promise<{ mfaRequired: true; email: string } | { mfaRequired: false; user: User }> {
+    const { token, user } = await passwordLogin(email, password)
+    if (user.accountStatus === 'suspended') {
+      throw new Error('This account is currently suspended. Please contact Kasafide support.')
+    }
+    if (!user.mfaEmailEnabled) {
+      await setSessionCookie(token)
+      return { mfaRequired: false, user }
+    }
+    const issued = await issueEmailOtp(user.id, user.email, token)
+    if (!issued) {
+      throw new Error('Email verification is not available right now. Please try again later or contact support.')
+    }
     const cookieStore = await cookies()
-    const isProd = process.env.NODE_ENV === 'production' && !process.env.VERCEL_ENV?.includes('preview')
-    cookieStore.set(APP_SESSION_COOKIE, result.token, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: APP_SESSION_MAX_AGE,
+    cookieStore.set(MFA_CHALLENGE_COOKIE, signChallenge(user.id), sessionCookieOptions(MFA_CHALLENGE_MAX_AGE))
+    return { mfaRequired: true, email: user.email }
+  }
+
+  async function verifyMfaChallenge(code: string): Promise<User> {
+    const cookieStore = await cookies()
+    const userId = readChallenge(cookieStore.get(MFA_CHALLENGE_COOKIE)?.value)
+    if (!userId) throw new Error('Sign-in expired. Please sign in again.')
+    const verified = await verifyEmailOtp(userId, code.trim())
+    if (!verified.ok) throw new Error(verified.error)
+    await setSessionCookie(verified.token)
+    cookieStore.set(MFA_CHALLENGE_COOKIE, '', sessionCookieOptions(0))
+    const { user } = await (await getPayloadClient()).auth({
+      headers: new Headers({ Authorization: `JWT ${verified.token}` }),
     })
-    return result.user as User
+    if (!user || user.collection !== appUserCollection) throw new Error('Sign-in expired. Please sign in again.')
+    return user as User
   }
 
   async function clearLocalSession(): Promise<void> {
@@ -246,6 +315,8 @@ export function createAppAuth(appUserCollection: AppUserSlug) {
     getLocalSessionUser,
     getOAuthSessionUser,
     loginWithEmailPassword,
+    loginWithEmailPasswordMfa,
+    verifyMfaChallenge,
     clearLocalSession,
     collection: appUserCollection as keyof Config['collections'],
   }

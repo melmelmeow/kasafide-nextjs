@@ -139,12 +139,9 @@ export async function requestPaymentAction(input: {
   }
   if (String(input.recipientId) === String(user.id)) return { ok: false, error: 'You cannot bill yourself.' }
 
-  if (!user.ewalletNumber && !user.bankAccountNumber) {
-    return {
-      ok: false,
-      error: 'Add your e-wallet or bank account in Payments → Payout Settings first, so the buyer knows where to pay.',
-    }
-  }
+  // Buyer now pays Kasafide via QR Ph (generated at Pay Now), NOT the seller's
+  // own wallet/bank — so a payout account is no longer required to *request*
+  // payment. Sellers still need one on file to *receive* their released net.
 
   const payload = await getPayloadClient()
   const listing = await payload
@@ -154,7 +151,11 @@ export async function requestPaymentAction(input: {
     return { ok: false, error: 'You can only request payment for your own listing.' }
   }
 
-  const period = String(input.periodLabel || '').trim().slice(0, 60)
+  // Strip any legacy embedded QR marker, then cap the human label only.
+  const period = String(input.periodLabel || '')
+    .replace(/\[\[QRPH:[\s\S]*$/, '')
+    .trim()
+    .slice(0, 120)
   await payload.create({
     collection: 'messages',
     user,

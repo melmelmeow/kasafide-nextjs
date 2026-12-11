@@ -157,6 +157,7 @@ export interface Config {
     'listing-reports': ListingReport;
     notifications: Notification;
     'audit-logs': AuditLog;
+    'email-otps': EmailOtp;
     media: Media;
     folders: Folder;
     tags: Tag;
@@ -180,6 +181,7 @@ export interface Config {
     'listing-reports': ListingReportsSelect<false> | ListingReportsSelect<true>;
     notifications: NotificationsSelect<false> | NotificationsSelect<true>;
     'audit-logs': AuditLogsSelect<false> | AuditLogsSelect<true>;
+    'email-otps': EmailOtpsSelect<false> | EmailOtpsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     folders: FoldersSelect<false> | FoldersSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
@@ -315,6 +317,10 @@ export interface User {
   role: 'buyer' | 'seller' | 'admin' | 'superadmin' | 'super_duper_admin';
   accountStatus: 'unverified' | 'pending' | 'action_required' | 'verified' | 'rejected' | 'suspended';
   phone?: string | null;
+  /**
+   * Require a 6-digit email code after password sign-in
+   */
+  mfaEmailEnabled?: boolean | null;
   phoneVerified?: boolean | null;
   bio?: string | null;
   avatar?: (number | null) | Media;
@@ -922,6 +928,39 @@ export interface AuditLog {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "email-otps".
+ */
+export interface EmailOtp {
+  id: number;
+  user: number | User;
+  codeHash: string;
+  pendingTokenEnc: string;
+  expiresAt: string;
+  attempts?: number | null;
+  consumedAt?: string | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -991,6 +1030,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'audit-logs';
         value: number | AuditLog;
+      } | null)
+    | ({
+        relationTo: 'email-otps';
+        value: number | EmailOtp;
       } | null)
     | ({
         relationTo: 'media';
@@ -1130,6 +1173,7 @@ export interface UsersSelect<T extends boolean = true> {
   role?: T;
   accountStatus?: T;
   phone?: T;
+  mfaEmailEnabled?: T;
   phoneVerified?: T;
   bio?: T;
   avatar?: T;
@@ -1392,6 +1436,22 @@ export interface AuditLogsSelect<T extends boolean = true> {
   ipAddress?: T;
   status?: T;
   details?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "email-otps_select".
+ */
+export interface EmailOtpsSelect<T extends boolean = true> {
+  user?: T;
+  codeHash?: T;
+  pendingTokenEnc?: T;
+  expiresAt?: T;
+  attempts?: T;
+  consumedAt?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

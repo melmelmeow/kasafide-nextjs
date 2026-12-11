@@ -5,7 +5,6 @@ import { authSession } from '@/lib/app-session-browser'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { PaymentDialog } from '@/components/checkout/PaymentDialog'
 import {
   sendMessageAction,
   submitListingReportAction,
@@ -748,15 +747,6 @@ export function ListingDetailClient({
                 <GlassButton
                   type="button"
                   variant="secondary"
-                  onClick={() => { if (!requireSignIn()) setPaymentOpen(true) }}
-                  className="w-full cursor-pointer !rounded-full px-4 py-2.5 text-sm font-bold"
-                >
-                  Pay via QR Ph / GCash / Maya
-                </GlassButton>
-
-                <GlassButton
-                  type="button"
-                  variant="secondary"
                   disabled={isPending}
                   onClick={() => {
                     if (requireSignIn()) return
@@ -1076,43 +1066,6 @@ export function ListingDetailClient({
         </div>
       )}
 
-      {/* Payment Modal */}
-      {paymentOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[var(--text)]">
-                Pay via QR Ph / GCash / Maya
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPaymentOpen(false)}
-                className="cursor-pointer text-[var(--text-muted)]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <p className="text-sm text-[var(--text-muted)]">
-              Pay securely to Kasafide via QR Ph (any GCash, Maya, or banking app) or the PayMongo
-              checkout (GCash / Maya / Card). Kasafide verifies your payment before releasing the
-              seller's proceeds — direct payments and receipt uploads are no longer accepted.
-            </p>
-            <PaymentDialog
-              listingId={listing.id}
-              listingTitle={listing.title}
-              amount={Number(listing.price) || 0}
-              trigger={
-                <button
-                  type="button"
-                  className="w-full cursor-pointer rounded-xl bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--on-primary)]"
-                >
-                  Pay securely ({listing.priceFormatted})
-                </button>
-              }
-            />
-          </div>
-        </div>
-      )}
 
       {/* Report Modal */}
       {reportOpen && (() => {

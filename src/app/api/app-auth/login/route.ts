@@ -60,8 +60,12 @@ export async function POST(request: Request) {
       console.warn('Supabase signin attempt bypassed:', sbErr)
     }
 
-    // 2. Try Payload local auth
-    const user = await appAuth.loginWithEmailPassword(email, password)
+    // 2. Try Payload local auth (email-OTP MFA aware)
+    const login = await appAuth.loginWithEmailPasswordMfa(email, password)
+    if (login.mfaRequired) {
+      return Response.json({ ok: true, mfaRequired: true, email: login.email })
+    }
+    const user = login.user
     if (user.accountStatus === 'suspended') {
       await appAuth.clearLocalSession()
       return Response.json(

@@ -80,7 +80,7 @@ const TYPE_LABEL: Record<PaymentType, string> = {
   security_deposit: 'Security Deposit',
   purchase: 'Property Purchase',
 }
-const peso = (n: number) => `?${n.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+const peso = (n: number) => `\u20B1${n.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
 
 function statusChip(status: string | undefined, fromMe: boolean) {
   switch (status) {
@@ -140,8 +140,7 @@ export function MessengerWorkspace({
   const [reqAmount, setReqAmount] = useState('')
   const [reqType, setReqType] = useState<PaymentType>('rent')
   const [reqPeriod, setReqPeriod] = useState('')
-  const [attachQrPh, setAttachQrPh] = useState(true)
-  const [qrGenerating, setQrGenerating] = useState(false)
+
   const [payingId, setPayingId] = useState<string | null>(null)
   const [replyTo, setReplyTo] = useState<ThreadView['messages'][number] | null>(null)
   const [meowrieLiveMode, setMeowrieLiveMode] = useState(
@@ -342,44 +341,16 @@ export function MessengerWorkspace({
     const amount = Number(reqAmount)
     if (!(amount > 0)) return
     startTransition(async () => {
-      let finalPeriodLabel = reqPeriod.trim()
-      if (attachQrPh) {
-        setQrGenerating(true)
-        try {
-          const qrRes = await fetch('/api/paymongo/create-qr', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              listingId: activeThread.listingId || undefined,
-              amount,
-              paymentType: reqType,
-            }),
-          })
-          const qrJson = await qrRes.json().catch(() => ({}))
-          if (qrRes.ok && qrJson.qrString) {
-            const safeQr = String(qrJson.qrString).replace(/\]\]/g, '')
-            const safeRef = String(qrJson.referenceId || '').replace(/\]\]/g, '')
-            const marker = `[[QRPH:${safeQr}|REF:${safeRef}]]`
-            finalPeriodLabel = finalPeriodLabel ? `${finalPeriodLabel} ${marker}` : marker
-          } else {
-            await withToast({
-              ok: false,
-              error: qrJson.error || 'Could not generate QR Ph code.',
-            })
-            return
-          }
-        } finally {
-          setQrGenerating(false)
-        }
-      }
-
+      // No QR is attached at request time anymore: the buyer generates a fresh
+      // dynamic QR Ph in Pay Now (bound to this request). Embedding the QR in
+      // the period label corrupted cards (truncated base64 marker leaked).
       const res = await withToast(
         requestPaymentAction({
           recipientId: activeThread.partnerId,
           listingId: activeThread.listingId || '',
           amount,
           paymentType: reqType,
-          periodLabel: finalPeriodLabel,
+          periodLabel: reqPeriod.trim(),
         }),
       )
       if (res.ok) {
@@ -882,21 +853,6 @@ export function MessengerWorkspace({
                       </div>
                     </div>
 
-                    <label className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/70 px-3.5 py-2.5 cursor-pointer">
-                      <div>
-                        <div className="text-xs font-extrabold text-[var(--text)]">Attach QR Ph Code</div>
-                        <div className="text-[11px] text-[var(--text-muted)]">
-                          Generates a scannable QR Ph code for GCash, Maya &amp; banking apps
-                        </div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={attachQrPh}
-                        onChange={(e) => setAttachQrPh(e.target.checked)}
-                        className="w-4 h-4 accent-[var(--primary)] cursor-pointer"
-                      />
-                    </label>
-
                     <div className="flex justify-end gap-2 pt-2">
                       <button
                         type="button"
@@ -907,11 +863,11 @@ export function MessengerWorkspace({
                       </button>
                       <button
                         type="button"
-                        disabled={isPending || qrGenerating || !(Number(reqAmount) > 0)}
+                        disabled={isPending || !(Number(reqAmount) > 0)}
                         onClick={sendPaymentRequest}
                         className="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-extrabold cursor-pointer disabled:opacity-50"
                       >
-                        {qrGenerating ? 'Generating QR Ph...' : 'Send payment request'}
+                        {'Send payment request'}
                       </button>
                     </div>
                   </div>
@@ -1062,9 +1018,13 @@ export function MessengerWorkspace({
 
 function parseQrPhFromPeriod(raw?: string): { cleanPeriod: string; qrString: string; refId: string } {
   if (!raw) return { cleanPeriod: '', qrString: '', refId: '' }
-  // Closing "]]" is optional: older saved labels lost it, which leaked the raw marker into the card.
+  // Legacy complete markers still parse (and render their QR).
   const match = raw.match(/\[\[QRPH:([^|\]]*)\|REF:([^\]\s]*)(?:\]\])?/)
-  if (!match) return { cleanPeriod: raw.trim(), qrString: '', refId: '' }
+  if (!match) {
+    // Truncated legacy marker (period label was sliced at 60 chars): strip the
+    // whole incomplete tail so raw base64 never leaks into the card again.
+    return { cleanPeriod: raw.replace(/\[\[QRPH:[\s\S]*$/, '').trim(), qrString: '', refId: '' }
+  }
   const cleanPeriod = raw.replace(match[0], '').trim()
   return {
     cleanPeriod,

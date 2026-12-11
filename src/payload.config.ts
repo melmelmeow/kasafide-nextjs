@@ -22,8 +22,10 @@ import { Reviews } from './collections/Reviews'
 import { VerificationSubmissions } from './collections/VerificationSubmissions'
 import { ListingReports } from './collections/ListingReports'
 import { Notifications } from './collections/Notifications'
+import { EmailOtps } from './collections/EmailOtps'
 import { AuditLogs } from './collections/AuditLogs'
 import { migrations } from './migrations'
+import { resendAdapter } from './lib/email'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -52,6 +54,7 @@ export default buildConfig({
     ListingReports,
     Notifications,
     AuditLogs,
+    EmailOtps,
     Media,
     Folders,
     Tags,
@@ -79,6 +82,8 @@ export default buildConfig({
     fallback: true,
     defaultLocale: 'en',
   },
+  // Resend when RESEND_API_KEY is set (dev without a key falls back to Payload's console mailer).
+  email: process.env.RESEND_API_KEY ? resendAdapter : undefined,
   plugins: [mcpPlugin({})],
 })
 

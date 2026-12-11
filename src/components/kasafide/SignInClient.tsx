@@ -25,6 +25,8 @@ export function SignInClient() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [mfaStep, setMfaStep] = useState(false)
+  const [otpCode, setOtpCode] = useState('')
   const [showPw, setShowPw] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(
@@ -47,9 +49,15 @@ export function SignInClient() {
         ok?: boolean
         error?: string
         redirectTo?: string
+        mfaRequired?: boolean
       }
       if (!res.ok || !data.ok) {
         setError(data.error || 'Invalid email or password.')
+        setBusy(false)
+        return
+      }
+      if (data.mfaRequired) {
+        setMfaStep(true)
         setBusy(false)
         return
       }
@@ -57,6 +65,34 @@ export function SignInClient() {
       router.push(redirectParam || data.redirectTo || '/module/buyer')
     } catch {
       setError('Unable to sign in right now. Please try again.')
+      setBusy(false)
+    }
+  }
+
+  async function submitOtp(e: React.FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setBusy(true)
+    try {
+      const res = await fetch('/api/app-auth/mfa-verify', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code: otpCode }),
+      })
+      const data = (await res.json()) as {
+        ok?: boolean
+        error?: string
+        redirectTo?: string
+      }
+      if (!res.ok || !data.ok) {
+        setError(data.error || 'That code is not right. Please try again.')
+        setBusy(false)
+        return
+      }
+      await announceSessionChange(router)
+      router.push(redirectParam || data.redirectTo || '/module/buyer')
+    } catch {
+      setError('Unable to verify the code right now. Please try again.')
       setBusy(false)
     }
   }
@@ -131,6 +167,41 @@ export function SignInClient() {
           </div>
         )}
 
+        {mfaStep ? (
+          <form onSubmit={submitOtp} className="space-y-4">
+            <p className="text-sm text-[var(--text-muted)]">
+              We sent a 6-digit code to <span className="font-bold text-[var(--text)]">{email}</span>. Enter it to finish signing in — it expires in 10 minutes.
+            </p>
+            <div>
+              <Label htmlFor="signin-otp" className="block mb-1.5">Sign-in code</Label>
+              <Input
+                id="signin-otp"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                required
+                maxLength={6}
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                placeholder="123456"
+                className="text-center text-lg tracking-[0.3em]"
+              />
+            </div>
+            <GlassButton
+              type="submit"
+              disabled={busy || otpCode.length !== 6}
+              className="w-full py-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-extrabold text-sm transition cursor-pointer disabled:opacity-60"
+            >
+              {busy ? 'Verifying…' : 'Verify code'}
+            </GlassButton>
+            <button
+              type="button"
+              onClick={() => { setMfaStep(false); setOtpCode(''); setError(null) }}
+              className="w-full text-xs font-bold text-[var(--primary)] hover:underline"
+            >
+              ← Back to sign in
+            </button>
+          </form>
+        ) : (
         <form onSubmit={submitCredentials} className="space-y-4">
           <input type="text" name="website_url" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
           <div>
@@ -189,6 +260,7 @@ export function SignInClient() {
             {busy ? 'Signing in…' : 'Sign in'}
           </GlassButton>
         </form>
+        )}
 
         <div className="flex items-center gap-3 my-4">
           <span className="flex-1 h-px bg-[var(--border)]" />

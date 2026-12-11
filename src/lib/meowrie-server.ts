@@ -91,13 +91,15 @@ async function tryExternalAI(
       })),
       { role: 'user', parts: [{ text: message }] },
     ]
-    for (const model of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+    // One model, one attempt: sequential retries made Meowrie feel unresponsive
+    // (each timed-out call stacked). Worst case now ~6s before rule fallback.
+    for (const model of ['gemini-2.5-flash']) {
       try {
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`,
           {
             method: 'POST',
-          signal: AbortSignal.timeout(8000),
+          signal: AbortSignal.timeout(6000),
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
@@ -122,12 +124,14 @@ async function tryExternalAI(
     }
   }
 
-  const openaiKey = process.env.OPENAI_API_KEY
+  // Only fall through to OpenAI when Gemini isn't configured — stacking both
+  // providers serialized their timeouts and made chat feel hung.
+  const openaiKey = geminiKey ? '' : process.env.OPENAI_API_KEY
   if (openaiKey) {
     try {
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
-          signal: AbortSignal.timeout(8000),
+          signal: AbortSignal.timeout(6000),
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${openaiKey}`,
