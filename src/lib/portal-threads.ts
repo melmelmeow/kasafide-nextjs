@@ -43,7 +43,17 @@ async function paymentStatusByRequest(messageIds: string[]) {
   return map
 }
 
-export async function buildThreadsForUser(rawUser: User): Promise<ThreadView[]> {
+export type ThreadSide = 'buyer' | 'seller'
+
+/**
+ * Threads for one portal side. The same account can act as both buyer and
+ * seller; a thread's side is who owns the listing it is about (seller side
+ * when the listing is mine, buyer side otherwise; no-listing threads count
+ * as buyer). Support threads belong to both sides. Staff see everything.
+ * Threads are grouped per listing, so conversations with the same person
+ * about different properties stay separate.
+ */
+export async function buildThreadsForUser(rawUser: User, side: ThreadSide = 'buyer'): Promise<ThreadView[]> {
   const payload = await getPayloadClient()
   const myId = String(rawUser.id)
   // Staff can read every message in the system; their own inbox is only what involves them.
@@ -66,6 +76,7 @@ export async function buildThreadsForUser(rawUser: User): Promise<ThreadView[]> 
   )
 
   const map = new Map<string, ThreadView>()
+  const sellerByThread = new Map<string, string>()
 
   for (const m of docs) {
     const senderObj = typeof m.sender === 'object' && m.sender ? (m.sender as User) : null
@@ -78,8 +89,12 @@ export async function buildThreadsForUser(rawUser: User): Promise<ThreadView[]> 
     const isSupport = m.messageType === 'support' && !STAFF.includes(rawUser.role)
     const partnerId = isSupport ? SUPPORT_THREAD_ID : fromMe ? idOf(m.recipient) : senderId
 
-    if (!map.has(partnerId)) {
-      map.set(partnerId, {
+    const listingKey = isSupport ? 'support' : listingObj ? String(listingObj.id) : undefined
+    const threadId = isSupport ? SUPPORT_THREAD_ID : `${partnerId}#${listingKey ?? 'none'}`
+
+    if (!map.has(threadId)) {
+      map.set(threadId, {
+        threadId,
         partnerId,
         partnerName: isSupport ? 'Kasafide Support · Live Agent' : partner?.fullName || 'Verified Kasafide User',
         partnerRole: isSupport ? 'admin' : partner?.role || 'member',
@@ -89,11 +104,11 @@ export async function buildThreadsForUser(rawUser: User): Promise<ThreadView[]> 
       })
     }
 
-    const thread = map.get(partnerId)!
+    const thread = map.get(threadId)!
     if (listingObj && !isSupport) {
-      // The thread is about the listing mentioned most recently.
       thread.listingId = String(listingObj.id)
       thread.listingTitle = listingObj.title
+      sellerByThread.set(threadId, idOf(listingObj.seller))
     }
 
     const isRequest = m.messageType === 'payment_request'
@@ -117,10 +132,15 @@ export async function buildThreadsForUser(rawUser: User): Promise<ThreadView[]> 
 
   // Most recent conversation first; the support chat always exists for members so the live agent
   // is one tap away.
-  const threads = Array.from(map.values()).sort((a, b) =>
+  const allThreads = Array.from(map.values()).sort((a, b) =>
     (b.messages.at(-1)?.createdAt || '').localeCompare(a.messages.at(-1)?.createdAt || ''),
   )
-  return threads
+  if (STAFF.includes(rawUser.role)) return allThreads
+  return allThreads.filter((t) => {
+    if (t.threadId === SUPPORT_THREAD_ID) return true
+    const isSellerSide = sellerByThread.get(t.threadId) === myId
+    return side === 'seller' ? isSellerSide : !isSellerSide
+  })
 }
 
 /** Admin inbox: every support message, grouped by the member who opened the chat. */
@@ -147,6 +167,7 @@ export async function buildSupportThreadsForAdmin(rawUser: User): Promise<Thread
 
     if (!map.has(memberId)) {
       map.set(memberId, {
+        threadId: memberId,
         partnerId: memberId,
         partnerName: member?.fullName || 'Kasafide member',
         partnerRole: member?.role || 'member',

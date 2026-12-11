@@ -4,6 +4,7 @@ import { UpgradeToSellerCard } from '@/components/kasafide/UpgradeToSellerCard'
 import {
   AccountSettingsForm,
   ChangePasswordForm,
+  TwoFactorSetting,
 } from '@/components/kasafide/ProfileSettingsForms'
 import { ThemeSetting } from '@/components/kasafide/ThemeSetting'
 
@@ -27,6 +28,7 @@ export default async function BuyerSettingsPage() {
         <AccountSettingsForm user={user} />
         <ThemeSetting />
         <ChangePasswordForm />
+        <TwoFactorSetting />
       </div>
     </PortalShell>
   )

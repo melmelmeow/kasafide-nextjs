@@ -58,7 +58,7 @@ export async function issueEmailOtp(userId: string | number, email: string, sess
     collection: 'email-otps',
     overrideAccess: true,
     data: {
-      user: userId,
+      user: userId as number,
       codeHash: hashCode(userId, code),
       pendingTokenEnc: encryptToken(sessionToken),
       expiresAt: new Date(Date.now() + OTP_TTL_MS).toISOString(),

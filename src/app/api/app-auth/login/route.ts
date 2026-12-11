@@ -44,16 +44,21 @@ export async function POST(request: Request) {
             )
           }
 
-          return Response.json({
-            ok: true,
-            redirectTo: getRoleHomePath(user.role),
-            user: {
-              id: String(user.id),
-              name: user.fullName,
-              email: user.email,
-              role: user.role,
-            },
-          })
+          // Email-OTP MFA gates Payload local logins; don't let the Supabase
+          // path (same password, created at signup) bypass it.
+          if (!user.mfaEmailEnabled) {
+            return Response.json({
+              ok: true,
+              redirectTo: getRoleHomePath(user.role),
+              user: {
+                id: String(user.id),
+                name: user.fullName,
+                email: user.email,
+                role: user.role,
+              },
+            })
+          }
+          await supabase.auth.signOut()
         }
       }
     } catch (sbErr) {

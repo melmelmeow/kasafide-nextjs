@@ -258,18 +258,27 @@ export async function payRequestQrAction(input: {
     })
     qrString = qr.qrString
     qrImageUrl = qr.qrImageUrl
-  } catch {
-    const session = await createCheckoutSession({
-      referenceNumber: referenceCode,
-      amount: Number(msg.requestedAmount),
-      description: `Kasafide payment request (${referenceCode})`,
-      payerName: user.fullName || undefined,
-      payerEmail: user.email,
-      successUrl: `${origin}/module/buyer/payments?ref=${referenceCode}&status=success`,
-      cancelUrl: `${origin}/module/buyer/payments?ref=${referenceCode}&status=cancelled`,
-    })
-    checkoutUrl = session.checkoutUrl
-    qrString = session.checkoutUrl
+  } catch (qrErr) {
+    try {
+      const session = await createCheckoutSession({
+        referenceNumber: referenceCode,
+        amount: Number(msg.requestedAmount),
+        description: `Kasafide payment request (${referenceCode})`,
+        payerName: user.fullName || undefined,
+        payerEmail: user.email,
+        successUrl: `${origin}/module/buyer/payments?ref=${referenceCode}&status=success`,
+        cancelUrl: `${origin}/module/buyer/payments?ref=${referenceCode}&status=cancelled`,
+      })
+      checkoutUrl = session.checkoutUrl
+      qrString = session.checkoutUrl
+    } catch (sessionErr) {
+      console.error('[payRequestQr] QR intent and checkout both failed:', { qrErr, sessionErr })
+      return {
+        ok: false,
+        error:
+          'Payment provider is unavailable right now (check PAYMONGO_SECRET_KEY on the server). Please try again later.',
+      }
+    }
   }
 
   await payload.create({

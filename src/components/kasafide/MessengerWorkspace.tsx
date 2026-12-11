@@ -32,6 +32,8 @@ export type PayToAccounts = {
 type PaymentType = 'rent' | 'reservation' | 'security_deposit' | 'purchase'
 
 export type ThreadView = {
+  /** Unique per conversation (partner + listing, or 'support'); selection identity. */
+  threadId: string
   partnerId: string
   partnerName: string
   partnerRole: string
@@ -120,6 +122,7 @@ export function MessengerWorkspace({
   if (mode === 'member') {
     if (!memberVisibleThreads.some((t) => t.partnerId === MEOWRIE_ID)) {
       memberExtraThreads.push({
+        threadId: MEOWRIE_ID,
         partnerId: MEOWRIE_ID,
         partnerName: 'Meowrie',
         partnerRole: 'assistant',
@@ -129,7 +132,7 @@ export function MessengerWorkspace({
   }
   const allThreads: ThreadView[] = mode === 'member' ? [...memberVisibleThreads, ...memberExtraThreads] : threads
 
-  const [selectedId, setSelectedId] = useState<string | null>(allThreads[0]?.partnerId ?? null)
+  const [selectedId, setSelectedId] = useState<string | null>(allThreads[0]?.threadId ?? null)
   const [mobileChatOpen, setMobileChatOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [showRequestForm, setShowRequestForm] = useState(false)
@@ -274,14 +277,16 @@ export function MessengerWorkspace({
   // Open the thread named in ?thread= (links from notifications / Meowrie).
   useEffect(() => {
     const want = new URLSearchParams(window.location.search).get('thread')
-    if (want && allThreads.some((t) => t.partnerId === want)) {
-      setSelectedId(want)
+    // Links use partnerId (or a full threadId); open the first match either way.
+    const match = want ? allThreads.find((t) => t.threadId === want || t.partnerId === want) : undefined
+    if (match) {
+      setSelectedId(match.threadId)
       setMobileChatOpen(true)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const activeThread = allThreads.find((t) => t.partnerId === selectedId) || null
+  const activeThread = allThreads.find((t) => t.threadId === selectedId) || null
   const isMeowrieThread = mode === 'member' && activeThread?.partnerId === MEOWRIE_ID
   const isSupportThread = mode === 'admin-support' || activeThread?.partnerId === SUPPORT_ID
 
@@ -400,17 +405,17 @@ export function MessengerWorkspace({
         <div className="flex-1 overflow-y-auto divide-y divide-[var(--border)]/50">
           {allThreads.map((t) => {
             const last = t.messages[t.messages.length - 1]
-            const isSelected = t.partnerId === selectedId
+            const isSelected = t.threadId === selectedId
             const support = t.partnerId === SUPPORT_ID
             const meowrie = t.partnerId === MEOWRIE_ID
             const lastMeowrie = meowrie ? meowrieLines[meowrieLines.length - 1] : null
             return (
               <button
-                key={t.partnerId}
+                key={t.threadId}
                 type="button"
                 data-tour={support ? 'support-thread' : meowrie ? 'meowrie-thread' : undefined}
                 onClick={() => {
-                  setSelectedId(t.partnerId)
+                  setSelectedId(t.threadId)
                   setMobileChatOpen(true)
                   setShowRequestForm(false)
                 }}

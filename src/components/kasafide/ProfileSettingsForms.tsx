@@ -6,10 +6,26 @@ import { useRouter } from 'next/navigation'
 import { changePasswordAction, updateProfileSettingsAction } from '@/app/actions/kasafide'
 import type { PortalUserSummary } from '@/lib/portal-guard'
 import { toast } from '@/lib/toast'
+import { MfaDialog } from '@/components/auth/MfaDialog'
 
 export { IdentityVerificationForm } from './IdentityVerificationForm'
 
 const FAILED = { ok: false, error: 'Could not reach the server. Please try again.' } as const
+
+/** Two-factor setup entry point; the dialog handles TOTP, SMS, and email codes. */
+export function TwoFactorSetting() {
+  return (
+    <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-xs p-6 space-y-4 w-full">
+      <div>
+        <h2 className="text-base font-extrabold text-[var(--text)]">Two-Factor Authentication</h2>
+        <p className="text-xs text-[var(--text-muted)] mt-1">
+          Add a second step at sign-in: authenticator app, SMS code, or a 6-digit code emailed to you.
+        </p>
+      </div>
+      <MfaDialog />
+    </section>
+  )
+}
 
 /** Keeps only digits, plus one leading "+", so letters can't be typed into a number field. */
 function phoneChars(value: string): string {

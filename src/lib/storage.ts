@@ -112,15 +112,24 @@ export async function storeUpload(
   if (file.size === 0) throw new UploadError('That file is empty.')
 
   const bucket = bucketName(rule.bucket)
-  await ensureBucket(bucket, rule.bucket === 'public')
-
   const path = `${userId}/${rule.folder}/${randomUUID()}.${EXTENSIONS[file.type] || 'bin'}`
   const sb = adminClient()
-  const { error } = await sb.storage.from(bucket).upload(path, file, {
-    contentType: file.type,
-    upsert: false,
-  })
-  if (error) throw error
+  try {
+    await ensureBucket(bucket, rule.bucket === 'public')
+    const { error } = await sb.storage.from(bucket).upload(path, file, {
+      contentType: file.type,
+      upsert: false,
+    })
+    if (error) throw error
+  } catch (err) {
+    if (err instanceof UploadError) throw err
+    let host = '(unparseable NEXT_PUBLIC_SUPABASE_URL)'
+    try {
+      host = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || '').host
+    } catch {}
+    console.error(`[storage] upload failed (kind=${kind}, host=${host}):`, err)
+    throw new UploadError('Photo storage is temporarily unavailable. Please try again in a bit.')
+  }
 
   const url = rule.bucket === 'public' ? sb.storage.from(bucket).getPublicUrl(path).data.publicUrl : null
   return { path, url }

@@ -13,12 +13,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { ShieldCheck, Smartphone, KeyRound, Loader2, CheckCircle2 } from 'lucide-react'
+import { ShieldCheck, Smartphone, KeyRound, Mail, Loader2, CheckCircle2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 
 export function MfaDialog({ trigger }: { trigger?: React.ReactNode }) {
   const [open, setOpen] = useState(false)
-  const [mfaType, setMfaType] = useState<'totp' | 'phone'>('totp')
+  const [mfaType, setMfaType] = useState<'totp' | 'phone' | 'email'>('totp')
+  const [emailMfaEnabled, setEmailMfaEnabled] = useState<boolean | null>(null)
   const [step, setStep] = useState<'select' | 'enroll' | 'verify' | 'success'>('select')
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -123,6 +124,27 @@ export function MfaDialog({ trigger }: { trigger?: React.ReactNode }) {
     }
   }
 
+  // Email-code MFA (Resend): Payload local-login gate, toggled server-side.
+  const handleToggleEmailMfa = async () => {
+    try {
+      setLoading(true)
+      setErrorMsg(null)
+      const res = await fetch('/api/app-auth/mfa-email', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ enabled: !emailMfaEnabled }),
+      })
+      const data = (await res.json()) as { enabled?: boolean; error?: string }
+      if (!res.ok) throw new Error(data.error || 'Could not update email MFA')
+      setEmailMfaEnabled(Boolean(data.enabled))
+      if (data.enabled) setStep('success')
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to update email MFA')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const resetState = () => {
     setStep('select')
     setErrorMsg(null)
@@ -137,6 +159,12 @@ export function MfaDialog({ trigger }: { trigger?: React.ReactNode }) {
       onOpenChange={(isOpen) => {
         setOpen(isOpen)
         if (!isOpen) resetState()
+        if (isOpen) {
+          fetch('/api/app-auth/mfa-email')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => { if (d && typeof d.enabled === 'boolean') setEmailMfaEnabled(d.enabled) })
+            .catch(() => {})
+        }
       }}
     >
       <DialogTrigger asChild>
@@ -158,13 +186,13 @@ export function MfaDialog({ trigger }: { trigger?: React.ReactNode }) {
             </Badge>
           </div>
           <DialogDescription className="text-xs text-[var(--text-muted)]">
-            Protect your Kasafide account with Google Authenticator or SMS verification.
+            Protect your Kasafide account with an authenticator app, SMS, or an email sign-in code.
           </DialogDescription>
         </DialogHeader>
 
         {step === 'select' && (
           <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <button
                 type="button"
                 onClick={() => setMfaType('totp')}
@@ -196,9 +224,40 @@ export function MfaDialog({ trigger }: { trigger?: React.ReactNode }) {
                   Receive a 6-digit OTP code on your Philippine mobile (+63)
                 </p>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setMfaType('email')}
+                className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
+                  mfaType === 'email'
+                    ? 'border-[var(--primary)] bg-[var(--surface-soft)]'
+                    : 'border-[var(--border)] hover:bg-[var(--surface-soft)]'
+                }`}
+              >
+                <Mail className="w-6 h-6 text-[var(--primary)] mb-2" />
+                <p className="font-bold text-sm text-[var(--text)]">Email Code</p>
+                <p className="text-xs text-[var(--text-muted)] mt-1">
+                  A 6-digit code to your account email at every password sign-in
+                </p>
+              </button>
             </div>
 
-            {mfaType === 'totp' ? (
+            {mfaType === 'email' ? (
+              <div className="space-y-3">
+                <p className="text-xs text-[var(--text-muted)]">
+                  {emailMfaEnabled
+                    ? 'Email sign-in codes are ON for this account.'
+                    : 'Email sign-in codes are OFF. Turn them on and every password sign-in will ask for a code emailed to you.'}
+                </p>
+                <Button
+                  onClick={handleToggleEmailMfa}
+                  disabled={loading || emailMfaEnabled === null}
+                  className="w-full font-bold"
+                >
+                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : emailMfaEnabled ? 'Turn off email codes' : 'Turn on email codes'}
+                </Button>
+              </div>
+            ) : mfaType === 'totp' ? (
               <Button
                 onClick={handleEnrollTotp}
                 disabled={loading}
@@ -295,7 +354,7 @@ export function MfaDialog({ trigger }: { trigger?: React.ReactNode }) {
             <CheckCircle2 className="w-12 h-12 text-[var(--success)]" />
             <p className="text-lg font-bold text-[var(--text)]">Two-Factor Authentication Active</p>
             <p className="text-xs text-[var(--text-muted)] max-w-xs">
-              Your account is now secured with {mfaType === 'totp' ? 'Authenticator App' : 'SMS Phone MFA'}.
+              Your account is now secured with {mfaType === 'totp' ? 'Authenticator App' : mfaType === 'email' ? 'Email sign-in codes' : 'SMS Phone MFA'}.
             </p>
             <Button onClick={() => setOpen(false)} variant="outline" className="mt-2">
               Done

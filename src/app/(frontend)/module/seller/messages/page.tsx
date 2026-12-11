@@ -10,7 +10,7 @@ export default async function SellerMessagesPage() {
     'superadmin',
     'super_duper_admin',
   ])
-  const threads = await buildThreadsForUser(rawUser)
+  const threads = await buildThreadsForUser(rawUser, 'seller')
   return (
     <PortalShell
       user={user}

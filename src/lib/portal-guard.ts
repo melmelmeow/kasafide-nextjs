@@ -82,20 +82,21 @@ export async function requirePortalUser(allowedRoles?: Array<User['role']>) {
           user,
           overrideAccess: false,
           where: { recipient: { equals: user.id } },
-          limit: 15,
+          limit: 50,
           sort: '-createdAt',
         })
         .catch(() => ({ docs: [] })),
       payload
-        .count({
+        .find({
           collection: 'messages',
           user,
           overrideAccess: false,
+          limit: 300,
           where: {
             and: [{ recipient: { equals: user.id } }, { read: { equals: false } }],
           },
         })
-        .catch(() => ({ totalDocs: 0 })),
+        .catch(() => ({ docs: [] })),
     ])
 
     notifications = (notifsRes.docs as Notification[]).map((n: Notification) => ({
@@ -107,7 +108,9 @@ export async function requirePortalUser(allowedRoles?: Array<User['role']>) {
       unread: Boolean(n.unread),
       createdAt: n.createdAt,
     }))
-    unreadMessageCount = unreadMsgsRes.totalDocs
+    // Badges are merged across both portal sides (buyer + seller activity on
+    // this one account); only the Messenger thread lists are split by side.
+    unreadMessageCount = unreadMsgsRes.docs.length
   } catch (dataErr) {
     console.warn('[Kasafide Portal Guard] Notifications query fallback:', dataErr)
   }

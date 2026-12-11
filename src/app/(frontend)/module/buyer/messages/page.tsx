@@ -5,7 +5,7 @@ import { MessengerWorkspace } from '@/components/kasafide/MessengerWorkspace'
 
 export default async function BuyerMessagesPage() {
   const { rawUser, user, notifications, unreadMessageCount } = await requirePortalUser()
-  const threads = await buildThreadsForUser(rawUser)
+  const threads = await buildThreadsForUser(rawUser, 'buyer')
 
   return (
     <PortalShell

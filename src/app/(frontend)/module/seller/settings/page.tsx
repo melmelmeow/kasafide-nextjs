@@ -3,6 +3,7 @@ import { PortalShell } from '@/components/kasafide/PortalShell'
 import {
   AccountSettingsForm,
   ChangePasswordForm,
+  TwoFactorSetting,
 } from '@/components/kasafide/ProfileSettingsForms'
 import { ThemeSetting } from '@/components/kasafide/ThemeSetting'
 
@@ -30,6 +31,7 @@ export default async function SellerSettingsPage() {
         <AccountSettingsForm user={user} />
         <ThemeSetting />
         <ChangePasswordForm />
+        <TwoFactorSetting />
       </div>
     </PortalShell>
   )
