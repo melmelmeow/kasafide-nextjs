@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { toOfficialBarangayList } from './staMariaBarangays'
 
 export type PropertyFilterState = {
   search: string
@@ -67,6 +68,8 @@ export function PropertyFiltersBar({
   /** Optional "For you" preference toggle, shown with the property type pills. */
   preferenceControls?: React.ReactNode
 }) {
+  // Only the 24 official Sta. Maria barangays, under their official names.
+  const barangayOptions = toOfficialBarangayList(barangays)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
 
@@ -92,7 +95,7 @@ export function PropertyFiltersBar({
   if (filters.barangay) {
     activeChips.push({
       key: 'barangay',
-      label: `Brgy. ${barangays.find((b) => b.slug === filters.barangay)?.name || filters.barangay}`,
+      label: `Brgy. ${barangayOptions.find((b) => b.slug === filters.barangay)?.name || filters.barangay}`,
     })
   }
   if (filters.minBeds) {
@@ -166,8 +169,8 @@ export function PropertyFiltersBar({
               onChange={(e) => set('barangay', e.target.value)}
               className="w-full pl-8 pr-3 py-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-xs font-bold text-[var(--text)]"
             >
-              <option value="">All Barangays</option>
-              {barangays.map((b) => (
+              <option value="">All 24 Barangays</option>
+              {barangayOptions.map((b) => (
                 <option key={b.id} value={b.slug}>
                   {b.name}
                 </option>
@@ -385,8 +388,8 @@ export function PropertyFiltersBar({
                 onChange={(e) => set('barangay', e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
               >
-                <option value="">All Barangays</option>
-                {barangays.map((b) => (
+                <option value="">All 24 Barangays</option>
+                {barangayOptions.map((b) => (
                   <option key={b.id} value={b.slug}>
                     {b.name}
                   </option>

@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import type { BarangayPinView, ListingCardView } from '@/lib/kasafide-data'
 import { PropertyCard } from './PropertyCard'
+import { STA_MARIA_BARANGAYS, toOfficialBarangayList } from './staMariaBarangays'
 import { HowItWorksTimeline } from './HowItWorksTimeline'
 import { StaMariaMapSection } from './StaMariaMapSection'
 
@@ -78,6 +79,7 @@ export function HomeLandingClient({
     unverifiedListings: number
   }
 }) {
+  const barangayOptions = toOfficialBarangayList(barangays)
   const slides = listings.slice(0, 5)
   const [slideIdx, setSlideIdx] = useState(0)
   const carouselRef = useRef<HTMLDivElement | null>(null)
@@ -482,7 +484,7 @@ export function HomeLandingClient({
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { value: stats.barangaysCovered, label: 'Barangays Covered' },
+              { value: STA_MARIA_BARANGAYS.length, label: 'Barangays Covered' },
               { value: stats.listingsLive, label: 'Listings Live' },
               { value: stats.verifiedSellers, label: 'Verified Sellers' },
               { value: stats.unverifiedListings, label: 'Unverified Listings' },
@@ -574,7 +576,7 @@ export function HomeLandingClient({
             className="px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)]"
           >
             <option value="">All 24 Barangays</option>
-            {barangays.map((b) => (
+            {barangayOptions.map((b) => (
               <option key={b.id} value={b.slug}>
                 {b.name}
               </option>
@@ -630,7 +632,7 @@ export function HomeLandingClient({
                 className="w-full px-3.5 py-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
               >
                 <option value="">All 24 Barangays</option>
-                {barangays.map((b) => (
+                {barangayOptions.map((b) => (
                   <option key={b.id} value={b.slug}>
                     {b.name}
                   </option>

@@ -10,6 +10,7 @@ import { KasafideLogo } from '../KasafideLogo'
 import { handleImageError } from '../imageFallback'
 import { VerticalPropertyCarousel, type PropertyCarouselCard } from '../VerticalPropertyCarousel'
 import type { BarangayPinView, ListingCardView } from '@/lib/kasafide-data'
+import { STA_MARIA_BARANGAYS } from '../staMariaBarangays'
 import './landing.css'
 
 // ── Shapes ─────────────────────────────────────────────────────────────────────
@@ -392,8 +393,8 @@ function Hero({ featured, allCards }: { featured: Card[]; allCards?: Card[] }) {
                   },
                   {
                     id: 'fallback-2',
-                    title: 'Apartment Unit in Caypombo',
-                    location: 'Caypombo, Sta. Maria',
+                    title: 'Apartment Unit in Cay Pombo',
+                    location: 'Cay Pombo, Sta. Maria',
                     priceLabel: '₱15,000/mo.',
                     specs: '1 Bed • 1 Bath • 40 sqm',
                     imageUrl: PLACEHOLDER,
@@ -1558,7 +1559,7 @@ export type LandingStats = {
 function Stats({ stats }: { stats: LandingStats }) {
   const [ref, visible] = useReveal<HTMLElement>()
   const items = [
-    { end: stats.barangaysCovered || 24, label: 'Barangays Covered' },
+    { end: STA_MARIA_BARANGAYS.length, label: 'Barangays Covered' },
     { end: stats.listingsLive, label: 'Listings Live' },
     { end: stats.verifiedSellers, label: 'Verified Sellers' },
     { end: stats.unverifiedListings, label: 'Unverified Listings' },

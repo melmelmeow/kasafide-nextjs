@@ -41,7 +41,7 @@ const STA_MARIA_FALLBACKS: LandscapeSlide[] = [
     title: 'Spacious 2-Storey Bungalow with Garden',
     priceFormatted: '₱24,000',
     periodLabel: '/month',
-    barangayName: 'Caypombo',
+    barangayName: 'Cay Pombo',
     propertyType: 'house',
     listingType: 'rent',
     coverUrl: 'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=800&q=80',

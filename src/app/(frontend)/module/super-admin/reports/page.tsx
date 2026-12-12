@@ -2,6 +2,7 @@ import { getCachedPublicMarketplace, formatPeso } from '@/lib/kasafide-data'
 import { getPayloadClient } from '@/lib/payload'
 import { requirePortalUser } from '@/lib/portal-guard'
 import { PortalShell } from '@/components/kasafide/PortalShell'
+import { STA_MARIA_BARANGAYS, toOfficialBarangay } from '@/components/kasafide/staMariaBarangays'
 import type { Payment } from '@/payload-types'
 
 export default async function SuperAdminReportsPage() {
@@ -33,6 +34,14 @@ export default async function SuperAdminReportsPage() {
     .filter((p) => p.status === 'confirmed')
     .reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
 
+  // Official barangays (of the 24) that have at least one live listing.
+  const coveredBarangays = new Set(
+    marketplace.barangays
+      .filter((b) => b.listingCount > 0)
+      .map((b) => toOfficialBarangay(b.name))
+      .filter(Boolean),
+  ).size
+
   return (
     <PortalShell
       user={user}
@@ -61,7 +70,7 @@ export default async function SuperAdminReportsPage() {
             Barangay Coverage
           </div>
           <div className="text-3xl font-black text-[var(--success)] mt-1">
-            {marketplace.stats.barangaysCovered} / 24
+            {coveredBarangays} / {STA_MARIA_BARANGAYS.length}
           </div>
         </div>
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">

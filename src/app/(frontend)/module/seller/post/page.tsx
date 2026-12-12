@@ -3,6 +3,7 @@ import { getPayloadClient } from '@/lib/payload'
 import { requirePortalUser } from '@/lib/portal-guard'
 import { PortalShell } from '@/components/kasafide/PortalShell'
 import { SellerPostFormClient } from './SellerPostFormClient'
+import { toOfficialBarangayList } from '@/components/kasafide/staMariaBarangays'
 
 export default async function SellerPostPage() {
   const { rawUser, user, notifications, unreadMessageCount } = await requirePortalUser([
@@ -25,14 +26,14 @@ export default async function SellerPostPage() {
   const fallbackBrgys = [
     { id: '1', name: 'Pulong Buhangin' },
     { id: '2', name: 'Poblacion' },
-    { id: '3', name: 'Caypombo' },
+    { id: '3', name: 'Cay Pombo' },
     { id: '4', name: 'Santa Clara' },
     { id: '5', name: 'Guyong' },
   ]
 
   const barangays =
     brgyRes.docs.length > 0
-      ? brgyRes.docs.map((b) => ({ id: String(b.id), name: b.name }))
+      ? toOfficialBarangayList(brgyRes.docs.map((b) => ({ id: String(b.id), name: b.name })))
       : fallbackBrgys
 
   return (

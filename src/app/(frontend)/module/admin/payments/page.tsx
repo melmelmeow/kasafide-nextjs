@@ -37,20 +37,20 @@ export default async function AdminPaymentsPage() {
         </p>
       </div>
 
-      <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
-        <table className="kf-data-table w-full text-sm">
+      <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden md:overflow-x-auto">
+        <table className="kf-data-table w-full text-sm md:min-w-[1100px]">
           <thead>
             <tr className="border-b border-[var(--border)] bg-[var(--surface-soft)] text-left text-xs font-extrabold uppercase text-[var(--text-muted)]">
-              <th className="py-3.5 px-5">Reference</th>
-              <th className="py-3.5 px-5">Buyer</th>
-              <th className="py-3.5 px-5">Seller</th>
-              <th className="py-3.5 px-5">Property</th>
-              <th className="py-3.5 px-5">Method</th>
-              <th className="py-3.5 px-5">Amount</th>
-              <th className="py-3.5 px-5">Kasafide 10%</th>
-              <th className="py-3.5 px-5">Seller Net</th>
-              <th className="py-3.5 px-5">Status</th>
-              <th className="py-3.5 px-5">Release to Seller</th>
+              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Reference</th>
+              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Buyer</th>
+              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Seller</th>
+              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Property</th>
+              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Method</th>
+              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Amount</th>
+              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Kasafide 10%</th>
+              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Seller Net</th>
+              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Status</th>
+              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Release to Seller</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border)]/50">
@@ -61,33 +61,33 @@ export default async function AdminPaymentsPage() {
                 typeof p.listing === 'object' && p.listing ? (p.listing as Listing) : null
               return (
                 <tr key={String(p.id)}>
-                  <td data-label="Reference" className="py-3.5 px-5 font-extrabold text-[var(--primary)]">
+                  <td data-label="Reference" className="py-3.5 px-3 md:pl-5 font-mono text-[11px] font-extrabold text-[var(--primary)] break-all md:max-w-[170px]">
                     {p.referenceCode}
                   </td>
-                  <td data-label="Buyer" className="py-3.5 px-5 text-xs">
+                  <td data-label="Buyer" className="py-3.5 px-3 text-xs md:max-w-[120px]">
                     {payer?.fullName || 'Buyer'}
                   </td>
-                  <td data-label="Seller" className="py-3.5 px-5 text-xs">
+                  <td data-label="Seller" className="py-3.5 px-3 text-xs md:max-w-[120px]">
                     {payee?.fullName || 'Seller'}
                   </td>
-                  <td data-label="Property" className="py-3.5 px-5 text-xs font-semibold">
+                  <td data-label="Property" className="py-3.5 px-3 text-xs font-semibold md:max-w-[160px]">
                     {listing?.title || 'Property'}
                   </td>
-                  <td data-label="Method" className="py-3.5 px-5 uppercase text-xs font-bold">
+                  <td data-label="Method" className="py-3.5 px-3 uppercase text-xs font-bold whitespace-nowrap">
                     {p.method}
                   </td>
-                  <td data-label="Amount" className="py-3.5 px-5 font-black">
+                  <td data-label="Amount" className="py-3.5 px-3 font-black whitespace-nowrap">
                     {formatPeso(p.amount)}
                   </td>
-                  <td data-label="Kasafide 10%" className="py-3.5 px-5 text-xs font-bold text-[var(--primary)]">
+                  <td data-label="Kasafide 10%" className="py-3.5 px-3 text-xs font-bold text-[var(--primary)] whitespace-nowrap">
                     {formatPeso(Number(p.platformFeeAmount) || Number(p.amount) * 0.1)}
                   </td>
-                  <td data-label="Seller Net" className="py-3.5 px-5 text-xs font-bold">
+                  <td data-label="Seller Net" className="py-3.5 px-3 text-xs font-bold whitespace-nowrap">
                     {formatPeso(Number(p.sellerNetAmount) || Number(p.amount) * 0.9)}
                   </td>
-                  <td data-label="Status" className="py-3.5 px-5">
-                    <span className="px-2.5 py-1 rounded-full bg-[var(--surface-soft)] text-xs font-extrabold capitalize">
-                      {p.status.replace('_', ' ')}
+                  <td data-label="Status" className="py-3.5 px-3">
+                    <span className="inline-block px-2.5 py-1 rounded-full bg-[var(--surface-soft)] text-[11px] font-extrabold capitalize whitespace-nowrap">
+                      {p.status.replace(/_/g, ' ')}
                     </span>
                     {p.releasedAt && (
                       <div className="text-[10px] text-[var(--text-muted)] mt-1">
@@ -95,11 +95,11 @@ export default async function AdminPaymentsPage() {
                       </div>
                     )}
                   </td>
-                  <td data-label="Release" className="py-3.5 px-5">
+                  <td data-label="Release" className="py-3.5 px-3 md:pr-5 md:min-w-[190px]">
                     {p.status === 'confirmed' ? (
                       <AdminReleaseControl paymentId={String(p.id)} released={Boolean(p.releasedAt)} />
                     ) : (
-                      <span className="text-[11px] text-[var(--text-muted)]">After verification</span>
+                      <span className="text-[11px] text-[var(--text-muted)] whitespace-nowrap">After verification</span>
                     )}
                   </td>
                 </tr>
