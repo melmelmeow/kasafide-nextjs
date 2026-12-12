@@ -36,9 +36,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async jwt({ token, account, profile }) {
       if (account?.provider === 'google' && profile?.sub) {
-        const roleCookie = (await cookies().catch(() => null))?.get('kasafide-oauth-role')?.value
+        const jar = await cookies().catch(() => null)
+        const roleCookie = jar?.get('kasafide-oauth-role')?.value
+        const modeCookie = jar?.get('kasafide-oauth-mode')?.value
+        const dobCookie = jar?.get('kasafide-oauth-dob')?.value
         const synced = await syncGoogleUserToPayload({
           ...(roleCookie === 'seller' || roleCookie === 'buyer' ? { preferredRole: roleCookie } : {}),
+          ...(modeCookie === 'signup' ? { mode: 'signup' as const } : {}),
+          ...(dobCookie ? { dateOfBirth: decodeURIComponent(dobCookie) } : {}),
           providerId: String(profile.sub),
           email: typeof profile.email === 'string' ? profile.email : null,
           name: typeof profile.name === 'string' ? profile.name : null,

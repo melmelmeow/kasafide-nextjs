@@ -1,5 +1,15 @@
 import type { CollectionConfig, Where } from 'payload'
 import { getReqUser, hasStaffReq, isAppStaff, isAppStaffField, isAppUser } from '../access/kasafideAccess'
+import { extractRelId } from '../lib/realtime-bus'
+import { adminNotifyConfigured, notifyAdmins, siteBaseUrl } from '../lib/admin-notify'
+
+const ID_TYPE_LABELS: Record<string, string> = {
+  drivers_license: "Driver's License",
+  passport: 'Philippine Passport',
+  philid: 'PhilSys National ID',
+  umid: 'UMID',
+  postal_id: 'Postal ID',
+}
 
 export const VerificationSubmissions: CollectionConfig = {
   slug: 'verification-submissions',
@@ -20,6 +30,51 @@ export const VerificationSubmissions: CollectionConfig = {
     create: isAppUser,
     update: isAppStaff,
     delete: isAppStaff,
+  },
+  hooks: {
+    afterChange: [
+      async ({ doc, operation, req }) => {
+        if (operation !== 'create' || doc.status !== 'pending') return doc
+        if (!adminNotifyConfigured()) return doc
+        if ((req.context as { skipAdminNotify?: boolean } | undefined)?.skipAdminNotify) return doc
+
+        const userId = extractRelId(doc.user)
+        if (!userId) return doc
+
+        let memberName = `User #${userId}`
+        let memberEmail = ''
+        try {
+          const member = await req.payload.findByID({
+            collection: 'users',
+            id: userId,
+            depth: 0,
+            overrideAccess: true,
+          })
+          memberName = (member.fullName as string) || (member.email as string) || memberName
+          memberEmail = (member.email as string) || ''
+        } catch {
+          // Non-fatal: the notification is still useful with the user id.
+        }
+
+        await notifyAdmins({
+          subject: `[Kasafide] New ID verification to review — ${memberName}`,
+          heading: 'New identity verification submitted',
+          rows: [
+            ['Member', memberName],
+            ['Email', memberEmail],
+            ['ID type', ID_TYPE_LABELS[doc.idType] || doc.idType],
+            ['Submission', `#${doc.id}`],
+            ['Submitted', new Date(doc.createdAt as string).toLocaleString('en-PH')],
+          ],
+          cta: {
+            label: 'Review verification',
+            href: `${siteBaseUrl()}/module/admin/users/${userId}`,
+          },
+        })
+
+        return doc
+      },
+    ],
   },
   fields: [
     { name: 'user', type: 'relationship', relationTo: 'users', required: true, index: true },

@@ -8,11 +8,13 @@ export function GoogleAuthButton({
   label = 'Continue with Google',
   redirectTo = '/dashboard',
   role,
+  dateOfBirth,
   className,
 }: {
   label?: string
   redirectTo?: string
   role?: 'buyer' | 'seller'
+  dateOfBirth?: string
   className?: string
 }) {
   const [loading, setLoading] = useState(false)
@@ -27,6 +29,12 @@ export function GoogleAuthButton({
       // DATABASE_URI (Postgres). Supabase OAuth was removed.
       if (role) {
         document.cookie = `kasafide-oauth-role=${role}; path=/; max-age=600; samesite=lax`
+      }
+      // Pass the age-gated DOB through the OAuth round-trip so the server can
+      // enforce 18+ when creating a brand-new Google account (oauth-user-sync).
+      if (dateOfBirth) {
+        document.cookie = `kasafide-oauth-mode=signup; path=/; max-age=600; samesite=lax`
+        document.cookie = `kasafide-oauth-dob=${encodeURIComponent(dateOfBirth)}; path=/; max-age=600; samesite=lax`
       }
       // OAuth must full-page redirect to Google and back to callbackUrl;
       // redirect:false would strand the user on this page after sign-in.

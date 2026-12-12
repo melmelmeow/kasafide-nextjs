@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { getPayloadClient } from '@/lib/payload'
+import { isAdultBirthDate } from '@/lib/age'
 import type { User } from '@/payload-types'
 
 export type GoogleProfileInput = {
@@ -10,6 +11,8 @@ export type GoogleProfileInput = {
   familyName?: string | null
   picture?: string | null
   preferredRole?: 'buyer' | 'seller'
+  mode?: 'signup' | 'signin'
+  dateOfBirth?: string | null
 }
 
 /**
@@ -69,7 +72,13 @@ export async function syncGoogleUserToPayload(input: GoogleProfileInput): Promis
     }
   }
 
-  // 3. Create new Payload app user record
+  // 3. Create new Payload app user record — Google sign-in never exposes a birth
+  // date, so a brand-new account (even via Google) must supply an 18+ DOB from
+  // the signup age gate. Enforced here as defense-in-depth.
+  if (!input.dateOfBirth || !isAdultBirthDate(input.dateOfBirth)) {
+    throw new Error('You must be at least 18 years old to create a Kasafide account.')
+  }
+  const dobISO = new Date(input.dateOfBirth).toISOString()
   const nameParts = (input.name || '').trim().split(/\s+/).filter(Boolean)
   const firstName =
     (input.givenName || nameParts[0] || 'Kasafide').trim() || 'Kasafide'
@@ -92,6 +101,9 @@ export async function syncGoogleUserToPayload(input: GoogleProfileInput): Promis
       authProvider: 'google',
       providerId: cleanSub,
       avatarUrl: input.picture || undefined,
+      dateOfBirth: dobISO,
+      // Google has already verified ownership of this email address.
+      emailVerified: true,
     },
     context: { trustedSeedOrOAuth: true },
     overrideAccess: true,

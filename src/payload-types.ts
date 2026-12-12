@@ -320,6 +320,11 @@ export interface User {
   accountStatus: 'unverified' | 'pending' | 'action_required' | 'verified' | 'rejected' | 'suspended';
   phone?: string | null;
   /**
+   * Collected at signup; used to enforce the 18+ rule
+   */
+  dateOfBirth?: string | null;
+  emailVerified?: boolean | null;
+  /**
    * Require a 6-digit email code after password sign-in
    */
   mfaEmailEnabled?: boolean | null;
@@ -1220,6 +1225,8 @@ export interface UsersSelect<T extends boolean = true> {
   role?: T;
   accountStatus?: T;
   phone?: T;
+  dateOfBirth?: T;
+  emailVerified?: T;
   mfaEmailEnabled?: T;
   themePreference?: T;
   sidebarOpen?: T;

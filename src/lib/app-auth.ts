@@ -115,7 +115,17 @@ export function createAppAuth(appUserCollection: AppUserSlug) {
     if (!result.token || !result.user) {
       throw new Error('Invalid email or password')
     }
-    return { token: result.token, user: result.user as User }
+    // payload.login returns the user filtered by field read access (the request is
+    // unauthenticated at login time), which strips restricted fields such as
+    // emailVerified/mfaEmailEnabled. Credentials are already proven by the token,
+    // so re-read the authoritative record server-side.
+    const user = (await payload.findByID({
+      collection: appUserCollection,
+      id: result.user.id,
+      overrideAccess: true,
+      depth: 0,
+    })) as User
+    return { token: result.token, user }
   }
 
   async function loginWithEmailPassword(email: string, password: string): Promise<User> {
@@ -125,10 +135,12 @@ export function createAppAuth(appUserCollection: AppUserSlug) {
   }
 
   /**
-   * Password login for the sign-in route. When the account has email-OTP MFA
-   * on, no session cookie is set yet: the session token is parked encrypted
-   * (see email-otp.ts) behind a 6-digit code emailed via Resend, and the
-   * caller must complete verifyMfaChallenge() before the user is signed in.
+   * Password login for the sign-in route. A 6-digit email code is required when
+   * the account still needs its email verified (`emailVerified === false`, set
+   * by public signup) or has opted into email-OTP MFA. In both cases no session
+   * cookie is set yet: the session token is parked encrypted (see email-otp.ts)
+   * behind a code emailed via Resend, and the caller must complete
+   * verifyMfaChallenge() before the user is signed in.
    */
   async function loginWithEmailPasswordMfa(
     email: string,
@@ -138,7 +150,8 @@ export function createAppAuth(appUserCollection: AppUserSlug) {
     if (user.accountStatus === 'suspended') {
       throw new Error('This account is currently suspended. Please contact Kasafide support.')
     }
-    if (!user.mfaEmailEnabled) {
+    const needsEmailCode = user.emailVerified === false || user.mfaEmailEnabled === true
+    if (!needsEmailCode) {
       await setSessionCookie(token)
       return { mfaRequired: false, user }
     }
@@ -159,11 +172,27 @@ export function createAppAuth(appUserCollection: AppUserSlug) {
     if (!verified.ok) throw new Error(verified.error)
     await setSessionCookie(verified.token)
     cookieStore.set(MFA_CHALLENGE_COOKIE, '', sessionCookieOptions(0))
-    const { user } = await (await getPayloadClient()).auth({
-      headers: new Headers({ Authorization: `JWT ${verified.token}` }),
-    })
-    if (!user || user.collection !== appUserCollection) throw new Error('Sign-in expired. Please sign in again.')
-    return user as User
+    const payload = await getPayloadClient()
+    // Read the authoritative record (field read access would strip restricted
+    // fields) so the signup verification gate reflects the true value.
+    const user = (await payload.findByID({
+      collection: appUserCollection,
+      id: userId,
+      overrideAccess: true,
+      depth: 0,
+    })) as User
+    if (!user) throw new Error('Sign-in expired. Please sign in again.')
+    // A correct code also proves ownership of the email — clear the signup
+    // verification gate so the user isn't challenged again next login.
+    if (user.emailVerified === false) {
+      await payload.update({
+        collection: appUserCollection,
+        id: user.id,
+        data: { emailVerified: true },
+        overrideAccess: true,
+      })
+    }
+    return user
   }
 
   async function clearLocalSession(): Promise<void> {

@@ -1,9 +1,70 @@
-﻿import type { AccessResult, CollectionConfig } from 'payload'
+﻿import type { AccessResult, CollectionAfterChangeHook, CollectionConfig } from 'payload'
 import { getReqUser, hasStaffReq, isAppStaff, isAppStaffField } from '../access/kasafideAccess'
 import {
   revalidateListingAfterChange,
   revalidateListingAfterDelete,
 } from '../hooks/revalidateKasafide'
+import { adminNotifyConfigured, notifyAdmins, siteBaseUrl } from '../lib/admin-notify'
+import { extractRelId } from '../lib/realtime-bus'
+
+const PROPERTY_TYPE_LABELS: Record<string, string> = {
+  house: 'House',
+  apartment: 'Apartment',
+  condo: 'Condo',
+  commercial: 'Commercial',
+  lot: 'Lot Only',
+}
+
+const LISTING_TYPE_LABELS: Record<string, string> = {
+  rent: 'For Rent',
+  sale: 'For Sale',
+}
+
+/** Email the admin when a seller submits a new listing for approval. */
+const notifyListingPending: CollectionAfterChangeHook = async ({ doc, operation, req }) => {
+  if (operation !== 'create' || doc.status !== 'pending') return doc
+  if (!adminNotifyConfigured()) return doc
+  if ((req.context as { skipAdminNotify?: boolean } | undefined)?.skipAdminNotify) return doc
+
+  const sellerId = extractRelId(doc.seller)
+  let sellerName = sellerId ? `Seller #${sellerId}` : 'Unknown seller'
+  let sellerEmail = ''
+  if (sellerId) {
+    try {
+      const seller = await req.payload.findByID({
+        collection: 'users',
+        id: sellerId,
+        depth: 0,
+        overrideAccess: true,
+      })
+      sellerName = (seller.fullName as string) || (seller.email as string) || sellerName
+      sellerEmail = (seller.email as string) || ''
+    } catch {
+      // Non-fatal: still notify with the seller id.
+    }
+  }
+
+  const price = Number(doc.price)
+  await notifyAdmins({
+    subject: `[Kasafide] New listing awaiting approval — ${doc.title}`,
+    heading: 'New listing submitted for review',
+    rows: [
+      ['Listing', String(doc.title)],
+      ['Seller', sellerName],
+      ['Email', sellerEmail],
+      ['Type', `${LISTING_TYPE_LABELS[doc.listingType] || doc.listingType} · ${PROPERTY_TYPE_LABELS[doc.propertyType] || doc.propertyType}`],
+      ['Price', Number.isFinite(price) ? `PHP ${price.toLocaleString('en-PH')}` : String(doc.price)],
+      ['Address', [doc.address, doc.city, doc.province].filter(Boolean).join(', ')],
+      ['Reference', `#${doc.id}`],
+    ],
+    cta: {
+      label: 'Review listing',
+      href: `${siteBaseUrl()}/module/admin/listings/${doc.id}`,
+    },
+  })
+
+  return doc
+}
 
 export const Listings: CollectionConfig = {
   slug: 'listings',
@@ -58,7 +119,7 @@ export const Listings: CollectionConfig = {
         return data
       },
     ],
-    afterChange: [revalidateListingAfterChange],
+    afterChange: [revalidateListingAfterChange, notifyListingPending],
     afterDelete: [revalidateListingAfterDelete],
   },
   fields: [

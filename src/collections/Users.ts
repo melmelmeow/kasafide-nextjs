@@ -103,6 +103,15 @@ export const Users: CollectionConfig = {
           }
           data.accountStatus = 'unverified'
           data.warningCount = 0
+          // Field-level create access is restricted for emailVerified/dateOfBirth,
+          // so public self-signup cannot set or forge them. Enforce server-side:
+          // new public accounts must verify via email OTP, and DOB comes from the
+          // raw payload the browser submitted (age already checked in the route).
+          data.emailVerified = false
+          const rawDob = (req.data as Record<string, unknown> | undefined)?.dateOfBirth ?? data.dateOfBirth
+          if (rawDob) {
+            data.dateOfBirth = String(rawDob)
+          }
         }
         return data
       },
@@ -192,6 +201,31 @@ export const Users: CollectionConfig = {
       access: {
         read: isSelfOrStaffField,
       },
+    },
+    {
+      // Self-declared date of birth collected at signup (auth gate is 18+; the
+      // server recomputes age in the signup route and OAuth sync). Staff can
+      // see it for KYC; the owner can see their own value.
+      name: 'dateOfBirth',
+      type: 'date',
+      access: {
+        read: isSelfOrStaffField,
+        update: isSelfOrStaffField,
+      },
+      admin: { position: 'sidebar', description: 'Collected at signup; used to enforce the 18+ rule' },
+    },
+    {
+      // False only for new local signups until they enter the emailed 6-digit
+      // code. Login issues a verification code while this is false (see
+      // app-auth.ts). Google signups and existing accounts default to true.
+      name: 'emailVerified',
+      type: 'checkbox',
+      defaultValue: true,
+      access: {
+        read: isSelfOrStaffField,
+        update: isAppStaffField,
+      },
+      admin: { position: 'sidebar' },
     },
     {
       // Email-OTP MFA for Payload local logins (src/lib/email-otp.ts). Supabase/Google

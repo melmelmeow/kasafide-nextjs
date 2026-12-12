@@ -1,6 +1,7 @@
 import { getPayloadClient } from '@/lib/payload'
 import { appAuth, getRoleHomePath } from '@/lib/app-auth'
 import { getClientIp, rateLimit } from '@/lib/rate-limit'
+import { isAdultBirthDate } from '@/lib/age'
 
 export async function POST(request: Request) {
   try {
@@ -13,6 +14,15 @@ export async function POST(request: Request) {
       )
     }
 
+    // Email verification is mandatory for new signups and fails closed in
+    // production: refuse before creating a row if we cannot send the code.
+    if (process.env.NODE_ENV === 'production' && !process.env.RESEND_API_KEY) {
+      return Response.json(
+        { error: 'Sign-up is temporarily unavailable. Please try again later.' },
+        { status: 503 },
+      )
+    }
+
     const body = (await request.json().catch(() => null)) as {
       role?: unknown
       firstName?: unknown
@@ -21,6 +31,7 @@ export async function POST(request: Request) {
       email?: unknown
       phone?: unknown
       password?: unknown
+      dateOfBirth?: unknown
     } | null
 
     const firstName = typeof body?.firstName === 'string' ? body.firstName.trim() : ''
@@ -29,6 +40,7 @@ export async function POST(request: Request) {
     const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
     const phoneRaw = typeof body?.phone === 'string' ? body.phone.replace(/\D/g, '').slice(0, 10) : ''
     const password = typeof body?.password === 'string' ? body.password : ''
+    const dateOfBirth = typeof body?.dateOfBirth === 'string' ? body.dateOfBirth.trim() : ''
     const role = body?.role === 'seller' ? 'seller' : 'buyer'
 
     if (!firstName || !lastName) {
@@ -43,13 +55,22 @@ export async function POST(request: Request) {
         { status: 400 },
       )
     }
+    // Age is enforced server-side regardless of the client gate.
+    if (!dateOfBirth || !isAdultBirthDate(dateOfBirth)) {
+      return Response.json(
+        { error: 'You must be at least 18 years old to create a Kasafide account.' },
+        { status: 403 },
+      )
+    }
+    const dobISO = new Date(dateOfBirth).toISOString()
 
     const fullName = [firstName, middleInitial ? `${middleInitial.replace(/\.$/, '')}.` : '', lastName]
       .filter(Boolean)
       .join(' ')
 
     // Payload users collection on DATABASE_URI Postgres is the only account
-    // store (Supabase Auth removed).
+    // store (Supabase Auth removed). New accounts start with emailVerified
+    // false; the emailed 6-digit code (same infra as MFA) flips it on verify.
     const payload = await getPayloadClient()
     await payload.create({
       collection: 'users',
@@ -66,19 +87,26 @@ export async function POST(request: Request) {
         role,
         accountStatus: 'unverified',
         authProvider: 'local',
+        dateOfBirth: dobISO,
+        emailVerified: false,
       },
     })
 
-    const loggedIn = await appAuth.loginWithEmailPassword(email, password)
+    // Triggers the email-code challenge (emailVerified is false).
+    const login = await appAuth.loginWithEmailPasswordMfa(email, password)
+    if (login.mfaRequired) {
+      return Response.json({ ok: true, verifyRequired: true, email: login.email })
+    }
 
+    const user = login.user
     return Response.json({
       ok: true,
-      redirectTo: getRoleHomePath(loggedIn.role),
+      redirectTo: getRoleHomePath(user.role),
       user: {
-        id: String(loggedIn.id),
-        name: loggedIn.fullName,
-        email: loggedIn.email,
-        role: loggedIn.role,
+        id: String(user.id),
+        name: user.fullName,
+        email: user.email,
+        role: user.role,
       },
     })
   } catch (err) {

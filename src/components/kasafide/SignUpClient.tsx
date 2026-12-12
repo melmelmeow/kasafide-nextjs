@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useState , useRef} from 'react'
+import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { announceSessionChange } from '@/lib/app-session-browser'
+import { calculateAge, MIN_AGE } from '@/lib/age'
 import { GoogleAuthButton } from './GoogleAuthButton'
 import { DynamicWeightText } from './DynamicWeightText'
 import { GlassButton } from './GlassButton'
@@ -16,6 +17,8 @@ import { SlowAmbientGlow } from './SlowAmbientGlow'
 import { FlashEntrain } from './FlashEntrain'
 import { ShaderBackground } from './ShaderBackground'
 import { StarsBackground } from './StarsBackground'
+
+const TODAY = new Date().toISOString().slice(0, 10)
 
 export function SignUpClient() {
   const router = useRouter()
@@ -30,9 +33,21 @@ export function SignUpClient() {
   const [password, setPassword] = useState('')
   const [confirmPw, setConfirmPw] = useState('')
   const [agreed, setAgreed] = useState(false)
-  // Self-declared age confirmation (frontend only; not stored on the account).
-  const [isAdult, setIsAdult] = useState(false)
-  const canSubmit = agreed && isAdult
+
+  // Age gate runs BEFORE the signup form is shown, so under-18 users (email or
+  // Google) never reach it. The server re-checks this on submit.
+  const [dob, setDob] = useState('')
+  const [ageGatePassed, setAgeGatePassed] = useState(false)
+  const [ageError, setAgeError] = useState('')
+
+  // After account creation we email a 6-digit code; the account stays locked
+  // until it's entered (server parks the session behind it).
+  const [verifyStep, setVerifyStep] = useState(false)
+  const [otpCode, setOtpCode] = useState('')
+  const [verifyError, setVerifyError] = useState('')
+  const [verifyBusy, setVerifyBusy] = useState(false)
+
+  const canSubmit = agreed
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -42,16 +57,32 @@ export function SignUpClient() {
     }
   }, [searchParams])
 
+  function passAgeGate() {
+    setAgeError('')
+    if (!dob) {
+      setAgeError('Please enter your date of birth.')
+      return
+    }
+    const age = calculateAge(dob)
+    if (age === null) {
+      setAgeError('Please enter a valid date of birth.')
+      return
+    }
+    if (age < MIN_AGE) {
+      setAgeError(
+        `You must be at least ${MIN_AGE} years old to create a Kasafide account. You cannot sign up at this age.`,
+      )
+      return
+    }
+    setAgeGatePassed(true)
+  }
+
   async function submitSignUp(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
 
     if (!agreed) {
       setError('Please agree to Kasafide Terms of Service and Privacy Policy.')
-      return
-    }
-    if (!isAdult) {
-      setError('You must be 18 years old or older to create a Kasafide account.')
       return
     }
     if (password.length < 8) {
@@ -76,11 +107,22 @@ export function SignUpClient() {
           email,
           phone: phoneLocal,
           password,
+          dateOfBirth: dob,
         }),
       })
-      const data = (await res.json()) as { ok?: boolean; error?: string; redirectTo?: string }
+      const data = (await res.json()) as {
+        ok?: boolean
+        error?: string
+        redirectTo?: string
+        verifyRequired?: boolean
+      }
       if (!res.ok || !data.ok) {
         setError(data.error || 'Could not create account.')
+        setBusy(false)
+        return
+      }
+      if (data.verifyRequired) {
+        setVerifyStep(true)
         setBusy(false)
         return
       }
@@ -89,6 +131,30 @@ export function SignUpClient() {
     } catch {
       setError('Network error while creating your account.')
       setBusy(false)
+    }
+  }
+
+  async function submitOtp(e: React.FormEvent) {
+    e.preventDefault()
+    setVerifyError('')
+    setVerifyBusy(true)
+    try {
+      const res = await fetch('/api/app-auth/mfa-verify', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code: otpCode }),
+      })
+      const data = (await res.json()) as { ok?: boolean; error?: string; redirectTo?: string }
+      if (!res.ok || !data.ok) {
+        setVerifyError(data.error || 'That code is not right. Please try again.')
+        setVerifyBusy(false)
+        return
+      }
+      await announceSessionChange(router)
+      router.push(data.redirectTo || (role === 'seller' ? '/module/seller' : '/module/buyer'))
+    } catch {
+      setVerifyError('Unable to verify the code right now. Please try again.')
+      setVerifyBusy(false)
     }
   }
 
@@ -103,7 +169,7 @@ export function SignUpClient() {
           className="object-cover opacity-25 blur-xl scale-110"
         />
         <div className="absolute inset-0 bg-gradient-to-br from-[var(--bg)]/90 via-[var(--surface)]/75 to-[var(--bg)]/90" />
-              <SlowAmbientGlow className="absolute inset-0" />
+        <SlowAmbientGlow className="absolute inset-0" />
         <StarsBackground className="absolute inset-0" />
         <ShaderBackground className="absolute inset-0 opacity-75" />
         <FlashEntrain className="absolute inset-0" />
@@ -150,6 +216,95 @@ export function SignUpClient() {
           <span>Kasafide</span>
         </Link>
 
+        {!ageGatePassed ? (
+          /* ── Age gate: shown before the signup form ───────────────────── */
+          <div className="space-y-4">
+            <h1 className="text-2xl font-black text-center text-[var(--text)] mb-1">
+              <DynamicWeightText text="Confirm your age" minWeight={450} maxWeight={900} sigma={80} />
+            </h1>
+            <p className="text-xs sm:text-sm text-center text-[var(--text-muted)]">
+              You must be {MIN_AGE} years old or older to create a Kasafide account. Enter your date of birth to continue.
+            </p>
+
+            {ageError && (
+              <div role="alert" className="p-3 rounded-xl bg-[var(--danger)]/15 border border-[var(--danger)]/35 text-xs font-semibold text-[var(--danger)]">
+                {ageError}
+              </div>
+            )}
+
+            <div>
+              <Label htmlFor="signup-dob" className="block text-xs font-bold mb-1.5">Date of Birth</Label>
+              <Input
+                id="signup-dob"
+                type="date"
+                value={dob}
+                max={TODAY}
+                onChange={(e) => {
+                  setDob(e.target.value)
+                  setAgeError('')
+                }}
+              />
+            </div>
+
+            <GlassButton
+              type="button"
+              onClick={passAgeGate}
+              disabled={!dob}
+              className="w-full py-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-extrabold text-sm transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              Continue
+            </GlassButton>
+
+            <p className="text-center text-xs text-[var(--text-muted)]">
+              Already have an account?{' '}
+              <Link href="/auth/signin" className="font-extrabold text-[var(--primary)] hover:underline">
+                Sign in
+              </Link>
+            </p>
+          </div>
+        ) : verifyStep ? (
+          /* ── Email verification code step ─────────────────────────────── */
+          <div className="space-y-4">
+            <h1 className="text-2xl font-black text-center text-[var(--text)] mb-1">
+              <DynamicWeightText text="Verify your email" minWeight={450} maxWeight={900} sigma={80} />
+            </h1>
+            <p className="text-xs sm:text-sm text-center text-[var(--text-muted)]">
+              We sent a 6-digit code to <span className="font-bold text-[var(--text)]">{email}</span>. Enter it to finish creating your account — it expires in 10 minutes.
+            </p>
+
+            {verifyError && (
+              <div role="alert" className="p-3 rounded-xl bg-[var(--danger)]/15 border border-[var(--danger)]/35 text-xs font-semibold text-[var(--danger)]">
+                {verifyError}
+              </div>
+            )}
+
+            <form onSubmit={submitOtp} className="space-y-3">
+              <div>
+                <Label htmlFor="signup-otp" className="block text-xs font-bold mb-1.5">Verification code</Label>
+                <Input
+                  id="signup-otp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="123456"
+                  className="text-center tracking-[0.4em] font-bold"
+                />
+              </div>
+              <GlassButton
+                type="submit"
+                disabled={verifyBusy || otpCode.length !== 6}
+                className="w-full py-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-extrabold text-sm transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                {verifyBusy ? 'Verifying…' : 'Verify & Finish'}
+              </GlassButton>
+            </form>
+          </div>
+        ) : (
+          /* ── Signup form ─────────────────────────────────────────────── */
+          <>
         <h1 className="text-2xl font-black text-center text-[var(--text)] mb-1">
           <DynamicWeightText text="Create an account" minWeight={450} maxWeight={900} sigma={80} />
         </h1>
@@ -248,7 +403,6 @@ export function SignUpClient() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email"
-                
               />
             </div>
             <div>
@@ -281,7 +435,6 @@ export function SignUpClient() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Create password"
-                
               />
             </div>
             <div>
@@ -294,7 +447,6 @@ export function SignUpClient() {
                 value={confirmPw}
                 onChange={(e) => setConfirmPw(e.target.value)}
                 placeholder="Re-enter password"
-                
               />
             </div>
           </div>
@@ -320,13 +472,21 @@ export function SignUpClient() {
             </span>
           </label>
 
-          <label className="flex items-start gap-2.5 text-xs text-[var(--text-muted)] cursor-pointer">
-            <Checkbox id="signup-age" checked={isAdult} onCheckedChange={setIsAdult} className="mt-0.5" />
-            <span>
-              I confirm that I am <strong className="text-[var(--text)]">18 years old or older</strong>.
-            </span>
-          </label>
-<GlassButton
+          <p className="text-[11px] text-[var(--text-muted)]">
+            Date of birth on file: <strong className="text-[var(--text)]">{dob}</strong>{' '}
+            <button
+              type="button"
+              onClick={() => {
+                setAgeGatePassed(false)
+                setAgeError('')
+              }}
+              className="font-bold text-[var(--primary)] hover:underline"
+            >
+              change
+            </button>
+          </p>
+
+          <GlassButton
             type="submit"
             disabled={busy || !canSubmit}
             className="w-full py-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-extrabold text-sm transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
@@ -341,17 +501,16 @@ export function SignUpClient() {
           <span className="flex-1 h-px bg-[var(--border)]" />
         </div>
 
-        {/* Sign Up with Google Button */}
-        {/* Google sign-up also requires the Terms and 18+ confirmations above. */}
+        {/* Sign Up with Google Button — DOB is passed so the server can enforce 18+. */}
         <div
           className={canSubmit ? '' : 'opacity-45 pointer-events-none select-none'}
           aria-disabled={!canSubmit}
         >
-          <GoogleAuthButton mode="signup" preferredRole={role} />
+          <GoogleAuthButton mode="signup" preferredRole={role} dateOfBirth={dob} />
         </div>
         {!canSubmit && (
           <p className="mt-2 text-[11px] text-center text-[var(--text-muted)]">
-            Check both boxes above to sign up with Google.
+            Check the Terms box above to sign up with Google.
           </p>
         )}
 
@@ -361,6 +520,8 @@ export function SignUpClient() {
             Sign in
           </Link>
         </p>
+          </>
+        )}
       </div>
       </div>
     </div>
