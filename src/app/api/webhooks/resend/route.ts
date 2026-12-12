@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   // Resend retries deliveries, so treat this as at-least-once: log keyed by
   // svix-id. Bounces/complaints matter for sender reputation; handling beyond
   // logging (suppression lists) is intentionally not done yet.
-  console.log('[resend-webhook]', { svixId: id, type: event.type, emailId: event.data?.email_id })
+  console.info('[resend-webhook]', { svixId: id, type: event.type, emailId: event.data?.email_id })
 
   return Response.json({ ok: true })
 }

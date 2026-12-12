@@ -40,7 +40,7 @@ export const resendAdapter: EmailAdapter = () => ({
       if (process.env.NODE_ENV === 'production') {
         throw new Error('RESEND_API_KEY is not set; cannot send email.')
       }
-      console.log('[email:skipped-no-resend-key]', message.subject, toAddresses(message.to))
+      console.warn('[email:skipped-no-resend-key]', message.subject, toAddresses(message.to))
       return { id: 'skipped-no-resend-key' }
     }
     const { data, error } = await resend.emails.send({
@@ -74,7 +74,7 @@ export async function sendEmail(input: {
 }): Promise<{ ok: boolean; id?: string; skipped?: boolean; error?: string }> {
   if (!resend) {
     if (process.env.NODE_ENV === 'production') return { ok: false, error: 'RESEND_API_KEY is not set' }
-    console.log('[email:skipped-no-resend-key]', input.subject, input.to)
+    console.warn('[email:skipped-no-resend-key]', input.subject, input.to)
     return { ok: true, skipped: true }
   }
   const { data, error } = await resend.emails.send({

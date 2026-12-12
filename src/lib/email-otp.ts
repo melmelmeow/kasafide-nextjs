@@ -74,7 +74,7 @@ export async function issueEmailOtp(userId: string | number, email: string, sess
   })
 
   if (process.env.NODE_ENV !== 'production') {
-    console.log(`[email-otp dev] code for ${email}: ${code}`)
+    console.info(`[email-otp dev] code for ${email}: ${code}`)
     return true
   }
   return sent.ok && !sent.skipped

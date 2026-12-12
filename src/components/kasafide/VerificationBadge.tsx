@@ -83,13 +83,13 @@ export function TrustBadge({
   return (
     <div className="inline-flex flex-wrap items-center gap-1.5">
       {sellerVerified && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-[rgb(var(--success-rgb)/0.15)] border border-[rgb(var(--success-rgb)/0.35)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--success)]">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] border border-[rgb(var(--success-rgb)/0.45)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--success)]">
           <BadgeCheck className="w-3 h-3 shrink-0" />
           <span>{compact ? 'Verified Seller' : 'KYC Verified Seller'}</span>
         </span>
       )}
       {titleVerified && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-[rgb(var(--info-rgb)/0.16)] border border-[rgb(var(--info-rgb)/0.35)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--info)]">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] border border-[rgb(var(--info-rgb)/0.45)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--info)]">
           <ShieldCheck className="w-3 h-3 shrink-0" />
           <span>{compact ? 'Title Verified' : 'Verified Ownership'}</span>
         </span>

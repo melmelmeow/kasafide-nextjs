@@ -387,7 +387,7 @@ function Hero({ featured, allCards }: { featured: Card[]; allCards?: Card[] }) {
                     priceLabel: '₱4.5M',
                     specs: '3 Beds • 2 Baths • 100 sqm',
                     imageUrl: PLACEHOLDER,
-                    href: '/listings',
+                    href: '/browse',
                     badge: 'Verified',
                   },
                   {
@@ -397,7 +397,7 @@ function Hero({ featured, allCards }: { featured: Card[]; allCards?: Card[] }) {
                     priceLabel: '₱15,000/mo.',
                     specs: '1 Bed • 1 Bath • 40 sqm',
                     imageUrl: PLACEHOLDER,
-                    href: '/listings',
+                    href: '/browse',
                     badge: 'Verified',
                   },
                   {
@@ -407,7 +407,7 @@ function Hero({ featured, allCards }: { featured: Card[]; allCards?: Card[] }) {
                     priceLabel: '₱2.2M',
                     specs: '150 sqm • Clean Title',
                     imageUrl: PLACEHOLDER,
-                    href: '/listings',
+                    href: '/browse',
                     badge: 'Verified',
                   },
                 ]

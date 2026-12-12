@@ -7,6 +7,8 @@ import '../_policy/policy.css'
 
 export const metadata: Metadata = {
   title: 'Kasafide – Terms of Service',
+  description:
+    'The terms and conditions for using Kasafide, including listings, payments, seller verification, and account responsibilities.',
 }
 
 /** The original Kasafide Terms page (layout, contents sidebar, callouts), restored. */

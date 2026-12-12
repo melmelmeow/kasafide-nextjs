@@ -118,7 +118,7 @@ export function SignInClient() {
       {/* Desktop pinned Back to Home */}
       <Link
         href="/"
-        className="hidden lg:inline-flex fixed top-6 left-6 z-20 items-center gap-2 px-3.5 py-2 rounded-full border border-[var(--border)] bg-[var(--surface)]/85 hover:bg-[var(--surface)] text-sm font-bold text-[var(--text)] backdrop-blur-md shadow-lg transition"
+        className="hidden lg:inline-flex fixed top-6 left-6 z-20 items-center gap-2 px-3.5 py-2 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface)] text-sm font-bold text-[var(--text)] backdrop-blur-md shadow-lg transition"
       >
         <span aria-hidden="true">←</span>
         <span>Back to Home</span>
@@ -141,7 +141,7 @@ export function SignInClient() {
         <div className="mb-3 flex items-center lg:hidden">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-[var(--border)] bg-[var(--surface)]/85 hover:bg-[var(--surface)] text-xs font-bold text-[var(--text)] backdrop-blur-md shadow-md transition"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface)] text-xs font-bold text-[var(--text)] backdrop-blur-md shadow-md transition"
           >
             <span aria-hidden="true">←</span>
             <span>Back to Home</span>

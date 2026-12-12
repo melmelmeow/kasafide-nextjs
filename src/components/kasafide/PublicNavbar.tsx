@@ -586,7 +586,7 @@ export function PublicNavbar({ activePage = 'home' }: { activePage?: string }) {
             <span>Explore</span>
           </Link>
           <Link
-            href={signedInUser ? '/module/buyer/saved' : '/auth/signin?redirect=/module/buyer/saved'}
+            href={signedInUser ? '/module/buyer/saved' : '/auth/signin'}
             className="flex flex-col items-center justify-center gap-1 text-[10px] font-bold text-[var(--text-muted)]"
           >
             <Heart className="w-[18px] h-[18px]" />
