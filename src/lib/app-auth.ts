@@ -39,7 +39,9 @@ export function createAppAuth(appUserCollection: AppUserSlug) {
   }
 
   async function getOAuthSessionUser(): Promise<User | null> {
-    if (!process.env.AUTH_SECRET) return null
+    // Match the secret resolution in src/auth.ts: Auth.js may be configured
+    // with NEXTAUTH_SECRET or PAYLOAD_SECRET when AUTH_SECRET is unset.
+    if (!process.env.AUTH_SECRET && !process.env.NEXTAUTH_SECRET && !process.env.PAYLOAD_SECRET) return null
     try {
       const session = await auth()
       if (!session?.user) return null

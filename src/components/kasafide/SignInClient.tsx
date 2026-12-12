@@ -20,6 +20,11 @@ export function SignInClient() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const redirectParam = searchParams.get('redirect') || ''
+  // Only same-site relative paths are valid post-login destinations. Absolute
+  // URLs from another host (stale preview/Render links) can make Auth.js and
+  // Google reject the callback instead of returning the user to the portal.
+  const safeRedirect =
+    redirectParam.startsWith('/') && !redirectParam.startsWith('//') ? redirectParam : ''
   const callbackError = searchParams.get('error')
   const callbackErrorDesc = searchParams.get('error_description')
 
@@ -62,7 +67,7 @@ export function SignInClient() {
         return
       }
       await announceSessionChange(router)
-      router.push(redirectParam || data.redirectTo || '/module/buyer')
+      router.push(safeRedirect || data.redirectTo || '/module/buyer')
     } catch {
       setError('Unable to sign in right now. Please try again.')
       setBusy(false)
@@ -90,7 +95,7 @@ export function SignInClient() {
         return
       }
       await announceSessionChange(router)
-      router.push(redirectParam || data.redirectTo || '/module/buyer')
+      router.push(safeRedirect || data.redirectTo || '/module/buyer')
     } catch {
       setError('Unable to verify the code right now. Please try again.')
       setBusy(false)
@@ -269,7 +274,7 @@ export function SignInClient() {
         </div>
 
         {/* Google Sign-In Button */}
-        <GoogleAuthButton mode="signin" redirectTo={redirectParam || undefined} />
+        <GoogleAuthButton mode="signin" redirectTo={safeRedirect || undefined} />
 
 
 

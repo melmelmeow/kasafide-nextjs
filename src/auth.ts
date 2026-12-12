@@ -9,14 +9,10 @@ import {
 import { syncGoogleUserToPayload } from '@/lib/oauth-user-sync'
 import { cookies } from 'next/headers'
 
-// Pin AUTH_URL to NEXT_PUBLIC_SITE_URL before NextAuth() runs, skipping localhost
-if (
-  !process.env.AUTH_URL &&
-  process.env.NEXT_PUBLIC_SITE_URL &&
-  !process.env.NEXT_PUBLIC_SITE_URL.includes('localhost')
-) {
-  process.env.AUTH_URL = process.env.NEXT_PUBLIC_SITE_URL
-}
+// Do not pin Auth.js to NEXT_PUBLIC_SITE_URL: with trustHost enabled, Auth.js
+// derives the base URL (and Google redirect_uri) from the actual request host.
+// Pinning it breaks sign-in when the same deployment is opened via localhost,
+// a Render *.onrender.com URL, or a custom domain.
 
 // Bare Google provider reads AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET
 export const { handlers, auth, signIn, signOut } = NextAuth({

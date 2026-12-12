@@ -29,12 +29,19 @@ export function GoogleAuthButton({
       // DATABASE_URI (Postgres). Supabase OAuth was removed.
       if (role) {
         document.cookie = `kasafide-oauth-role=${role}; path=/; max-age=600; samesite=lax`
+      } else {
+        // Clear any stale signup role left from an earlier attempt.
+        document.cookie = 'kasafide-oauth-role=; path=/; max-age=0; samesite=lax'
       }
       // Pass the age-gated DOB through the OAuth round-trip so the server can
       // enforce 18+ when creating a brand-new Google account (oauth-user-sync).
       if (dateOfBirth) {
         document.cookie = `kasafide-oauth-mode=signup; path=/; max-age=600; samesite=lax`
         document.cookie = `kasafide-oauth-dob=${encodeURIComponent(dateOfBirth)}; path=/; max-age=600; samesite=lax`
+      } else {
+        // Sign-in must not inherit a previous signup's mode/DOB cookies.
+        document.cookie = 'kasafide-oauth-mode=; path=/; max-age=0; samesite=lax'
+        document.cookie = 'kasafide-oauth-dob=; path=/; max-age=0; samesite=lax'
       }
       // OAuth must full-page redirect to Google and back to callbackUrl;
       // redirect:false would strand the user on this page after sign-in.
