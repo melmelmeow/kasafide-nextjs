@@ -1,14 +1,16 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { X, MapPin, Wallet, Home, Users, Star, Check } from 'lucide-react'
 import { STA_MARIA_BARANGAYS, toOfficialBarangay } from './staMariaBarangays'
 import type { ListingCardView } from '@/lib/kasafide-data'
+import { saveRenterPreferencesAction } from '@/app/actions/portal'
 
 /**
  * New-renter preference survey.
- * FRONTEND ONLY: answers are stored in this browser's localStorage, not in the database.
- * They will not follow the user to another device and admins cannot see them yet.
+ * Answers are stored in Postgres (`renter-preferences` collection via
+ * saveRenterPreferencesAction) so they follow the user across devices and
+ * sync in realtime. Legacy localStorage answers are migrated to the DB once.
  */
 
 type PropertyType = ListingCardView['propertyType']
@@ -104,18 +106,31 @@ export function RenterPreferenceSurvey({
   open,
   onOpenChange,
   onSaved,
+  initialPreferences = null,
+  initialSkipped = false,
 }: {
   userId: string
   open: boolean
   onOpenChange: (open: boolean) => void
   onSaved: (prefs: RenterPreferences) => void
+  /** Answers already in Postgres (server-fetched); takes precedence over localStorage. */
+  initialPreferences?: RenterPreferences | null
+  initialSkipped?: boolean
 }) {
   const [saved, setSaved] = useState<RenterPreferences | null>(null)
   const [step, setStep] = useState(0)
   const [draft, setDraft] = useState<RenterPreferences>(emptyPrefs)
+  const [isPending, startTransition] = useTransition()
 
-  // Read saved answers once on mount; open the survey for first-time users.
+  // DB answers first; migrate legacy localStorage answers once; otherwise
+  // auto-open for first-time users (unless they skipped in the DB/session).
   useEffect(() => {
+    if (initialPreferences) {
+      setSaved(initialPreferences)
+      onSaved(initialPreferences)
+      return
+    }
+    if (initialSkipped) return
     try {
       const raw = localStorage.getItem(storageKey(userId))
       if (raw) {
@@ -130,6 +145,16 @@ export function RenterPreferenceSurvey({
         }
         setSaved(prefs)
         onSaved(prefs)
+        localStorage.removeItem(storageKey(userId))
+        startTransition(async () => {
+          await saveRenterPreferencesAction({
+            barangayNames: prefs.barangayNames,
+            budget: prefs.budget,
+            propertyTypes: prefs.propertyTypes,
+            occupants: prefs.occupants,
+            priorities: prefs.priorities,
+          }).catch(() => null)
+        })
       } else if (!sessionStorage.getItem(skipKey(userId))) {
         onOpenChange(true)
       }
@@ -137,7 +162,7 @@ export function RenterPreferenceSurvey({
       // Storage blocked or corrupt: just don't auto-open.
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId])
+  }, [userId, initialPreferences, initialSkipped])
 
   // Each time the survey opens, start from step 1 with the current answers.
   useEffect(() => {
@@ -152,16 +177,25 @@ export function RenterPreferenceSurvey({
       sessionStorage.setItem(skipKey(userId), '1')
     } catch {}
     onOpenChange(false)
+    startTransition(async () => {
+      await saveRenterPreferencesAction({ skipped: true }).catch(() => null)
+    })
   }
 
   const finish = () => {
     const result = { ...draft, completedAt: new Date().toISOString() }
-    try {
-      localStorage.setItem(storageKey(userId), JSON.stringify(result))
-    } catch {}
     setSaved(result)
     onSaved(result)
     onOpenChange(false)
+    startTransition(async () => {
+      await saveRenterPreferencesAction({
+        barangayNames: result.barangayNames,
+        budget: result.budget,
+        propertyTypes: result.propertyTypes,
+        occupants: result.occupants,
+        priorities: result.priorities,
+      }).catch(() => null)
+    })
   }
 
   // Single-choice steps move on by themselves after a short beat so the pick is visible.
@@ -369,7 +403,7 @@ export function RenterPreferenceSurvey({
               onClick={finish}
               className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[var(--accent)] text-white text-sm font-bold cursor-pointer hover:opacity-90"
             >
-              <Check className="w-4 h-4" /> Finish
+              <Check className="w-4 h-4" /> {isPending ? 'Saving…' : 'Finish'}
             </button>
           )}
         </div>

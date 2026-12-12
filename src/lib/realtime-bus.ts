@@ -1,7 +1,7 @@
 ﻿import { EventEmitter } from 'events'
 
 export type KasafideRealtimeEvent = {
-  collection: 'messages' | 'notifications' | 'viewing-requests' | 'payments'
+  collection: 'messages' | 'notifications' | 'viewing-requests' | 'payments' | 'users' | 'renter-preferences'
   operation: 'create' | 'update' | 'delete'
   userIds: string[]
   docId: string

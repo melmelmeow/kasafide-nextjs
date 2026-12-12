@@ -32,6 +32,8 @@ export type PortalUserSummary = {
   /** Uploaded profile photo, else the Google picture, else '' (initials are shown). */
   avatarUrl: string
   createdAt: string
+  themePreference: 'system' | 'light' | 'dark'
+  sidebarOpen: boolean
 }
 
 export type PortalNotificationItem = {
@@ -142,6 +144,9 @@ export async function requirePortalUser(allowedRoles?: Array<User['role']>) {
       user.avatarUrl ||
       (user.avatar && typeof user.avatar === 'object' ? (user.avatar as Media).url || '' : ''),
     createdAt: user.createdAt,
+    themePreference:
+      user.themePreference === 'light' || user.themePreference === 'dark' ? user.themePreference : 'system',
+    sidebarOpen: user.sidebarOpen !== false,
   }
 
   return {

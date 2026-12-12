@@ -2,6 +2,8 @@ import { getCachedPublicMarketplace } from '@/lib/kasafide-data'
 import { requirePortalUser } from '@/lib/portal-guard'
 import { PortalShell } from '@/components/kasafide/PortalShell'
 import { BrowseCatalogClient } from '@/components/kasafide/BrowseCatalogClient'
+import { getPayloadClient } from '@/lib/payload'
+import type { RenterPreferences as RenterPreferencesView } from '@/components/kasafide/RenterPreferenceSurvey'
 
 export default async function BuyerDashboardPage() {
   const { rawUser, user, notifications, unreadMessageCount } = await requirePortalUser([
@@ -15,6 +17,30 @@ export default async function BuyerDashboardPage() {
   const savedIds = (rawUser.savedListings ?? []).map((s) =>
     typeof s === 'object' && s !== null ? String(s.id) : String(s),
   )
+
+  const payload = await getPayloadClient()
+  const prefDoc = (
+    await payload
+      .find({
+        collection: 'renter-preferences',
+        user: rawUser,
+        overrideAccess: false,
+        where: { user: { equals: rawUser.id } },
+        limit: 1,
+        depth: 0,
+      })
+      .catch(() => ({ docs: [] }))
+  ).docs[0]
+  const initialPreferences: RenterPreferencesView | null = prefDoc
+    ? {
+        barangayNames: prefDoc.barangayNames ?? [],
+        budget: prefDoc.budget ?? '',
+        propertyTypes: (prefDoc.propertyTypes ?? []) as RenterPreferencesView['propertyTypes'],
+        occupants: prefDoc.occupants ?? '',
+        priorities: prefDoc.priorities ?? [],
+        completedAt: prefDoc.completedAt ?? '',
+      }
+    : null
 
   return (
     <PortalShell
@@ -35,6 +61,8 @@ export default async function BuyerDashboardPage() {
         detailHrefPrefix="/module/buyer/listing"
         savedIds={savedIds}
         preferencesUserId={user.id}
+        initialPreferences={initialPreferences}
+        initialPreferencesSkipped={Boolean(prefDoc?.skippedAt) && !initialPreferences?.completedAt}
       />
     </PortalShell>
   )

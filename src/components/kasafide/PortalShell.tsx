@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { markAllNotificationsReadAction } from '@/app/actions/kasafide'
-import { switchPortalModeAction } from '@/app/actions/portal'
+import { switchPortalModeAction, updateUserPreferencesAction } from '@/app/actions/portal'
 import { signOutInPlace } from '@/lib/app-session-browser'
 import { THEME_EVENT, THEME_KEY } from '@/lib/theme-script'
 import type { PortalNotificationItem, PortalUserSummary } from '@/lib/portal-guard'
@@ -253,18 +253,45 @@ export function PortalShell({
   const [notifOpen, setNotifOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [moreSheetOpen, setMoreSheetOpen] = useState(false)
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(user.sidebarOpen !== false)
   const [searchQuery, setSearchQuery] = useState('')
   const [theme, setTheme] = useState<'light' | 'dark'>('dark')
 
   useEffect(() => {
+    // DB (user.sidebarOpen via summary) is authoritative; localStorage is only
+    // a legacy fallback for accounts saved before preferences moved to Postgres.
     try {
-      const saved = window.localStorage.getItem('kf_sidebar_open')
-      if (saved === 'false') setSidebarOpen(false)
+      if (user.sidebarOpen === undefined) {
+        const saved = window.localStorage.getItem('kf_sidebar_open')
+        if (saved === 'false') setSidebarOpen(false)
+      }
     } catch {
       // ignore storage errors
     }
-  }, [])
+    // Keep the pre-paint theme cache in sync with the DB preference.
+    try {
+      if (user.themePreference === 'light' || user.themePreference === 'dark') {
+        window.localStorage.setItem(THEME_KEY, user.themePreference)
+      } else if (user.themePreference === 'system') {
+        window.localStorage.removeItem(THEME_KEY)
+      }
+    } catch {}
+  }, [user.sidebarOpen, user.themePreference])
+
+  // Realtime: preference changes from another device/tab refresh this shell.
+  useEffect(() => {
+    let es: EventSource | null = null
+    try {
+      es = new EventSource('/api/realtime')
+      es.onmessage = (e) => {
+        try {
+          const data = JSON.parse(e.data) as { collection?: string }
+          if (data.collection === 'users' || data.collection === 'renter-preferences') router.refresh()
+        } catch {}
+      }
+    } catch {}
+    return () => es?.close()
+  }, [router])
 
   useEffect(() => {
     const syncTheme = () => {
@@ -299,17 +326,21 @@ export function PortalShell({
     }
     document.documentElement.setAttribute('data-theme', next)
     window.dispatchEvent(new Event(THEME_EVENT))
+    startTransition(async () => {
+      await updateUserPreferencesAction({ themePreference: next }).catch(() => null)
+    })
   }
 
   const toggleSidebar = () => {
-    setSidebarOpen((prev) => {
-      const next = !prev
-      try {
-        window.localStorage.setItem('kf_sidebar_open', String(next))
-      } catch {
-        // ignore storage errors
-      }
-      return next
+    const next = !sidebarOpen
+    setSidebarOpen(next)
+    try {
+      window.localStorage.setItem('kf_sidebar_open', String(next))
+    } catch {
+      // ignore storage errors
+    }
+    startTransition(async () => {
+      await updateUserPreferencesAction({ sidebarOpen: next }).catch(() => null)
     })
   }
 

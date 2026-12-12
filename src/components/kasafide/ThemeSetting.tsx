@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { THEME_EVENT, THEME_KEY } from '@/lib/theme-script'
+import { updateUserPreferencesAction } from '@/app/actions/portal'
 
 type Pref = 'system' | 'light' | 'dark'
 
@@ -16,15 +17,17 @@ const OPTIONS: Array<{ value: Pref; label: string; Icon: typeof Sun }> = [
  * Appearance setting (Account Settings only; there is no theme button in any header).
  * "System default" follows the device's light/dark setting and is what everyone starts on.
  */
-export function ThemeSetting() {
-  const [pref, setPref] = useState<Pref>('system')
+export function ThemeSetting({ initial }: { initial?: Pref } = {}) {
+  const [pref, setPref] = useState<Pref>(initial ?? 'system')
+  const [, startTransition] = useTransition()
 
   useEffect(() => {
+    if (initial) return
     try {
       const saved = localStorage.getItem(THEME_KEY)
       if (saved === 'light' || saved === 'dark') setPref(saved)
     } catch {}
-  }, [])
+  }, [initial])
 
   function choose(next: Pref) {
     setPref(next)
@@ -33,6 +36,11 @@ export function ThemeSetting() {
       else localStorage.setItem(THEME_KEY, next)
     } catch {}
     window.dispatchEvent(new Event(THEME_EVENT))
+    // Persist to the user row (DATABASE_URI) so it follows the account
+    // across devices and syncs live via the realtime bus.
+    startTransition(async () => {
+      await updateUserPreferencesAction({ themePreference: next }).catch(() => null)
+    })
   }
 
   return (

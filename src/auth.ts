@@ -7,6 +7,7 @@ import {
   SESSION_MAX_AGE,
 } from '@/lib/session-cookie'
 import { syncGoogleUserToPayload } from '@/lib/oauth-user-sync'
+import { cookies } from 'next/headers'
 
 // Pin AUTH_URL to NEXT_PUBLIC_SITE_URL before NextAuth() runs, skipping localhost
 if (
@@ -35,7 +36,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async jwt({ token, account, profile }) {
       if (account?.provider === 'google' && profile?.sub) {
+        const roleCookie = (await cookies().catch(() => null))?.get('kasafide-oauth-role')?.value
         const synced = await syncGoogleUserToPayload({
+          ...(roleCookie === 'seller' || roleCookie === 'buyer' ? { preferredRole: roleCookie } : {}),
           providerId: String(profile.sub),
           email: typeof profile.email === 'string' ? profile.email : null,
           name: typeof profile.name === 'string' ? profile.name : null,

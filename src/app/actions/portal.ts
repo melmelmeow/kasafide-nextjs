@@ -536,6 +536,100 @@ export async function upgradeToSellerAction(input: { signatureName: string; sign
   return { ok: true, message: 'Your account is now a Seller account!', slug: '/module/seller' }
 }
 
+/** Theme/sidebar preferences — stored on the user row so they follow the
+ *  account across devices (realtime-synced via the users collection hook). */
+export async function updateUserPreferencesAction(input: {
+  themePreference?: 'system' | 'light' | 'dark'
+  sidebarOpen?: boolean
+}): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Please sign in first.' }
+
+  const data: { themePreference?: 'system' | 'light' | 'dark'; sidebarOpen?: boolean } = {}
+  if (input.themePreference !== undefined) {
+    if (!['system', 'light', 'dark'].includes(input.themePreference)) {
+      return { ok: false, error: 'Invalid theme preference.' }
+    }
+    data.themePreference = input.themePreference
+  }
+  if (input.sidebarOpen !== undefined) {
+    if (typeof input.sidebarOpen !== 'boolean') return { ok: false, error: 'Invalid sidebar preference.' }
+    data.sidebarOpen = input.sidebarOpen
+  }
+  if (Object.keys(data).length === 0) return { ok: false, error: 'Nothing to update.' }
+
+  const payload = await getPayloadClient()
+  await payload.update({
+    collection: 'users',
+    id: user.id,
+    user,
+    overrideAccess: false,
+    data,
+  })
+  return { ok: true }
+}
+
+/** Renter preference survey — upsert the caller's own row in Postgres. */
+export async function saveRenterPreferencesAction(input: {
+  barangayNames?: string[]
+  budget?: string
+  propertyTypes?: string[]
+  occupants?: string
+  priorities?: string[]
+  skipped?: boolean
+}): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Please sign in first.' }
+
+  const cleanList = (v: unknown, maxItems: number, maxLen = 60): string[] =>
+    Array.isArray(v)
+      ? v.filter((x): x is string => typeof x === 'string').map((x) => x.trim().slice(0, maxLen)).filter(Boolean).slice(0, maxItems)
+      : []
+  const cleanText = (v: unknown, maxLen = 80): string | undefined =>
+    typeof v === 'string' && v.trim() ? v.trim().slice(0, maxLen) : undefined
+
+  const payload = await getPayloadClient()
+  const existing = await payload.find({
+    collection: 'renter-preferences',
+    user,
+    overrideAccess: false,
+    where: { user: { equals: user.id } },
+    limit: 1,
+    depth: 0,
+  })
+
+  const now = new Date().toISOString()
+  const data = input.skipped
+    ? { skippedAt: now }
+    : {
+        barangayNames: cleanList(input.barangayNames, 3),
+        budget: cleanText(input.budget) ?? null,
+        propertyTypes: cleanList(input.propertyTypes, 10),
+        occupants: cleanText(input.occupants) ?? null,
+        priorities: cleanList(input.priorities, 10),
+        completedAt: now,
+        skippedAt: null,
+      }
+
+  if (existing.docs[0]) {
+    await payload.update({
+      collection: 'renter-preferences',
+      id: existing.docs[0].id,
+      user,
+      overrideAccess: false,
+      data,
+    })
+  } else {
+    await payload.create({
+      collection: 'renter-preferences',
+      user,
+      overrideAccess: false,
+      data: { user: user.id, ...data },
+    })
+  }
+  return { ok: true }
+}
+
 /**
  * Bidirectional Buyer <-> Seller mode switcher.
  * Sellers keep their seller role & listings while browsing/buying in Buyer Mode;

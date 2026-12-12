@@ -158,6 +158,7 @@ export interface Config {
     notifications: Notification;
     'audit-logs': AuditLog;
     'email-otps': EmailOtp;
+    'renter-preferences': RenterPreference;
     media: Media;
     folders: Folder;
     tags: Tag;
@@ -182,6 +183,7 @@ export interface Config {
     notifications: NotificationsSelect<false> | NotificationsSelect<true>;
     'audit-logs': AuditLogsSelect<false> | AuditLogsSelect<true>;
     'email-otps': EmailOtpsSelect<false> | EmailOtpsSelect<true>;
+    'renter-preferences': RenterPreferencesSelect<false> | RenterPreferencesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     folders: FoldersSelect<false> | FoldersSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
@@ -321,6 +323,8 @@ export interface User {
    * Require a 6-digit email code after password sign-in
    */
   mfaEmailEnabled?: boolean | null;
+  themePreference?: ('system' | 'light' | 'dark') | null;
+  sidebarOpen?: boolean | null;
   phoneVerified?: boolean | null;
   bio?: string | null;
   avatar?: (number | null) | Media;
@@ -965,6 +969,41 @@ export interface EmailOtp {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "renter-preferences".
+ */
+export interface RenterPreference {
+  id: number;
+  user: number | User;
+  barangayNames?: string[] | null;
+  budget?: string | null;
+  propertyTypes?: string[] | null;
+  occupants?: string | null;
+  priorities?: string[] | null;
+  completedAt?: string | null;
+  skippedAt?: string | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1038,6 +1077,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'email-otps';
         value: number | EmailOtp;
+      } | null)
+    | ({
+        relationTo: 'renter-preferences';
+        value: number | RenterPreference;
       } | null)
     | ({
         relationTo: 'media';
@@ -1178,6 +1221,8 @@ export interface UsersSelect<T extends boolean = true> {
   accountStatus?: T;
   phone?: T;
   mfaEmailEnabled?: T;
+  themePreference?: T;
+  sidebarOpen?: T;
   phoneVerified?: T;
   bio?: T;
   avatar?: T;
@@ -1464,6 +1509,24 @@ export interface EmailOtpsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "renter-preferences_select".
+ */
+export interface RenterPreferencesSelect<T extends boolean = true> {
+  user?: T;
+  barangayNames?: T;
+  budget?: T;
+  propertyTypes?: T;
+  occupants?: T;
+  priorities?: T;
+  completedAt?: T;
+  skippedAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
@@ -1623,6 +1686,7 @@ export interface CollectionQueryWidget {
       | 'listing-reports'
       | 'notifications'
       | 'audit-logs'
+      | 'renter-preferences'
       | 'media'
       | 'folders'
       | 'tags';
@@ -1661,6 +1725,7 @@ export interface ActivityWidget {
           | 'listing-reports'
           | 'notifications'
           | 'audit-logs'
+          | 'renter-preferences'
           | 'media'
           | 'folders'
           | 'tags'

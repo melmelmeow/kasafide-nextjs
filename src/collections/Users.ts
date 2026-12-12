@@ -7,6 +7,7 @@ import {
   isSelfOrStaffField,
 } from '../access/kasafideAccess'
 import { invalidateListingCaches } from '../hooks/revalidateKasafide'
+import { publishKasafideRealtime } from '../lib/realtime-bus'
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -115,6 +116,19 @@ export const Users: CollectionConfig = {
         ) {
           invalidateListingCaches([])
         }
+        // Preference changes (theme/sidebar) sync to the user's other devices live.
+        if (
+          previousDoc &&
+          (doc.themePreference !== previousDoc.themePreference || doc.sidebarOpen !== previousDoc.sidebarOpen)
+        ) {
+          publishKasafideRealtime({
+            collection: 'users',
+            operation: 'update',
+            userIds: [String(doc.id)],
+            docId: String(doc.id),
+            timestamp: Date.now(),
+          })
+        }
         return doc
       },
     ],
@@ -190,6 +204,27 @@ export const Users: CollectionConfig = {
         update: isSelfOrStaffField,
       },
       admin: { position: 'sidebar', description: 'Require a 6-digit email code after password sign-in' },
+    },
+    {
+      // UI preferences live in the DB (follow the user across devices, realtime-synced).
+      // localStorage keeps only a pre-paint cache copy — see PortalShell/ThemeSetting.
+      name: 'themePreference',
+      type: 'select',
+      defaultValue: 'system',
+      options: [
+        { label: 'System', value: 'system' },
+        { label: 'Light', value: 'light' },
+        { label: 'Dark', value: 'dark' },
+      ],
+      access: { read: isSelfOrStaffField, update: isSelfOrStaffField },
+      admin: { position: 'sidebar' },
+    },
+    {
+      name: 'sidebarOpen',
+      type: 'checkbox',
+      defaultValue: true,
+      access: { read: isSelfOrStaffField, update: isSelfOrStaffField },
+      admin: { position: 'sidebar' },
     },
     {
       name: 'phoneVerified',

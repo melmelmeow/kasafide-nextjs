@@ -21,7 +21,7 @@ export default async function SuperAdminSettingsPage() {
       <h1 className="text-2xl sm:text-3xl font-black mb-5">Super Admin Settings</h1>
       <div className="space-y-6">
         <AccountSettingsForm user={user} />
-        <ThemeSetting />
+        <ThemeSetting initial={user.themePreference} />
         <ChangePasswordForm />
       </div>
     </PortalShell>

@@ -26,7 +26,7 @@ export default async function BuyerSettingsPage() {
       <div className="space-y-6">
         {user.role === 'buyer' && <UpgradeToSellerCard />}
         <AccountSettingsForm user={user} />
-        <ThemeSetting />
+        <ThemeSetting initial={user.themePreference} />
         <ChangePasswordForm />
         <TwoFactorSetting />
       </div>

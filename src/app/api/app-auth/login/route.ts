@@ -1,6 +1,5 @@
 import { appAuth, getRoleHomePath } from '@/lib/app-auth'
 import { getClientIp, rateLimit } from '@/lib/rate-limit'
-import { createClient } from '@/lib/supabase/server'
 
 export async function POST(request: Request) {
   try {
@@ -25,47 +24,8 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Please enter both your email and password.' }, { status: 400 })
     }
 
-    // 1. Try Supabase Auth first (for credentials stored in auth.users)
-    try {
-      const supabase = await createClient()
-      const { data: sbData, error: sbError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
-
-      if (!sbError && sbData?.user) {
-        const user = await appAuth.getCurrentUser()
-        if (user) {
-          if (user.accountStatus === 'suspended') {
-            await supabase.auth.signOut()
-            return Response.json(
-              { error: 'This account is currently suspended. Please contact Kasafide support.' },
-              { status: 403 },
-            )
-          }
-
-          // Email-OTP MFA gates Payload local logins; don't let the Supabase
-          // path (same password, created at signup) bypass it.
-          if (!user.mfaEmailEnabled) {
-            return Response.json({
-              ok: true,
-              redirectTo: getRoleHomePath(user.role),
-              user: {
-                id: String(user.id),
-                name: user.fullName,
-                email: user.email,
-                role: user.role,
-              },
-            })
-          }
-          await supabase.auth.signOut()
-        }
-      }
-    } catch (sbErr) {
-      console.warn('Supabase signin attempt bypassed:', sbErr)
-    }
-
-    // 2. Try Payload local auth (email-OTP MFA aware)
+    // Payload local auth is the only password auth (DATABASE_URI Postgres);
+    // email-OTP MFA aware. Supabase Auth was removed — see app-auth.ts.
     const login = await appAuth.loginWithEmailPasswordMfa(email, password)
     if (login.mfaRequired) {
       return Response.json({ ok: true, mfaRequired: true, email: login.email })

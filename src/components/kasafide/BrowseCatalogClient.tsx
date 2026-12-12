@@ -23,13 +23,17 @@ export function BrowseCatalogClient({
   detailHrefPrefix = '/listings',
   savedIds = [],
   preferencesUserId,
+  initialPreferences = null,
+  initialPreferencesSkipped = false,
 }: {
   listings: ListingCardView[]
   barangays: BarangayPinView[]
   detailHrefPrefix?: string
   savedIds?: string[]
-  /** When set, enables the renter preference survey and the "For you" filter (frontend only). */
+  /** When set, enables the renter preference survey and the "For you" filter (answers in Postgres). */
   preferencesUserId?: string
+  initialPreferences?: RenterPreferences | null
+  initialPreferencesSkipped?: boolean
 }) {
   const [prefs, setPrefs] = useState<RenterPreferences | null>(null)
   const [prefsOn, setPrefsOn] = useState(true)
@@ -139,6 +143,8 @@ export function BrowseCatalogClient({
           userId={preferencesUserId}
           open={surveyOpen}
           onOpenChange={setSurveyOpen}
+          initialPreferences={initialPreferences}
+          initialSkipped={initialPreferencesSkipped}
           onSaved={(p) => {
             setPrefs(p)
             setPrefsOn(true)

@@ -32,9 +32,15 @@ export function GoogleMapPinPicker({
 
   const [sdkReady, setSdkReady] = useState(false)
   const [sdkError, setSdkError] = useState(false)
+  const [sdkErrorMsg, setSdkErrorMsg] = useState<string | null>(null)
   const [pinSaved, setPinSaved] = useState(false)
   const [geoError, setGeoError] = useState<string | null>(null)
   const [mapsLink, setMapsLink] = useState('')
+  const draggingRef = useRef(false)
+  // Fallback (no-SDK) draggable overlay pin position, % of the embed container.
+  const [fallbackPin, setFallbackPin] = useState<{ x: number; y: number }>({ x: 50, y: 50 })
+  const fallbackBoxRef = useRef<HTMLDivElement>(null)
+  const fallbackDragRef = useRef(false)
 
   // Load Google Maps JS SDK when NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is configured
   useEffect(() => {
@@ -54,8 +60,16 @@ export function GoogleMapPinPicker({
         existing.removeEventListener('error', onErr)
       }
     }
+    // Google calls this when the key is rejected (restrictions/billing off) —
+    // surface it instead of silently degrading to the read-only embed.
+    ;(window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => {
+      setSdkError(true)
+      setSdkErrorMsg(
+        'Google Maps rejected the API key. Check Maps JavaScript API + billing + referrer restrictions for this key in Google Cloud Console.',
+      )
+    }
     const script = document.createElement('script')
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}`
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&loading=async&v=weekly`
     script.async = true
     script.defer = true
     script.dataset.kfGoogleMaps = '1'
@@ -89,7 +103,20 @@ export function GoogleMapPinPicker({
       title: 'Drag to pinpoint property location',
     })
 
+    marker.addListener('dragstart', () => {
+      draggingRef.current = true
+    })
+
+    // Live-update while dragging so the saved coords track the pin exactly.
+    marker.addListener('drag', () => {
+      const pos = marker.getPosition()
+      if (pos) {
+        onChange({ lat: Number(pos.lat().toFixed(6)), lng: Number(pos.lng().toFixed(6)) })
+      }
+    })
+
     marker.addListener('dragend', () => {
+      draggingRef.current = false
       const pos = marker.getPosition()
       if (pos) {
         setPinSaved(false)
@@ -114,11 +141,53 @@ export function GoogleMapPinPicker({
   }, [sdkReady]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sync marker & map center when coordinates change via inputs/buttons
+  // (not while the user is mid-drag — that would fight the pointer).
   useEffect(() => {
-    if (!mapRef.current || !markerRef.current) return
+    if (!mapRef.current || !markerRef.current || draggingRef.current) return
     markerRef.current.setPosition(currentPos)
     mapRef.current.panTo(currentPos)
   }, [currentPos.lat, currentPos.lng])
+
+  // Fallback embed: keep the overlay pin centered whenever coords change externally.
+  useEffect(() => {
+    if (!fallbackDragRef.current) setFallbackPin({ x: 50, y: 50 })
+  }, [currentPos.lat, currentPos.lng])
+
+  function fallbackCoordsFromPin(pin: { x: number; y: number }): LatLng {
+    const box = fallbackBoxRef.current
+    const widthPx = box?.clientWidth ?? 600
+    const heightPx = box?.clientHeight ?? 350
+    const zoom = 17
+    const metersPerPixel = (156543.03392 * Math.cos((currentPos.lat * Math.PI) / 180)) / 2 ** zoom
+    const dxMeters = ((pin.x - 50) / 100) * widthPx * metersPerPixel
+    const dyMeters = ((pin.y - 50) / 100) * heightPx * metersPerPixel
+    const dLat = -dyMeters / 111_320
+    const dLng = dxMeters / (111_320 * Math.cos((currentPos.lat * Math.PI) / 180))
+    return {
+      lat: Number(Math.max(-90, Math.min(90, currentPos.lat + dLat)).toFixed(6)),
+      lng: Number(Math.max(-180, Math.min(180, currentPos.lng + dLng)).toFixed(6)),
+    }
+  }
+
+  function handleFallbackPinPointerDown(e: React.PointerEvent) {
+    fallbackDragRef.current = true
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  }
+
+  function handleFallbackPinPointerMove(e: React.PointerEvent) {
+    if (!fallbackDragRef.current || !fallbackBoxRef.current) return
+    const rect = fallbackBoxRef.current.getBoundingClientRect()
+    const x = Math.min(97, Math.max(3, ((e.clientX - rect.left) / rect.width) * 100))
+    const y = Math.min(97, Math.max(3, ((e.clientY - rect.top) / rect.height) * 100))
+    setFallbackPin({ x, y })
+  }
+
+  function handleFallbackPinPointerUp() {
+    if (!fallbackDragRef.current) return
+    fallbackDragRef.current = false
+    setPinSaved(false)
+    onChange(fallbackCoordsFromPin(fallbackPin))
+  }
 
   function handleResetToBarangay() {
     const center = getBarangayLatLng(barangayName || 'poblacion')
@@ -178,7 +247,7 @@ export function GoogleMapPinPicker({
           <span>
             {useInteractiveSdk
               ? 'Drag the red pin or click on the map to pinpoint your property'
-              : 'Pinpoint your property on the map'}
+              : 'Drag the pin over the map to pinpoint your property'}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -236,17 +305,37 @@ export function GoogleMapPinPicker({
       ) : (
         <div className="space-y-2">
           <div className="rounded-lg border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-3 py-2 text-[11px] font-medium text-[var(--warning)]">
-            Interactive pin-dragging requires <code className="font-mono font-bold">NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code> in your <code className="font-mono font-bold">.env</code> file (then restart the dev server). Currently showing a read-only preview—use <strong>My Location</strong>, <strong>Paste Google Maps Link</strong>, or <strong>Paste Google Maps Link</strong> below to set the pin.
+            {sdkErrorMsg ??
+              'Interactive Google Maps needs NEXT_PUBLIC_GOOGLE_MAPS_API_KEY in the build env. You can still drag the pin below to set the location.'}
           </div>
-          <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <div
+            ref={fallbackBoxRef}
+            className="relative overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] touch-none select-none"
+          >
             <iframe
               title="Property Google Map"
               src={`https://maps.google.com/maps?q=${currentPos.lat},${currentPos.lng}&z=17&output=embed`}
               width="100%"
               height="350"
               loading="lazy"
-              className="border-0"
+              className="border-0 pointer-events-none"
             />
+            <button
+              type="button"
+              aria-label="Drag pin to pinpoint property location"
+              title="Drag to pinpoint"
+              onPointerDown={handleFallbackPinPointerDown}
+              onPointerMove={handleFallbackPinPointerMove}
+              onPointerUp={handleFallbackPinPointerUp}
+              onPointerCancel={handleFallbackPinPointerUp}
+              style={{ left: `${fallbackPin.x}%`, top: `${fallbackPin.y}%` }}
+              className="absolute z-10 -translate-x-1/2 -translate-y-full cursor-grab active:cursor-grabbing touch-none"
+            >
+              <MapPin className="h-10 w-10 text-red-500 drop-shadow-[0_2px_3px_rgba(0,0,0,0.45)]" fill="rgba(239,68,68,0.35)" />
+            </button>
+            <div className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-black/60 px-2 py-1 text-[10px] font-bold text-white">
+              Drag the pin to pinpoint
+            </div>
           </div>
         </div>
       )}

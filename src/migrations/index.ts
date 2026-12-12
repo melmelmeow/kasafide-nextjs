@@ -6,6 +6,8 @@ import * as migration_20261129_182836_phase2_phase3_verification_maps from './20
 import * as migration_20261201_164138_add_moa_signature_png from './20261201_164138_add_moa_signature_png';
 import * as migration_20261210_204043_add_kasafide_fee_release from './20261210_204043_add_kasafide_fee_release';
 import * as migration_20261211_070706_email_otp_mfa from './20261211_070706_email_otp_mfa';
+import * as migration_20261211_093417_payments_external_id from './20261211_093417_payments_external_id';
+import * as migration_20261212_075619_preferences_db from './20261212_075619_preferences_db';
 
 export const migrations = [
   {
@@ -46,6 +48,16 @@ export const migrations = [
   {
     up: migration_20261211_070706_email_otp_mfa.up,
     down: migration_20261211_070706_email_otp_mfa.down,
-    name: '20261211_070706_email_otp_mfa'
+    name: '20261211_070706_email_otp_mfa',
+  },
+  {
+    up: migration_20261211_093417_payments_external_id.up,
+    down: migration_20261211_093417_payments_external_id.down,
+    name: '20261211_093417_payments_external_id',
+  },
+  {
+    up: migration_20261212_075619_preferences_db.up,
+    down: migration_20261212_075619_preferences_db.down,
+    name: '20261212_075619_preferences_db'
   },
 ];

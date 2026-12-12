@@ -1,7 +1,6 @@
 import { getPayloadClient } from '@/lib/payload'
 import { appAuth, getRoleHomePath } from '@/lib/app-auth'
 import { getClientIp, rateLimit } from '@/lib/rate-limit'
-import { createClient as createSupabaseClient } from '@/lib/supabase/server'
 
 export async function POST(request: Request) {
   try {
@@ -49,28 +48,9 @@ export async function POST(request: Request) {
       .filter(Boolean)
       .join(' ')
 
-    // 1. Create in Supabase Auth (auth.users)
-    try {
-      const supabase = await createSupabaseClient()
-      await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            first_name: firstName,
-            last_name: lastName,
-            full_name: fullName,
-            role,
-          },
-        },
-      })
-    } catch (sbErr) {
-      console.warn('Supabase signup notice:', sbErr)
-    }
-
+    // Payload users collection on DATABASE_URI Postgres is the only account
+    // store (Supabase Auth removed).
     const payload = await getPayloadClient()
-
-    // 2. Create in Payload users collection
     await payload.create({
       collection: 'users',
       overrideAccess: false,

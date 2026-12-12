@@ -23,6 +23,7 @@ import { VerificationSubmissions } from './collections/VerificationSubmissions'
 import { ListingReports } from './collections/ListingReports'
 import { Notifications } from './collections/Notifications'
 import { EmailOtps } from './collections/EmailOtps'
+import { RenterPreferences } from './collections/RenterPreferences'
 import { AuditLogs } from './collections/AuditLogs'
 import { migrations } from './migrations'
 import { resendAdapter } from './lib/email'
@@ -55,6 +56,7 @@ export default buildConfig({
     Notifications,
     AuditLogs,
     EmailOtps,
+    RenterPreferences,
     Media,
     Folders,
     Tags,

@@ -101,14 +101,7 @@ export async function signOutInPlace(
   store: SessionStore<unknown> = authSession,
 ): Promise<void> {
   await store.change(async () => {
-    // 1. Sign out of browser Supabase client if present
-    try {
-      const { createClient } = await import('@/lib/supabase/client')
-      const supabase = createClient()
-      await supabase.auth.signOut()
-    } catch {}
-
-    // 2. Clear Payload & Supabase server-side session cookies
+    // 1. Clear Payload server-side session cookies
     await fetch('/api/app-auth/logout', { method: 'POST', cache: 'no-store' }).catch(() => null)
 
     // 3. Also sign out of Auth.js endpoint when active

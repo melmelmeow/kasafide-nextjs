@@ -29,7 +29,7 @@ export default async function SellerSettingsPage() {
           </p>
         </div>
         <AccountSettingsForm user={user} />
-        <ThemeSetting />
+        <ThemeSetting initial={user.themePreference} />
         <ChangePasswordForm />
         <TwoFactorSetting />
       </div>

@@ -1,8 +1,8 @@
 'use client'
 
 import React, { useState } from 'react'
+import { signIn } from 'next-auth/react'
 import { GlassButton } from '@/components/kasafide/GlassButton'
-import { createClient } from '@/lib/supabase/client'
 
 export function GoogleAuthButton({
   label = 'Continue with Google',
@@ -23,21 +23,14 @@ export function GoogleAuthButton({
       setLoading(true)
       setErrorMsg(null)
 
-      const supabase = createClient()
-      const origin = typeof window !== 'undefined' ? window.location.origin : ''
-      const roleQuery = role ? `&role=${encodeURIComponent(role)}` : ''
-      const callbackUrl = `${origin}/auth/callback?next=${encodeURIComponent(redirectTo)}${roleQuery}`
-
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: callbackUrl,
-        },
-      })
-
-      if (error) {
-        setErrorMsg(error.message)
+      // NextAuth Google → syncGoogleUserToPayload writes the user row to
+      // DATABASE_URI (Postgres). Supabase OAuth was removed.
+      if (role) {
+        document.cookie = `kasafide-oauth-role=${role}; path=/; max-age=600; samesite=lax`
       }
+      // OAuth must full-page redirect to Google and back to callbackUrl;
+      // redirect:false would strand the user on this page after sign-in.
+      await signIn('google', { callbackUrl: redirectTo })
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Google authentication failed.')
     } finally {
