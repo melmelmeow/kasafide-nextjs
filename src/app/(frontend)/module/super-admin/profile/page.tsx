@@ -1,20 +1,5 @@
-import { requirePortalUser } from '@/lib/portal-guard'
-import { PortalShell } from '@/components/kasafide/PortalShell'
-import { ProfileCard } from '@/components/kasafide/ProfileCard'
+import { permanentRedirect } from 'next/navigation'
 
-export default async function SuperAdminProfilePage() {
-  const { user, notifications, unreadMessageCount } = await requirePortalUser([
-    'superadmin',
-    'super_duper_admin',
-  ])
-  return (
-    <PortalShell
-      user={user}
-      activePage="profile"
-      notifications={notifications}
-      unreadMessageCount={unreadMessageCount}
-    >
-      <ProfileCard user={user} settingsHref="/module/super-admin/settings" />
-    </PortalShell>
-  )
+export default function SuperAdminProfilePage() {
+  permanentRedirect('/module/super-admin/settings')
 }

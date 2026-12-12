@@ -75,7 +75,7 @@ const BUYER: Step[] = [
     body: 'Every confirmed, rejected or refunded payment is kept here. “Waiting for Seller” (beside it) shows payments sent but not yet confirmed.',
   },
   {
-    path: '/module/buyer/profile',
+    path: '/module/buyer/settings',
     targets: ['upgrade-seller'],
     title: 'Want to sell or rent out?',
     body: 'Tap “Upgrade to Seller” anytime. Same account, your messages and payments stay.',

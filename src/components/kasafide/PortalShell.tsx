@@ -228,8 +228,7 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
       { label: 'Identity Verification', href: '/module/buyer/verification' },
       { label: 'Reviews & Feedback', href: '/module/buyer/reviews' },
       { label: 'Notifications', href: '/module/buyer/notifications' },
-      { label: 'My Profile', href: '/module/buyer/profile' },
-      { label: 'Account Settings', href: '/module/buyer/settings' },
+      { label: 'Profile & Settings', href: '/module/buyer/settings' },
       { label: 'Help & Meowrie Assistant', href: '/module/buyer/help' },
     ],
   }
@@ -764,7 +763,7 @@ export function PortalShell({
                       </Link>
                     )}
                     <Link
-                      href={`/module/${nav.folder}/profile`}
+                      href={`/module/${nav.folder}/settings`}
                       onClick={() => setProfileOpen(false)}
                       className="block px-4 py-2 hover:bg-[var(--surface-soft)]"
                     >

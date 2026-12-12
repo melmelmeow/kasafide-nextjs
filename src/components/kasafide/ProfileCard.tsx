@@ -24,8 +24,8 @@ function formatDate(value: string): string {
 }
 
 /**
- * Shared profile page body for every role: photo (with change/remove), name, role, status,
- * contact details, and shortcuts to edit details, change password, or reset a forgotten one.
+ * Shared profile summary for every role: photo (with change/remove), name, role, status,
+ * and contact details. When rendered standalone, it can also link to the settings forms.
  */
 export function ProfileCard({
   user,
@@ -33,7 +33,7 @@ export function ProfileCard({
   extra,
 }: {
   user: PortalUserSummary
-  settingsHref: string
+  settingsHref?: string
   extra?: Array<{ label: string; value: string }>
 }) {
   const router = useRouter()
@@ -175,18 +175,22 @@ export function ProfileCard({
           Manage Account
         </h2>
         <div className="flex flex-wrap gap-2">
-          <Link
-            href={settingsHref}
-            className="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-xs"
-          >
-            Edit Name &amp; Details
-          </Link>
-          <Link
-            href={`${settingsHref}#change-password`}
-            className="px-5 py-2.5 rounded-xl border border-[var(--border)] font-extrabold text-xs text-[var(--text)]"
-          >
-            Change Password
-          </Link>
+          {settingsHref ? (
+            <>
+              <Link
+                href={settingsHref}
+                className="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-xs"
+              >
+                Edit Name &amp; Details
+              </Link>
+              <Link
+                href={`${settingsHref}#change-password`}
+                className="px-5 py-2.5 rounded-xl border border-[var(--border)] font-extrabold text-xs text-[var(--text)]"
+              >
+                Change Password
+              </Link>
+            </>
+          ) : null}
           <Link
             href="/auth/forgot-password"
             className="px-5 py-2.5 rounded-xl border border-[var(--border)] font-extrabold text-xs text-[var(--text)]"

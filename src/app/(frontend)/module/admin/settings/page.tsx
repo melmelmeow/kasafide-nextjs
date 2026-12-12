@@ -1,5 +1,6 @@
 import { requirePortalUser } from '@/lib/portal-guard'
 import { PortalShell } from '@/components/kasafide/PortalShell'
+import { ProfileCard } from '@/components/kasafide/ProfileCard'
 import {
   AccountSettingsForm,
   ChangePasswordForm,
@@ -19,8 +20,9 @@ export default async function AdminSettingsPage() {
       notifications={notifications}
       unreadMessageCount={unreadMessageCount}
     >
-      <h1 className="text-2xl sm:text-3xl font-black mb-5">Admin Settings</h1>
+      <h1 className="text-2xl sm:text-3xl font-black mb-5">Profile &amp; Settings</h1>
       <div className="space-y-6">
+        <ProfileCard user={user} />
         <AccountSettingsForm user={user} />
         <ThemeSetting initial={user.themePreference} />
         <ChangePasswordForm />
