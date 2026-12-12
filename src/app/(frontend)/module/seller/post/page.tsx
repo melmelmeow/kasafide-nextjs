@@ -18,7 +18,7 @@ export default async function SellerPostPage() {
       collection: 'barangays',
       user: rawUser,
       overrideAccess: false,
-      limit: 50,
+      pagination: false,
       sort: 'name',
     })
     .catch(() => ({ docs: [] }))

@@ -2,7 +2,7 @@
  * The 24 official barangays of Sta. Maria, Bulacan (same list as the landing-page map).
  *
  * The Barangays collection in the database currently holds extra/incorrect records
- * (e.g. Loke, Lawa, Linya, Simbol, Santo Cristo, Santo Niño, Tungkong Mangga, "Magaslaw").
+ * (e.g. Loke, Lawa, Linya, Simbol, Santo Cristo, Santo Niño, Tungkong Mangga).
  * Until that data is cleaned up, frontend views use this list as the source of truth.
  */
 export const STA_MARIA_BARANGAYS = [
@@ -25,9 +25,9 @@ export const STA_MARIA_BARANGAYS = [
   'San Gabriel',
   'San Jose Patag',
   'San Vicente',
-  'Silangan',
   'Santa Clara',
   'Santa Cruz',
+  'Silangan',
   'Tabing Bakod',
   'Tumana',
 ] as const
