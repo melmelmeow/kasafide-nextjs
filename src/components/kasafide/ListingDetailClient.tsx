@@ -322,7 +322,7 @@ export function ListingDetailClient({
             {/* Verification & Status Strip */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-[#5B3A8E] px-3 py-1 text-xs font-extrabold uppercase text-[#FBF6F0]">
+                <span className="rounded-full bg-[#4E3188] px-3 py-1 text-xs font-extrabold uppercase text-[#FAF6F0]">
                   {listing.listingType === 'rent' ? 'For Rent' : listing.listingType === 'event_1day' ? 'For Event' : 'For Sale'}
                 </span>
                 <TrustBadge
@@ -500,7 +500,7 @@ export function ListingDetailClient({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5">
-                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-tr from-[#ff8a65] to-purple-500 text-xs font-bold text-[#1a0f24]">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-tr from-[#ff8866] to-purple-500 text-xs font-bold text-[#1a0f24]">
                             {rev.reviewerName.charAt(0).toUpperCase()}
                           </div>
                           <div>
@@ -514,7 +514,7 @@ export function ListingDetailClient({
                             )}
                           </div>
                         </div>
-                        <span className="text-xs font-bold text-[#ff8a65]">
+                        <span className="text-xs font-bold text-[#ff8866]">
                           {'?'.repeat(rev.rating)}
                           <span className="opacity-30">{'?'.repeat(Math.max(0, 5 - rev.rating))}</span>
                         </span>
@@ -525,7 +525,7 @@ export function ListingDetailClient({
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-soft)]/50 px-4 py-8 text-center">
-                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#ff8a65]/30 bg-gradient-to-br from-[#ff8a65]/20 to-purple-500/20 text-[#ff8a65]">
+                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#ff8866]/30 bg-gradient-to-br from-[#ff8866]/20 to-purple-500/20 text-[#ff8866]">
                     <MessageSquarePlus className="h-6 w-6" />
                   </div>
                   <h3 className="text-base font-semibold text-[var(--text)]">No reviews posted yet</h3>
@@ -576,7 +576,7 @@ export function ListingDetailClient({
                                 onClick={() => setReviewRole(role)}
                                 className={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
                                   selected
-                                    ? 'border-[#ff8a65] bg-[#ff8a65]/15 text-[#ff9e7d]'
+                                    ? 'border-[#ff8866] bg-[#ff8866]/15 text-[#d9573b] dark:text-[#ff9d84] font-bold'
                                     : 'border-[var(--border)] bg-[var(--bg)]/70 text-[var(--text-muted)] hover:border-[var(--primary)] hover:text-[var(--text)]'
                                 }`}
                               >
@@ -592,7 +592,7 @@ export function ListingDetailClient({
                           <label className="block text-xs font-medium text-[var(--text-muted)]">
                             Overall Rating
                           </label>
-                          <span className="text-xs font-semibold text-[#ff9e7d]">
+                          <span className="text-xs font-bold text-[#d9573b] dark:text-[#ff9d84]">
                             {ratingLabels[activeRating] ?? `${activeRating}.0`}
                           </span>
                         </div>
@@ -614,7 +614,7 @@ export function ListingDetailClient({
                                 <Star
                                   className={`h-5 w-5 transition-colors ${
                                     filled
-                                      ? 'fill-[#ff8a65] text-[#ff8a65]'
+                                      ? 'fill-[#ff8866] text-[#ff8866]'
                                       : 'text-[var(--text-muted)]/35'
                                   }`}
                                 />
@@ -632,7 +632,7 @@ export function ListingDetailClient({
                         value={reviewComment}
                         onChange={(e) => setReviewComment(e.target.value)}
                         placeholder="What stood out about the property condition, accuracy of the listing, or responsiveness of the seller/agent?"
-                        className="w-full resize-none rounded-2xl border border-[var(--border)] bg-[var(--bg)]/80 px-4 py-3.5 pb-8 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/60 focus:border-[#ff8a65] focus:outline-none focus:ring-2 focus:ring-[#ff8a65]/20"
+                        className="w-full resize-none rounded-2xl border border-[var(--border)] bg-[var(--bg)]/80 px-4 py-3.5 pb-8 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/60 focus:border-[#ff8866] focus:outline-none focus:ring-2 focus:ring-[#ff8866]/20"
                       />
                       <span className="pointer-events-none absolute right-3.5 bottom-2.5 text-[11px] text-[var(--text-muted)]">
                         {reviewComment.length} / 500
@@ -695,7 +695,7 @@ export function ListingDetailClient({
           <div className="rounded-3xl kf-glass-pill p-6 shadow-sm">
             <div className="space-y-5">
               <div className="flex items-start gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#5B3A8E] text-base font-bold text-[#FBF6F0]">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#4E3188] text-base font-bold text-[#FAF6F0]">
                   {listing.sellerName.slice(0, 2).toUpperCase()}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -884,6 +884,7 @@ export function ListingDetailClient({
         <div className="min-w-0 flex-1 pr-2">
           <div className="truncate text-sm font-bold text-[var(--text)]">
             {listing.priceFormatted}
+            {listing.periodLabel ? <span className="text-[11px] font-semibold text-[var(--text-muted)]">{listing.periodLabel}</span> : null}
           </div>
           <div className="truncate text-[11px] text-[var(--text-muted)]">{listing.title}</div>
         </div>

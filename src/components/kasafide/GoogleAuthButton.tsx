@@ -15,7 +15,7 @@ export function GoogleAuthButton({
   dateOfBirth?: string
 }) {
   const destination = redirectTo || (preferredRole === 'seller' ? '/module/seller' : '/module/buyer')
-  const label = mode === 'signup' ? 'Sign up with Google' : 'Sign in with Google'
+  const label = mode === 'signup' ? 'Sign up with Google' : 'Login with Google'
 
   return (
     <SupabaseGoogleAuthButton

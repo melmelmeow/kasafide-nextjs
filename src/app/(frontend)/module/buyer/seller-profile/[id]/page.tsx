@@ -99,7 +99,7 @@ export default async function SellerProfilePage({ params }: { params: Promise<{ 
     >
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7 mb-6 flex flex-col sm:flex-row sm:items-center gap-5">
         <div
-          className="w-20 h-20 shrink-0 rounded-full bg-[#5B3A8E] text-[#FBF6F0] font-black text-2xl flex items-center justify-center"
+          className="w-20 h-20 shrink-0 rounded-full bg-[#4E3188] text-[#FAF6F0] font-black text-2xl flex items-center justify-center"
           aria-hidden="true"
         >
           {initials}
@@ -190,7 +190,7 @@ export default async function SellerProfilePage({ params }: { params: Promise<{ 
                   <li key={r.id} className="py-4 first:pt-0 last:pb-0">
                     <div className="flex items-center gap-3">
                       <div
-                        className="w-9 h-9 shrink-0 rounded-full bg-[#FF8A65] text-[#2B1B3D] font-black text-xs flex items-center justify-center"
+                        className="w-9 h-9 shrink-0 rounded-full bg-[#FF8866] text-[#231838] font-black text-xs flex items-center justify-center"
                         aria-hidden="true"
                       >
                         {name.slice(0, 2).toUpperCase()}

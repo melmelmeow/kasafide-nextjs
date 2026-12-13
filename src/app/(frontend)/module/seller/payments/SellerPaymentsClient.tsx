@@ -150,6 +150,12 @@ function QrPhModal({
   const [error, setError] = useState('')
   const [qrData, setQrData] = useState<{ referenceId: string; qrString: string; qrImageUrl?: string; amount: number } | null>(null)
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   async function generateQr(e: React.FormEvent) {
     e.preventDefault()
     setError('')
@@ -187,7 +193,10 @@ function QrPhModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl space-y-5"
+        role="dialog"
+        aria-modal="true"
+        aria-label="QR Ph Checkout"
+        className="w-full max-w-[calc(100vw-2rem)] sm:max-w-md max-h-[92dvh] overflow-y-auto rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -288,6 +297,9 @@ function QrPhModal({
                 }
                 alt="QR Ph Code"
                 className="w-52 h-52 mx-auto"
+                onError={() => {
+                  setError('QR image failed to load. Please check your connection and generate a new QR code.')
+                }}
               />
             </div>
             <div>

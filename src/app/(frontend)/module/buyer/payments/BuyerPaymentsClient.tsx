@@ -157,7 +157,7 @@ export function BuyerPaymentsClient({
                 </div>
                 <Link
                   href={`/module/buyer/messages?thread=${encodeURIComponent(r.sellerId)}`}
-                  className="block w-full text-center py-2.5 rounded-xl bg-[#FF8A65] text-[#2B1B3D] font-black text-sm"
+                  className="block w-full text-center py-2.5 rounded-xl bg-[#FF8866] text-[#231838] font-black text-sm"
                 >
                   Pay now in Messages
                 </Link>

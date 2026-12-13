@@ -35,14 +35,14 @@ const CSS = `
 .kf-fe-dot{
   position:absolute;
   left:0; top:0;
-  border-radius:9999px;
-  background:var(--fe-dot-color);
-  will-change:opacity,transform,box-shadow;
+  color:var(--fe-dot-color);
+  overflow:visible;
+  will-change:opacity,transform,filter;
 }
 .kf-fe-dot[data-palette="0"]{
   --fe-dot-color: var(--k-peach);
   --fe-dot-glow: rgb(var(--k-peach-rgb) / 0.52);
-  box-shadow: 0 0 0 1px rgb(var(--k-peach-rgb) / 0.35);
+  filter: drop-shadow(0 0 3px rgb(var(--k-peach-rgb) / 0.45));
 }
 .kf-fe-dot[data-palette="1"]{
   --fe-dot-color: var(--fe-c1);
@@ -62,35 +62,35 @@ const CSS = `
 @keyframes kf-fe-flash-a{
   0%{
     opacity:var(--kf-fe-rest-o);
-    transform:scale(1);
-    box-shadow:0 0 0 0 transparent;
+    transform:scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 3px var(--fe-dot-glow));
   }
   30%{
-    opacity:0.9;
-    transform:scale(1.45);
-    box-shadow:0 0 16px 4px var(--fe-dot-glow);
+    opacity:0.95;
+    transform:scale(1.45) rotate(8deg);
+    filter: drop-shadow(0 0 7px var(--fe-dot-glow));
   }
   100%{
     opacity:var(--kf-fe-rest-o);
-    transform:scale(1);
-    box-shadow:0 0 0 0 transparent;
+    transform:scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 3px var(--fe-dot-glow));
   }
 }
 @keyframes kf-fe-flash-b{
   0%{
     opacity:var(--kf-fe-rest-o);
-    transform:scale(1);
-    box-shadow:0 0 0 0 transparent;
+    transform:scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 3px var(--fe-dot-glow));
   }
   30%{
-    opacity:0.9;
-    transform:scale(1.45);
-    box-shadow:0 0 16px 4px var(--fe-dot-glow);
+    opacity:0.95;
+    transform:scale(1.45) rotate(-8deg);
+    filter: drop-shadow(0 0 7px var(--fe-dot-glow));
   }
   100%{
     opacity:var(--kf-fe-rest-o);
-    transform:scale(1);
-    box-shadow:0 0 0 0 transparent;
+    transform:scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 3px var(--fe-dot-glow));
   }
 }
 :root[data-theme="light"] .kf-fe-field{
@@ -105,7 +105,7 @@ const CSS = `
   opacity: 0.58;
 }
 :root[data-theme="light"] .kf-fe-dot[data-palette="0"]{
-  box-shadow: 0 0 0 1px rgb(224 104 68 / 0.35);
+  filter: drop-shadow(0 0 3px rgb(224 104 68 / 0.45));
 }
 :root[data-theme="light"] .kf-fe-flash-a,
 :root[data-theme="light"] .kf-fe-flash-b{
@@ -114,13 +114,13 @@ const CSS = `
 @keyframes kf-fe-light-pulse{
   0%, 100%{
     opacity: 0.58;
-    transform: scale(1);
-    box-shadow: 0 0 0 0 transparent;
+    transform: scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 3px var(--fe-dot-glow));
   }
   30%{
     opacity: 0.92;
-    transform: scale(1.38);
-    box-shadow: 0 0 8px 2px var(--fe-dot-glow);
+    transform: scale(1.38) rotate(8deg);
+    filter: drop-shadow(0 0 5px var(--fe-dot-glow));
   }
 }
 :root[data-theme="light"] .kf-fe-flash-a{ animation-name: kf-fe-light-pulse; }
@@ -156,7 +156,7 @@ export function FlashEntrain({
   className = '',
 }: FlashEntrainProps) {
   const rootRef = useRef<HTMLDivElement>(null)
-  const elRefs = useRef<(HTMLDivElement | null)[]>([])
+  const elRefs = useRef<(Element | null)[]>([])
   const [reduced, setReduced] = useState(false)
 
   useEffect(() => {
@@ -407,26 +407,29 @@ export function FlashEntrain({
               ? field.restOpacity + BAND_OPACITY_BOOST
               : field.restOpacity
           return (
-            <div
+            <svg
               key={i}
               ref={(el) => {
                 elRefs.current[i] = el
               }}
+              viewBox="0 0 24 24"
               data-palette={ff.palette}
               className="kf-fe-dot"
               style={
                 {
                   left: `${ff.xFrac * 100}%`,
                   top: `${ff.yFrac * 100}%`,
-                  width: ff.sizePx,
-                  height: ff.sizePx,
-                  marginLeft: -ff.sizePx / 2,
-                  marginTop: -ff.sizePx / 2,
+                  width: ff.sizePx * 1.7,
+                  height: ff.sizePx * 1.7,
+                  marginLeft: (-ff.sizePx * 1.7) / 2,
+                  marginTop: (-ff.sizePx * 1.7) / 2,
                   opacity: bandOpacity,
                   '--kf-fe-rest-o': field.restOpacity,
                 } as CSSProperties
               }
-            />
+            >
+              <polygon points="12,1.8 15.1,8.4 22.3,9.3 17,14.2 18.6,21.3 12,17.7 5.4,21.3 7,14.2 1.7,9.3 8.9,8.4" fill="currentColor" />
+            </svg>
           )
         })}
       </div>

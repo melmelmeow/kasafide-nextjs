@@ -6,6 +6,7 @@ import {
 } from '../hooks/revalidateKasafide'
 import { adminNotifyConfigured, notifyAdmins, siteBaseUrl } from '../lib/admin-notify'
 import { extractRelId } from '../lib/realtime-bus'
+import { validateListingPrice } from '../lib/listing-price'
 
 const PROPERTY_TYPE_LABELS: Record<string, string> = {
   house: 'House',
@@ -180,6 +181,8 @@ export const Listings: CollectionConfig = {
           required: true,
           min: 0,
           index: true,
+          validate: (value: unknown, { siblingData }: { siblingData: Record<string, unknown> }) =>
+            validateListingPrice(value, siblingData?.listingType) ?? true,
         },
       ],
     },

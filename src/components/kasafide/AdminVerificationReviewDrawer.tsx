@@ -188,7 +188,7 @@ export function AdminVerificationReviewDrawer({
                 type="button"
                 disabled={busy}
                 onClick={onApprove}
-                className="w-full py-3 rounded-xl bg-[var(--success)] text-[#1E1230] font-black text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="w-full py-3 rounded-xl bg-[var(--success)] text-[#140E21] font-black text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 Approve &amp; Mark Verified

@@ -363,6 +363,7 @@ export function ShaderBackground({ className }: { className?: string }) {
     function render(now: number) {
       raf = 0
       if (disposed || !visible || !inView) return
+      if (!canvas || !gl) return
       lastNow = now
       resizeCanvas()
       const width = canvas.width

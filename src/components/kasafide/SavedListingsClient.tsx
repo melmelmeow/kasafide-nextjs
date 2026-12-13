@@ -134,15 +134,15 @@ export function SavedListingsClient({
                         sizes="(max-width: 768px) 100vw, 320px"
                         className="object-cover group-hover:scale-105 transition duration-500"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#1E1230]/80 via-[#1E1230]/15 to-transparent pointer-events-none" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#140E21]/80 via-[#140E21]/15 to-transparent pointer-events-none" />
                     </Link>
 
                     {/* Listing Type Pill */}
                     <span
                       className={`absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wide shadow-sm ${
                         property.listingType === 'rent'
-                          ? 'bg-[#5B3A8E] text-[#FBF6F0]'
-                          : 'bg-[#FF8A65] text-[#2B1B3D]'
+                          ? 'bg-[#4E3188] text-[#FAF6F0]'
+                          : 'bg-[#FF8866] text-[#231838]'
                       }`}
                     >
                       {property.listingType === 'rent' ? 'For Rent' : property.listingType === 'event_1day' ? 'For Event' : 'For Sale'}
@@ -155,14 +155,14 @@ export function SavedListingsClient({
                       onClick={() => handleUnsave(property)}
                       aria-label="Remove from saved listings"
                       title="Remove from saved"
-                      className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full flex items-center justify-center bg-[#FF8A65] border border-[#FF8A65] text-[#2B1B3D] shadow-sm hover:opacity-90 transition cursor-pointer disabled:opacity-50"
+                      className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full flex items-center justify-center bg-[#FF8866] border border-[#FF8866] text-[#231838] shadow-sm hover:opacity-90 transition cursor-pointer disabled:opacity-50"
                     >
                       <Heart className="h-4 w-4 fill-red-500 text-red-500" />
                     </button>
 
                     {/* Verified Trust Badge */}
                     {(property.titleVerified || property.sellerVerified) && (
-                      <div className="absolute bottom-3.5 left-3.5 right-3.5 flex flex-wrap gap-1.5 pointer-events-none [&>*]:bg-[#1E1230]/92 [&>*]:backdrop-blur-xs [&>*]:shadow-sm">
+                      <div className="absolute bottom-3.5 left-3.5 right-3.5 flex flex-wrap gap-1.5 pointer-events-none [&>*]:bg-[#140E21]/92 [&>*]:backdrop-blur-xs [&>*]:shadow-sm">
                         <TrustBadge
                           sellerVerified={property.sellerVerified}
                           titleVerified={property.titleVerified}

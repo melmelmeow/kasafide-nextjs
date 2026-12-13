@@ -117,7 +117,7 @@ export default async function SellerDashboardPage() {
             <Link href="/module/seller/post">
               <GlassButton
                 variant="primary"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold dark:!bg-[#4A2C6B] dark:hover:!bg-[#5B3782] dark:!text-white"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold dark:!bg-[#2B2145] dark:hover:!bg-[#4E3188] dark:!text-white"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Post Property</span>
@@ -139,7 +139,7 @@ export default async function SellerDashboardPage() {
             </div>
             <Link
               href="/module/seller/verification"
-              className="px-4 py-2.5 rounded-xl bg-[var(--warning)] text-[#2B1B3D] font-extrabold text-xs shrink-0 text-center"
+              className="px-4 py-2.5 rounded-xl bg-[var(--warning)] text-[#231838] font-extrabold text-xs shrink-0 text-center"
             >
               Start Verification
             </Link>
@@ -200,7 +200,7 @@ export default async function SellerDashboardPage() {
                 href="/module/seller/listings"
                 className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-3.5 hover:border-[var(--primary)] transition"
               >
-                <span className="w-9 h-9 rounded-xl bg-[#4A2C6B]/15 text-[#4A2C6B] dark:text-[#D7C3F2] flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-xl bg-[#2B2145]/15 text-[#2B2145] dark:text-[#EAE2F8] flex items-center justify-center shrink-0">
                   <Building2 className="w-4 h-4" />
                 </span>
                 <div>
@@ -212,7 +212,7 @@ export default async function SellerDashboardPage() {
                 href="/module/seller/viewing-requests"
                 className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-3.5 hover:border-[var(--primary)] transition"
               >
-                <span className="w-9 h-9 rounded-xl bg-[#4A2C6B]/15 text-[#4A2C6B] dark:text-[#D7C3F2] flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-xl bg-[#2B2145]/15 text-[#2B2145] dark:text-[#EAE2F8] flex items-center justify-center shrink-0">
                   <CalendarCheck className="w-4 h-4" />
                 </span>
                 <div>
@@ -224,7 +224,7 @@ export default async function SellerDashboardPage() {
                 href="/module/seller/messages"
                 className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-3.5 hover:border-[var(--primary)] transition"
               >
-                <span className="w-9 h-9 rounded-xl bg-[#4A2C6B]/15 text-[#4A2C6B] dark:text-[#D7C3F2] flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-xl bg-[#2B2145]/15 text-[#2B2145] dark:text-[#EAE2F8] flex items-center justify-center shrink-0">
                   <MessageSquare className="w-4 h-4" />
                 </span>
                 <div>
@@ -238,7 +238,7 @@ export default async function SellerDashboardPage() {
                 href="/module/seller/verification"
                 className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-3.5 hover:border-[var(--primary)] transition"
               >
-                <span className="w-9 h-9 rounded-xl bg-[#4A2C6B]/15 text-[#4A2C6B] dark:text-[#D7C3F2] flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-xl bg-[#2B2145]/15 text-[#2B2145] dark:text-[#EAE2F8] flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-4 h-4" />
                 </span>
                 <div>

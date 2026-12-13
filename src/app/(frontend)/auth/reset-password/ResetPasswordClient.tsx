@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { KasafideLogo } from '@/components/kasafide/KasafideLogo'
+import { AuthShell } from '@/components/auth/AuthShell'
 
 const MIN_LENGTH = 8
 
@@ -52,11 +53,10 @@ export function ResetPasswordClient({ token }: { token: string }) {
     'w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm'
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-[var(--bg)]">
-      <div className="w-full max-w-md rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-8 shadow-xl">
+    <AuthShell>
         <Link
           href="/"
-          className="flex items-center justify-center gap-2 font-extrabold text-lg mb-6"
+          className="flex items-center justify-center gap-2 font-extrabold text-lg text-[var(--text)] mb-5"
         >
           <KasafideLogo size={28} />
           <span>Kasafide</span>
@@ -88,7 +88,7 @@ export function ResetPasswordClient({ token }: { token: string }) {
               href="/auth/signin"
               className="inline-block mt-3 px-6 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-sm"
             >
-              Go to Sign In
+              Go to Login
             </Link>
           </div>
         ) : (
@@ -158,7 +158,6 @@ export function ResetPasswordClient({ token }: { token: string }) {
             </button>
           </form>
         )}
-      </div>
-    </div>
+    </AuthShell>
   )
 }

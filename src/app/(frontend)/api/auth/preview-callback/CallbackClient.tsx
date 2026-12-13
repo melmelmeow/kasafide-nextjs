@@ -37,8 +37,8 @@ export default function CallbackClient({ rejectedQuery }: { rejectedQuery: boole
   }, [rejectedQuery])
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-[#1E1230] text-[#FBF6F0]">
-      <div className="max-w-sm w-full rounded-2xl border border-white/10 bg-[#2B1B3D] p-7 text-center shadow-xl">
+    <div className="min-h-screen flex items-center justify-center p-6 bg-[#140E21] text-[#FAF6F0]">
+      <div className="max-w-sm w-full rounded-2xl border border-white/10 bg-[#231838] p-7 text-center shadow-xl">
         <h1 className="text-lg font-extrabold mb-2">
           {status === 'error'
             ? 'Sign-In Incomplete'
@@ -46,7 +46,7 @@ export default function CallbackClient({ rejectedQuery }: { rejectedQuery: boole
               ? 'Signed In'
               : 'Verifying Account…'}
         </h1>
-        <p className="text-sm text-[#DDD0EA]">{message}</p>
+        <p className="text-sm text-[#E7DEF2]">{message}</p>
       </div>
     </div>
   )

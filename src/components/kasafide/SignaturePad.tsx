@@ -80,7 +80,7 @@ const FONT_HREF =
 const DEFAULT_INKS: Ink[] = [
   { name: "Ink", value: "#1f1635" },
   { name: "Violet", value: "#7c3aed" },
-  { name: "Coral", value: "#ff8a65" },
+  { name: "Coral", value: "#ff8866" },
 ];
 
 const DEFAULT_CONSENT =

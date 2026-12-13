@@ -17,7 +17,7 @@ const STARS: StarParticle[] = Array.from({ length: 42 }, (_, i) => {
   // Deterministic distribution so SSR and client hydration match cleanly
   const leftPct = ((i * 37 + 13) % 98) + 1
   const topPct = ((i * 53 + 29) % 96) + 2
-  const size = i % 5 === 0 ? 4 : i % 2 === 0 ? 3 : 2
+  const size = i % 5 === 0 ? 13 : i % 2 === 0 ? 10 : 7
   const duration = 3.5 + (i % 6) * 0.85
   const delay = (i % 7) * 0.45
   const driftY = -10 - (i % 4) * 5
@@ -53,16 +53,16 @@ export function StarsBackground({
             top: star.top,
             width: `${star.size}px`,
             height: `${star.size}px`,
+            filter: star.isAccent
+              ? 'drop-shadow(0 0 5px rgba(255,138,101,0.7))'
+              : 'drop-shadow(0 0 5px rgb(var(--primary-rgb) / 0.5))',
           }}
-          className={`absolute rounded-full ${
-            star.isAccent
-              ? 'bg-[#FF8A65]/65 shadow-[0_0_6px_rgba(255,138,101,0.45)]'
-              : 'bg-[var(--primary)]/45 shadow-[0_0_6px_rgba(91,58,142,0.3)]'
-          }`}
-          initial={{ opacity: 0.15, scale: 0.85, y: 0 }}
+          className={`absolute ${star.isAccent ? 'text-[#FF8A65]/90' : 'text-[var(--primary)]/70'}`}
+          initial={{ opacity: 0.35, scale: 0.85, y: 0 }}
           animate={{
-            opacity: [0.15, 0.8, 0.2],
-            scale: [0.85, 1.25, 0.9],
+            opacity: [0.35, 0.95, 0.4],
+            scale: [0.85, 1.2, 0.9],
+            rotate: [0, 14, 0],
             y: [0, star.driftY, 0],
           }}
           transition={{
@@ -71,7 +71,11 @@ export function StarsBackground({
             repeat: Infinity,
             ease: 'easeInOut',
           }}
-        />
+        >
+          <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
+            <polygon points="12,1.8 15.1,8.4 22.3,9.3 17,14.2 18.6,21.3 12,17.7 5.4,21.3 7,14.2 1.7,9.3 8.9,8.4" fill="currentColor" />
+          </svg>
+        </motion.span>
       ))}
     </div>
   )

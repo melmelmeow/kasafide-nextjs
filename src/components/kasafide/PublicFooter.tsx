@@ -3,7 +3,7 @@ import { KasafideLogo } from './KasafideLogo'
 
 export function PublicFooter() {
   return (
-    <footer className="border-t border-[var(--border)] bg-[var(--surface)]/80 pb-20 md:pb-0">
+    <footer className="border-t border-[var(--border)] bg-[var(--surface)]/80 pb-24 md:pb-12">
       <div className="max-w-6xl mx-auto px-5 py-14">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-10">
           <div>

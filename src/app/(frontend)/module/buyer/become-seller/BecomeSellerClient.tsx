@@ -45,7 +45,7 @@ export function BecomeSellerClient({
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
-              <span className="w-5 h-5 rounded-full bg-[#4A2C6B] text-white inline-flex items-center justify-center text-[11px] font-black">
+              <span className="w-5 h-5 rounded-full bg-[#2B2145] text-white inline-flex items-center justify-center text-[11px] font-black">
                 1
               </span>
               <span>Read the Seller Memorandum of Agreement</span>
@@ -58,7 +58,7 @@ export function BecomeSellerClient({
         <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-xl p-6 sm:p-7 shadow-xl space-y-5">
           <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
             <div className="flex items-center gap-2.5">
-              <span className="w-6 h-6 rounded-full bg-[#4A2C6B] text-white inline-flex items-center justify-center text-xs font-black shrink-0">
+              <span className="w-6 h-6 rounded-full bg-[#2B2145] text-white inline-flex items-center justify-center text-xs font-black shrink-0">
                 2
               </span>
               <div>
@@ -78,7 +78,7 @@ export function BecomeSellerClient({
               type="checkbox"
               checked={agreed}
               onChange={(e) => setAgreed(e.target.checked)}
-              className="mt-1 accent-[#4A2C6B] dark:accent-[var(--primary)] w-4 h-4 shrink-0"
+              className="mt-1 accent-[#2B2145] dark:accent-[var(--primary)] w-4 h-4 shrink-0"
             />
             <span className="text-[var(--text-soft)] leading-relaxed">
               I have fully read and understood this Memorandum of Agreement and I agree to be bound by its terms.
@@ -103,7 +103,7 @@ export function BecomeSellerClient({
             <Label className="block text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
               Draw your e-signature
             </Label>
-            <SignaturePad onChange={setSignatureDataUrl} />
+            <SignaturePad onChange={(r) => setSignatureDataUrl(r?.png ?? null)} />
           </div>
 
           <div className="pt-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -126,7 +126,7 @@ export function BecomeSellerClient({
                   if (res.ok) window.location.assign(('slug' in res && res.slug) || '/module/seller')
                 })
               }
-              className="w-full sm:w-auto px-7 py-3.5 rounded-xl font-black text-sm dark:!bg-[#4A2C6B] dark:hover:!bg-[#5B3782] dark:!text-white dark:!border dark:!border-[#A589CC]/40 dark:!shadow-[0_8px_24px_rgba(74,44,107,0.45)] disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full sm:w-auto px-7 py-3.5 rounded-xl font-black text-sm dark:!bg-[#2B2145] dark:hover:!bg-[#4E3188] dark:!text-white dark:!border dark:!border-[#8B6AD1]/40 dark:!shadow-[0_8px_24px_rgba(74,44,107,0.45)] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isPending ? 'Upgrading…' : 'Sign MOA & become a Seller'}
             </GlassButton>
@@ -136,7 +136,7 @@ export function BecomeSellerClient({
 
       {/* Right Sticky Summary & Info Rail (mirrors Seller Profile & Schedule Tour rail) */}
       <aside className="space-y-5 lg:sticky lg:top-6">
-        <div className="rounded-3xl border border-[#A589CC]/30 bg-gradient-to-br from-[#4A2C6B] via-[#5B3782] to-[#744AA3] text-[#FBF6F0] p-6 shadow-xl">
+        <div className="rounded-3xl border border-[#8B6AD1]/30 bg-gradient-to-br from-[#2B2145] via-[#4E3188] to-[#744AA3] text-[#FAF6F0] p-6 shadow-xl">
           <div className="flex items-center justify-between mb-4">
             <div className="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center">
               <Store className="w-5 h-5" />
@@ -166,7 +166,7 @@ export function BecomeSellerClient({
           <ul className="space-y-2.5">
             {KEEPS.map((k) => (
               <li key={k.text} className="flex items-center gap-3 text-sm font-medium text-[var(--text)]">
-                <span className="w-8 h-8 rounded-xl bg-[#4A2C6B]/12 dark:bg-[#4A2C6B]/40 text-[#4A2C6B] dark:text-[#D7C3F2] flex items-center justify-center shrink-0">
+                <span className="w-8 h-8 rounded-xl bg-[#2B2145]/12 dark:bg-[#2B2145]/40 text-[#2B2145] dark:text-[#EAE2F8] flex items-center justify-center shrink-0">
                   <k.icon className="w-4 h-4" />
                 </span>
                 <span>{k.text}</span>

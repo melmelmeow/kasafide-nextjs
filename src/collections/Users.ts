@@ -27,13 +27,54 @@ export const Users: CollectionConfig = {
           process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') ||
           (host ? `${host.startsWith('localhost') ? 'http' : 'https'}://${host}` : 'http://localhost:3000')
         const link = `${origin}/auth/reset-password?token=${encodeURIComponent(token ?? '')}`
-        return `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#2B1B3D;line-height:1.5">
-<h2 style="margin:0 0 12px">Reset your Kasafide password</h2>
-<p>Someone asked to reset the password for this Kasafide account. If it was you, open the link below. It works for one hour.</p>
-<p><a href="${link}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#5B3A8E;color:#FBF6F0;text-decoration:none;font-weight:bold">Choose a new password</a></p>
-<p style="font-size:13px;color:#6b5b7b">Or paste this into your browser: ${link}</p>
-<p style="font-size:13px;color:#6b5b7b">If you didn't ask for this, you can ignore this email. Your password stays the same.</p>
+        const now = new Date()
+        const fmt = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', month: 'long', day: 'numeric', year: 'numeric' })
+        const timeFmt = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true })
+        const sentDate = fmt.format(now)
+        const sentTime = timeFmt.format(now)
+        const year = now.getFullYear()
+        const logo = `${origin}/assets/img/kasafide-logo-email.png`
+        return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reset your Kasafide password</title></head>
+<body style="margin:0;padding:0;background:#4E3188;font-family:Arial,Helvetica,sans-serif;color:#231838;">
+<div style="display:none;max-height:0;overflow:hidden">Reset your Kasafide account password today!</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#4E3188;padding:36px 16px 48px;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;border-radius:24px;overflow:hidden;background:#FAF6F0;">
+<tr><td style="padding:28px 36px 8px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td style="vertical-align:middle;"><img src="${logo}" width="42" height="42" alt="Kasafide" style="display:block;border:0;"><span style="font-size:22px;font-weight:bold;color:#231838;">&nbsp;Kasafide</span></td>
+<td align="right" style="font-size:12px;color:#8a7a63;line-height:1.5;">${sentDate}<br>${sentTime}</td>
+</tr></table></td></tr>
+<tr><td style="padding:12px 36px 24px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td style="width:58%;vertical-align:top;">
+<div style="font-size:32px;line-height:1.15;font-weight:bold;color:#231838;">Reset Your<br>Password<br>Now!</div>
+<div style="margin-top:12px;font-size:15px;line-height:1.5;color:#4E3188;">We received a request to reset your Kasafide password.</div>
+</td>
+<td align="right" style="vertical-align:top;">
+<div style="display:inline-block;border:2px solid #231838;border-radius:10px;padding:8px 18px;font-size:18px;letter-spacing:4px;color:#FF8866;background:#ffffff;">••••</div>
+<div style="margin-top:10px;width:74px;height:58px;border:3px solid #231838;border-radius:12px;background:#FF8866;color:#231838;text-align:center;font-size:30px;line-height:1.5;font-weight:bold;">i</div>
+</td>
+</tr></table></td></tr>
+<tr><td style="background:#ffffff;padding:32px 36px 8px;text-align:center;">
+<div style="font-size:24px;line-height:1.3;font-weight:bold;color:#231838;">Click below to reset your<br>password today.</div>
+</td></tr>
+<tr><td style="background:#ffffff;padding:20px 36px 8px;text-align:center;">
+<a href="${link}" style="display:inline-block;width:100%;max-width:480px;padding:16px 24px;border-radius:12px;background:#4E3188;color:#ffffff;font-size:16px;font-weight:bold;letter-spacing:1px;text-decoration:none;">RESET PASSWORD</a>
+</td></tr>
+<tr><td style="background:#ffffff;padding:14px 36px 30px;text-align:center;font-size:14px;line-height:1.6;color:#6b5b7b;">
+If you did not request a password change, no<br>worries &#8212; simply ignore this message.<br>
+<span style="font-size:12px;">This link works for one hour. Button not working? Copy this link:<br><a href="${link}" style="color:#4E3188;word-break:break-all;">${link}</a></span>
+</td></tr>
+<tr><td style="background:#FAF6F0;padding:22px 36px 26px;text-align:center;font-size:13px;line-height:1.6;color:#6b5b7b;">
+<div style="color:#4E3188;font-weight:bold;">Kasafide &#183; Verified homes in Sta. Maria, Bulacan</div>
+<div>&#169; ${year} Kasafide. All Rights Reserved.</div>
+<div><a href="${origin}/privacy-policy" style="color:#4E3188;">Privacy policy</a> &#183; <a href="${origin}/" style="color:#4E3188;">Unsubscribe</a> &#183; <a href="${origin}/terms" style="color:#4E3188;">Terms of Service</a></div>
+</td></tr>
+</table>
+</td></tr></table>
 </body></html>`
+
       },
     },
   },

@@ -58,7 +58,14 @@ export function GoogleAuthButton({
       <GlassButton
         type="button"
         variant="secondary"
-        className={`w-full py-3 gap-3 ${className ?? ''}`}
+        style={{
+          background: 'rgba(255,255,255,0.18)',
+          backdropFilter: 'blur(16px) saturate(160%)',
+          WebkitBackdropFilter: 'blur(16px) saturate(160%)',
+          borderColor: 'rgba(255,255,255,0.4)',
+          boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.45), 0 8px 24px -8px rgba(0,0,0,0.35)',
+        }}
+        className={`w-full py-3 gap-3 font-bold ${className ?? ''}`}
         onClick={handleGoogleAuth}
         disabled={loading}
       >

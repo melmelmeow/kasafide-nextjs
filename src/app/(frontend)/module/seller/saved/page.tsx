@@ -12,7 +12,7 @@ export default async function SellerSavedPage() {
       const num = Number(raw)
       return Number.isInteger(num) ? num : raw
     })
-    .filter((id): id is string | number => id !== null && id !== undefined && id !== '')
+    .filter((id): id is number => typeof id === 'number' && Number.isFinite(id))
 
   const payload = await getPayloadClient()
   const savedRes = savedIds.length

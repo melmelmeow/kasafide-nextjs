@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { contactSupportAction } from '@/app/actions/portal'
 import { GlassButton } from './GlassButton'
 
-const QUICK_PROMPTS = [
+export const QUICK_PROMPTS = [
   {
     q: 'How do I get Verified as a Seller?',
     a: 'Open Seller Portal → Verification, choose your valid government ID (PhilSys, Driver’s License, Passport, or UMID), capture your live selfie, and sign the Seller MOA. An Admin reviews your submission before any listing goes live!',
@@ -92,7 +92,7 @@ const RULES: Array<{ words: string[]; answer: string }> = [
 const FALLBACK =
   'Hmm, I’m not sure about that one yet. You can talk to a live agent (a Kasafide admin) below, or try asking about listing a property, payments, verification, or messaging a seller.'
 
-function answerFor(question: string): { text: string; offerAgent: boolean } {
+export function answerFor(question: string): { text: string; offerAgent: boolean } {
   const words: string[] = question.toLowerCase().match(/[a-z0-9ñ-]+/g) ?? []
   for (const rule of RULES) {
     if (rule.words.some((w) => words.includes(w))) {
@@ -173,8 +173,8 @@ export function MeowrieAssistant() {
   }
 
   return (
-    <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-xl flex flex-col h-[540px]">
-      <div className="px-5 py-4 bg-[#5B3A8E] text-[#FBF6F0] flex items-center gap-3">
+    <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-xl flex flex-col h-[min(540px,80dvh)]">
+      <div className="px-5 py-4 bg-[#4E3188] text-[#FAF6F0] flex items-center gap-3">
         <div className="relative w-10 h-10 rounded-full bg-white/15 overflow-hidden flex items-center justify-center shrink-0">
           <Image
             src="/assets/img/kasafide-chatbot-avatar.svg"
@@ -185,7 +185,7 @@ export function MeowrieAssistant() {
         </div>
         <div className="flex-1 min-w-0">
           <div className="font-extrabold text-sm">Meowrie &middot; Kasafide Support</div>
-          <div className="text-[11px] text-[#DDD0EA]">Online &middot; Instant Sta. Maria Housing Help</div>
+          <div className="text-[11px] text-[#E7DEF2]">Online &middot; Instant Sta. Maria Housing Help</div>
         </div>
         <GlassButton type="button" variant="primary" onClick={openAgent} data-tour="live-agent" className="!px-3.5 !py-1.5 !rounded-full !text-[11px] !font-black whitespace-nowrap">Live agent</GlassButton>
       </div>

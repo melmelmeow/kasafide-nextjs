@@ -196,10 +196,10 @@ export function VerticalPropertyCarousel({
           --vc-accent: var(--primary);
         }
         [data-theme="light"] .kf-vc-card {
-          --vc-text-primary: #2B1B3D;
-          --vc-text-secondary: #2B1B3D;
+          --vc-text-primary: #231838;
+          --vc-text-secondary: #231838;
           --vc-text-muted: #4A3B5E;
-          --vc-accent: #5B3A8E;
+          --vc-accent: #4E3188;
         }
       `}</style>
 
@@ -208,7 +208,7 @@ export function VerticalPropertyCarousel({
         style={{
           position: "relative",
           width: "100%",
-          height: "min(740px, calc(100vh - 118px))",
+          height: "min(740px, calc(100dvh - 118px))",
           minHeight: "560px",
           overflow: "hidden",
           borderRadius: "24px",

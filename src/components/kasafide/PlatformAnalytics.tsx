@@ -7,7 +7,7 @@ import { STA_MARIA_BARANGAYS, toOfficialBarangay } from './staMariaBarangays'
 export const STA_MARIA_BARANGAY_COUNT = STA_MARIA_BARANGAYS.length
 
 const TYPE_META: { value: ListingCardView['propertyType']; label: string; color: string }[] = [
-  { value: 'house', label: 'House', color: '#FF8A65' },
+  { value: 'house', label: 'House', color: '#FF8866' },
   { value: 'apartment', label: 'Apartment', color: '#B39DDB' },
   { value: 'condo', label: 'Condo', color: '#4FC3F7' },
   { value: 'commercial', label: 'Commercial', color: '#81C784' },

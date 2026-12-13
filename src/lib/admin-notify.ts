@@ -72,18 +72,18 @@ export async function notifyAdmins(input: AdminNotifyInput): Promise<void> {
       ([label, value]) =>
         `<tr><td style="padding:4px 12px 4px 0;color:#6b5b7b;white-space:nowrap;vertical-align:top">${escapeHtml(
           label,
-        )}</td><td style="padding:4px 0;color:#2B1B3D">${escapeHtml(value)}</td></tr>`,
+        )}</td><td style="padding:4px 0;color:#231838">${escapeHtml(value)}</td></tr>`,
     )
     .join('')
 
-  const html = `<!doctype html><html><body style="margin:0;background:#f6f3fa;padding:24px">
-  <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:24px;font-family:Arial,sans-serif;color:#2B1B3D;line-height:1.55">
+  const html = `<!doctype html><html><body style="margin:0;background:#ffffff;padding:24px">
+  <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:24px;font-family:Arial,sans-serif;color:#231838;line-height:1.55">
     <p style="margin:0 0 4px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#8a7aa0">Kasafide Admin</p>
     <h2 style="margin:0 0 16px;font-size:20px">${escapeHtml(input.heading)}</h2>
     <table style="border-collapse:collapse;font-size:14px">${rowsHtml}</table>
     ${
       ctaHref
-        ? `<p style="margin:24px 0 0"><a href="${escapeHtml(ctaHref)}" style="display:inline-block;background:#5b21b6;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:bold">${escapeHtml(
+        ? `<p style="margin:24px 0 0"><a href="${escapeHtml(ctaHref)}" style="display:inline-block;background:#4e3188;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:bold">${escapeHtml(
             ctaLabel,
           )}</a></p>`
         : ''

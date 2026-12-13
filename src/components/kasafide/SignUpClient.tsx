@@ -258,7 +258,7 @@ export function SignUpClient() {
             <p className="text-center text-xs text-[var(--text-muted)]">
               Already have an account?{' '}
               <Link href="/auth/signin" className="font-extrabold text-[var(--primary)] hover:underline">
-                Sign in
+                Login
               </Link>
             </p>
           </div>
@@ -517,7 +517,7 @@ export function SignUpClient() {
         <p className="text-center text-xs text-[var(--text-muted)] mt-5">
           Already have an account?{' '}
           <Link href="/auth/signin" className="font-extrabold text-[var(--primary)] hover:underline">
-            Sign in
+            Login
           </Link>
         </p>
           </>

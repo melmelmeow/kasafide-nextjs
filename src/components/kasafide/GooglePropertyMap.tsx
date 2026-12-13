@@ -72,6 +72,14 @@ declare global {
   }
 }
 
+function shortPriceLabel(price: number, periodLabel?: string): string {
+  if (price >= 1_000_000) {
+    const m = price / 1_000_000
+    return `₱${Number.isInteger(m) ? m.toFixed(0) : m.toFixed(2).replace(/0$/, '')}M`
+  }
+  return `${formatPeso(price)}${periodLabel || ''}`
+}
+
 export function GooglePropertyMap({
   listings = [],
   barangays = [],
@@ -79,6 +87,8 @@ export function GooglePropertyMap({
   onSelectBarangay,
   detailHrefPrefix = '/listings',
   heightClass = 'h-[430px] sm:h-[520px]',
+  activeListingId,
+  highlightedListingId,
 }: {
   listings?: ListingCardView[]
   barangays?: BarangayPinView[]
@@ -86,6 +96,10 @@ export function GooglePropertyMap({
   onSelectBarangay?: (slug: string) => void
   detailHrefPrefix?: string
   heightClass?: string
+  /** Listing whose price pill should appear active (clicked marker/card). */
+  activeListingId?: string | null
+  /** Listing currently hovered in a neighbouring list; highlights its pill. */
+  highlightedListingId?: string | null
 }) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ''
   const mapContainerRef = useRef<HTMLDivElement>(null)
@@ -139,6 +153,13 @@ export function GooglePropertyMap({
       })
   }, [listings, barangays])
 
+  // If filters change, don't keep pointing at a listing that is no longer shown.
+  useEffect(() => {
+    if (activeListing && listings.length > 0 && !listings.some((l) => String(l.id) === String(activeListing.id))) {
+      setActiveListing(listings[0] ?? null)
+    }
+  }, [listings, activeListing])
+
   useEffect(() => {
     if (!apiKey) return
     if (window.google?.maps) {
@@ -181,43 +202,110 @@ export function GooglePropertyMap({
     mapInstanceRef.current = map
 
     const infoWindow = new gmaps.InfoWindow({})
+
+    const handlePinClick = (pin: (typeof pins)[number], marker: unknown) => {
+      if (pin.listing) {
+        setActiveListing(pin.listing)
+      } else if (onSelectBarangay) {
+        onSelectBarangay(pin.barangaySlug)
+      }
+      infoWindow.close()
+      const content = document.createElement('div')
+      content.style.color = '#231838'
+      content.style.fontFamily = 'Plus Jakarta Sans, sans-serif'
+      content.style.padding = '4px 2px'
+      const h = document.createElement('div')
+      h.style.fontWeight = '800'
+      h.style.fontSize = '13px'
+      h.textContent = pin.title
+      const sub = document.createElement('div')
+      sub.style.fontSize = '12px'
+      sub.style.color = '#4E3188'
+      sub.style.fontWeight = '700'
+      sub.textContent = pin.subtitle
+      content.appendChild(h)
+      content.appendChild(sub)
+      infoWindow.open(map, marker as never)
+    }
+
     const markers = pins.map((pin) => {
       const marker = new gmaps.Marker({
         position: { lat: pin.lat, lng: pin.lng },
         map,
         title: pin.title,
       })
-      marker.addListener('click', () => {
-        if (pin.listing) {
-          setActiveListing(pin.listing)
-        } else if (onSelectBarangay) {
-          onSelectBarangay(pin.barangaySlug)
-        }
-        infoWindow.close()
-        const content = document.createElement('div')
-        content.style.color = '#2B1B3D'
-        content.style.fontFamily = 'Plus Jakarta Sans, sans-serif'
-        content.style.padding = '4px 2px'
-        const h = document.createElement('div')
-        h.style.fontWeight = '800'
-        h.style.fontSize = '13px'
-        h.textContent = pin.title
-        const sub = document.createElement('div')
-        sub.style.fontSize = '12px'
-        sub.style.color = '#5B3A8E'
-        sub.style.fontWeight = '700'
-        sub.textContent = pin.subtitle
-        content.appendChild(h)
-        content.appendChild(sub)
-        infoWindow.open(map, marker)
-      })
+      marker.addListener('click', () => handlePinClick(pin, marker))
       return marker
     })
+    const markerByPinId = new Map(pins.map((pin, i) => [String(pin.id), markers[i]]))
+
+    // Price-pill overlays (like the prototype: white pill, active one filled).
+    const overlays: Array<{ setMap: (m: unknown) => void }> = []
+    const OverlayBase = (gmaps as unknown as { OverlayView?: unknown }).OverlayView as
+      | (new () => {
+          setMap: (m: unknown) => void
+          getPanes: () => { overlayMouseTarget: HTMLElement }
+          getProjection: () => {
+            fromLatLngToDivPixel: (pos: { lat: number; lng: number }) => { x: number; y: number } | null
+          } | null
+        })
+      | undefined
+    if (OverlayBase) {
+      class PricePinOverlay extends OverlayBase {
+        pin: (typeof pins)[number]
+        div: HTMLButtonElement | null = null
+        constructor(pin: (typeof pins)[number]) {
+          super()
+          this.pin = pin
+          const btn = document.createElement('button')
+          btn.type = 'button'
+          btn.className = 'kf-map-price-pin'
+          btn.dataset.kfPin = String(pin.id)
+          btn.textContent = pin.listing
+            ? shortPriceLabel(pin.listing.price, pin.listing.periodLabel)
+            : pin.subtitle
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation()
+            handlePinClick(pin, markerByPinId.get(String(pin.id)))
+          })
+          this.div = btn
+        }
+        onAdd() {
+          if (this.div) this.getPanes().overlayMouseTarget.appendChild(this.div)
+        }
+        draw() {
+          const pos = this.getProjection()?.fromLatLngToDivPixel({ lat: this.pin.lat, lng: this.pin.lng })
+          if (pos && this.div) {
+            this.div.style.left = `${pos.x}px`
+            this.div.style.top = `${pos.y}px`
+          }
+        }
+        onRemove() {
+          this.div?.remove()
+          this.div = null
+        }
+      }
+      for (const pin of pins) {
+        if (!pin.listing) continue
+        const overlay = new PricePinOverlay(pin)
+        overlay.setMap(map)
+        overlays.push(overlay)
+      }
+    }
 
     return () => {
       markers.forEach((m) => m.setMap(null))
+      overlays.forEach((o) => o.setMap(null))
     }
   }, [sdkReady, pins, selectedBarangay, onSelectBarangay])
+
+  // Highlight the price pill for the clicked/hovered listing.
+  useEffect(() => {
+    const activeId = highlightedListingId ?? activeListingId ?? (activeListing ? String(activeListing.id) : null)
+    mapContainerRef.current
+      ?.querySelectorAll<HTMLElement>('[data-kf-pin]')
+      .forEach((el) => el.classList.toggle('is-active', el.dataset.kfPin === String(activeId)))
+  }, [highlightedListingId, activeListingId, activeListing, pins])
 
   const focusQuery = selectedBarangay
     ? `Barangay ${selectedBarangay.replace(/-/g, ' ')}, Sta. Maria, Bulacan, Philippines`

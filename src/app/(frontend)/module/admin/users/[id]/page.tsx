@@ -146,8 +146,8 @@ export default async function AdminUserDetailPage({ params }: { params: Promise<
           <div
             className={`w-16 h-16 shrink-0 rounded-full font-black text-xl flex items-center justify-center ${
               target.role === 'buyer'
-                ? 'bg-[#FF8A65] text-[#2B1B3D]'
-                : 'bg-[#5B3A8E] text-[#FBF6F0]'
+                ? 'bg-[#FF8866] text-[#231838]'
+                : 'bg-[#4E3188] text-[#FAF6F0]'
             }`}
             aria-hidden="true"
           >

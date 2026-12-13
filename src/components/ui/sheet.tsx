@@ -28,8 +28,8 @@ SheetOverlay.displayName = DialogPrimitive.Overlay.displayName
 type SheetSide = 'top' | 'bottom' | 'left' | 'right'
 
 const SIDE_CLASSES: Record<SheetSide, string> = {
-  top: 'inset-x-0 top-0 border-b rounded-b-3xl max-h-[90vh]',
-  bottom: 'inset-x-0 bottom-0 border-t rounded-t-3xl max-h-[92vh]',
+  top: 'inset-x-0 top-0 border-b rounded-b-3xl max-h-[90dvh]',
+  bottom: 'inset-x-0 bottom-0 border-t rounded-t-3xl max-h-[92dvh]',
   left: 'inset-y-0 left-0 h-full w-[86vw] max-w-sm border-r rounded-r-3xl',
   right: 'inset-y-0 right-0 h-full w-full sm:max-w-xl border-l sm:rounded-l-3xl',
 }

@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { uploadFile } from '@/lib/upload-client'
 import { GoogleMapPinPicker } from '@/components/kasafide/GoogleMapPinPicker'
+import { PRICE_BOUNDS, validateListingPrice } from '@/lib/listing-price'
 
 const MAX_PHOTOS = 10
 
@@ -100,7 +101,7 @@ export function SellerPostFormClient({
   const checklist = [
     { label: 'Listing title (10+ chars)', done: title.trim().length >= 10 },
     { label: 'Property type & transaction', done: Boolean(propertyType && listingType) },
-    { label: 'Valid price (₱ PHP)', done: Number(price.replace(/,/g, '')) > 0 },
+    { label: `Valid price (₱ PHP) — ${PRICE_BOUNDS[listingType].label}`, done: !validateListingPrice(price, listingType) },
     { label: 'Barangay & street address', done: Boolean(barangayId && address.trim().length > 0) },
     { label: 'Floor or lot area', done: Number(floorAreaSqm) > 0 || Number(lotAreaSqm) > 0 },
     { label: 'At least 1 photo attached', done: photos.length >= 1 },
@@ -116,8 +117,9 @@ export function SellerPostFormClient({
         e.preventDefault()
         const cleanPriceStr = price.replace(/,/g, '').trim()
         const numPrice = Number(cleanPriceStr)
-        if (!cleanPriceStr || Number.isNaN(numPrice) || numPrice <= 0) {
-          setFeedback('Price must be a positive number.')
+        const priceErr = validateListingPrice(numPrice, listingType)
+        if (!cleanPriceStr || priceErr) {
+          setFeedback(priceErr ?? 'Price must be a positive number.')
           return
         }
         if (!barangayId) {

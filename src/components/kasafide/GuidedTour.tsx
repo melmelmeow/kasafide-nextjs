@@ -381,7 +381,7 @@ export function GuidedTour({ user }: { user: PortalUserSummary }) {
           className="kf-tour-hole absolute rounded-2xl transition-all duration-300 ease-out"
           style={{ ...hole, boxShadow: '0 0 0 9999px rgba(20, 10, 30, 0.68)' }}
         >
-          <span className="absolute inset-0 rounded-2xl ring-2 ring-[#FF8A65] animate-pulse" />
+          <span className="absolute inset-0 rounded-2xl ring-2 ring-[#FF8866] animate-pulse" />
         </div>
       ) : (
         <div className="absolute inset-0 bg-[rgba(20,10,30,0.68)]" />
@@ -403,7 +403,7 @@ export function GuidedTour({ user }: { user: PortalUserSummary }) {
           <span className="absolute -bottom-2 left-1/2 -ml-2 w-4 h-4 rotate-45 bg-[var(--surface)] border-r border-b border-[var(--border)]" />
         )}
         <div className="flex items-center justify-between mb-1.5">
-          <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#FF8A65]">
+          <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#FF8866]">
             {i + 1} / {steps.length}
           </span>
           <button

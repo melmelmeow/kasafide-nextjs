@@ -5,8 +5,8 @@ import { usePathname } from 'next/navigation'
 import { THEME_EVENT, THEME_KEY } from '@/lib/theme-script'
 
 /**
- * Every page follows the device's light/dark setting, live, unless a Light/Dark choice was saved
- * in Account Settings → Appearance (there is no theme button in any header).
+ * A Light/Dark choice saved by the header toggle or by Profile & Settings → Appearance
+ * wins everywhere. With no saved choice, pages follow the device's light/dark setting, live.
  *
  * THEME_INIT_SCRIPT (lib/theme-script.ts) does the same before first paint; this keeps it right
  * after client-side navigation, when the device switches, and when the setting changes.
@@ -20,9 +20,12 @@ function savedTheme(): 'light' | 'dark' | null {
   }
 }
 
+function systemTheme(): 'light' | 'dark' {
+  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+}
+
 if (typeof document !== 'undefined') {
-  const initialTheme =
-    savedTheme() ?? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+  const initialTheme = savedTheme() ?? systemTheme()
   document.documentElement.setAttribute('data-theme', initialTheme)
 }
 
@@ -60,7 +63,7 @@ export function SystemTheme() {
 
     const media = window.matchMedia('(prefers-color-scheme: light)')
     const apply = () => {
-      const theme = savedTheme() ?? (media.matches ? 'light' : 'dark')
+      const theme = savedTheme() ?? systemTheme()
       document.documentElement.setAttribute('data-theme', theme)
     }
     apply()

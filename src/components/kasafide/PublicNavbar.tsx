@@ -272,7 +272,7 @@ function rolePortalHref(role?: string): string {
 }
 
 function ThemeToggle() {
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark')
+  const [theme, setTheme] = useState<'light' | 'dark'>('light')
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
@@ -424,7 +424,7 @@ export function PublicNavbar({ activePage = 'home' }: { activePage?: string }) {
                     variant="primary"
                     className={`${compact ? 'px-4 py-1.5 text-[12.5px]' : 'px-5 py-2 text-[13px]'} !rounded-full font-bold transition-all duration-300`}
                   >
-                    Sign In
+                    Login
                   </GlassButton>
                 </Link>
                 <div
@@ -480,7 +480,7 @@ export function PublicNavbar({ activePage = 'home' }: { activePage?: string }) {
 
         {/* Mobile Dropdown Sheet */}
         {mobileMenuOpen && (
-          <div className="lg:hidden mt-2 rounded-3xl kf-glass-pill p-4 shadow-2xl">
+          <div className="lg:hidden mt-2 rounded-3xl border border-[var(--glass-border)] bg-[var(--surface)] p-4 shadow-2xl">
             <div className="flex flex-col gap-2 mb-3">
               {LINKS.map((item) => {
                 const isActive = item.key === (activePage === 'home' ? 'top' : activePage)

@@ -109,7 +109,7 @@ export function AdminListingsClient({ listings }: { listings: ListingCardView[] 
                   {l.sellerName}
                 </td>
                 <td data-label="Barangay / Price" className="py-3.5 px-5 text-xs font-bold">
-                  {l.barangayName} &middot; {l.priceFormatted}
+                  {l.barangayName} &middot; {l.priceFormatted}{l.periodLabel}
                 </td>
                 <td data-label="Doc" className="py-3.5 px-5 uppercase text-xs font-bold">
                   {l.ownershipDocType}
@@ -190,7 +190,7 @@ export function AdminListingsClient({ listings }: { listings: ListingCardView[] 
           ocrFields={[
             { label: 'Ownership Doc', value: reviewListing.ownershipDocType.toUpperCase() },
             { label: 'Barangay', value: reviewListing.barangayName },
-            { label: 'Price', value: reviewListing.priceFormatted },
+            { label: 'Price', value: `${reviewListing.priceFormatted}${reviewListing.periodLabel}` },
             { label: 'Title Verified', value: reviewListing.titleVerified ? 'Yes' : 'Pending' },
           ]}
           busy={isPending}

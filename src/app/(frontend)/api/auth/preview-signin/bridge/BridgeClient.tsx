@@ -29,15 +29,15 @@ export default function BridgeClient({ bootstrapCsrf }: { bootstrapCsrf: string 
   }, [bootstrapCsrf])
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-[#1E1230] text-[#FBF6F0]">
-      <div className="max-w-sm w-full rounded-2xl border border-white/10 bg-[#2B1B3D] p-7 text-center shadow-xl">
-        <div className="mx-auto mb-4 h-10 w-10 rounded-full bg-[#FF8A65]/20 flex items-center justify-center text-[#FF8A65] font-extrabold">
+    <div className="min-h-screen flex items-center justify-center p-6 bg-[#140E21] text-[#FAF6F0]">
+      <div className="max-w-sm w-full rounded-2xl border border-white/10 bg-[#231838] p-7 text-center shadow-xl">
+        <div className="mx-auto mb-4 h-10 w-10 rounded-full bg-[#FF8866]/20 flex items-center justify-center text-[#FF8866] font-extrabold">
           K
         </div>
         <h1 className="text-lg font-extrabold mb-2">
           {errorMessage ? 'Google Sign-In Notice' : 'Connecting to Google…'}
         </h1>
-        <p className="text-sm text-[#DDD0EA]">
+        <p className="text-sm text-[#E7DEF2]">
           {errorMessage || 'Preparing secure Kasafide preview authentication.'}
         </p>
       </div>

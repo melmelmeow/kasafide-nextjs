@@ -78,7 +78,7 @@ export function ProfileCard({
     <div className="space-y-5 w-full">
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center gap-5">
         <div className="relative w-24 h-24 shrink-0">
-          <div className="w-24 h-24 rounded-full overflow-hidden bg-[#5B3A8E] text-[#FBF6F0] font-black text-3xl flex items-center justify-center border-4 border-[var(--primary)]/40">
+          <div className="w-24 h-24 rounded-full overflow-hidden bg-[#4E3188] text-[#FAF6F0] font-black text-3xl flex items-center justify-center border-4 border-[var(--primary)]/40">
             {photo ? (
               // eslint-disable-next-line @next/next/no-img-element -- external avatar URL
               <img src={photo} alt={user.fullName} className="w-full h-full object-cover" />

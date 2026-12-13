@@ -87,7 +87,7 @@ export default async function BuyerProfilePage({ params }: { params: Promise<{ i
 
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7 mb-6 flex flex-col sm:flex-row sm:items-center gap-5">
         <div
-          className="w-20 h-20 shrink-0 rounded-full bg-[#FF8A65] text-[#2B1B3D] font-black text-2xl flex items-center justify-center"
+          className="w-20 h-20 shrink-0 rounded-full bg-[#FF8866] text-[#231838] font-black text-2xl flex items-center justify-center"
           aria-hidden="true"
         >
           {initials}

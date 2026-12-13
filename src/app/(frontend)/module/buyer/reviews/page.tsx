@@ -39,11 +39,11 @@ export default async function BuyerReviewsPage() {
   const optionMap = new Map<string, ReviewableListingOption>()
 
   for (const l of listingsRes.docs as Listing[]) {
-    const owner = typeof l.owner === 'object' && l.owner ? (l.owner as User) : null
+    const owner = typeof l.seller === 'object' && l.seller ? (l.seller as User) : null
     const sellerId = owner
       ? String(owner.id)
-      : typeof l.owner === 'string' || typeof l.owner === 'number'
-        ? String(l.owner)
+      : typeof l.seller === 'string' || typeof l.seller === 'number'
+        ? String(l.seller)
         : ''
     if (sellerId) {
       optionMap.set(String(l.id), {

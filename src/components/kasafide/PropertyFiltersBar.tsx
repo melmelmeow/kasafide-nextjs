@@ -340,7 +340,7 @@ export function PropertyFiltersBar({
 
       {/* Full-Height Mobile Filter Sheet */}
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="bottom" className="h-[90vh] max-h-[90vh] p-0 overflow-hidden">
+        <SheetContent side="bottom" className="h-[90dvh] max-h-[90dvh] p-0 overflow-hidden">
           <SheetHeader>
             <SheetTitle>Filter Properties</SheetTitle>
           </SheetHeader>

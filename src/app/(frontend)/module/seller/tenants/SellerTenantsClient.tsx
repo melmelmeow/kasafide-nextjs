@@ -357,7 +357,7 @@ export function SellerTenantsClient({ items }: { items: TenantLedgerItem[] }) {
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-11 h-11 rounded-2xl bg-[#5B3A8E] text-[#FBF6F0] font-black text-sm flex items-center justify-center shrink-0">
+                      <div className="w-11 h-11 rounded-2xl bg-[#4E3188] text-[#FAF6F0] font-black text-sm flex items-center justify-center shrink-0">
                         {initials || 'TN'}
                       </div>
                       <div className="min-w-0">

@@ -190,7 +190,7 @@ export function ChatComposerBar({
             ref={fileRef}
             type="file"
             multiple
-            accept="image/*,.pdf"
+            accept="image/*"
             className="hidden"
             onChange={(e) => {
               handleFiles(e.target.files)

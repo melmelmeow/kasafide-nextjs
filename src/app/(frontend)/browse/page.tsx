@@ -34,7 +34,7 @@ export default async function BrowsePage() {
             </p>
           </div>
           <Link href="/module/seller/post">
-            <GlassButton variant="primary" className="px-4 py-2.5 rounded-xl text-xs font-extrabold dark:!bg-[#4A2C6B] dark:hover:!bg-[#5B3782] dark:!text-white dark:!border dark:!border-[#A589CC]/40 dark:!shadow-[0_8px_24px_rgba(74,44,107,0.45)]">
+            <GlassButton variant="primary" className="px-4 py-2.5 rounded-xl text-xs font-extrabold dark:!bg-[#2B2145] dark:hover:!bg-[#4E3188] dark:!text-white dark:!border dark:!border-[#8B6AD1]/40 dark:!shadow-[0_8px_24px_rgba(74,44,107,0.45)]">
               + List Your Property
             </GlassButton>
           </Link>

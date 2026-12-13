@@ -163,7 +163,7 @@ export function SignInClient() {
 
         <h1 className="text-2xl font-black text-center text-[var(--text)] mb-1"><DynamicWeightText text="Welcome Back" minWeight={450} maxWeight={900} sigma={80} /></h1>
         <p className="text-xs sm:text-sm text-center text-[var(--text-muted)] mb-4">
-          Sign in to continue to Kasafide
+          Login to continue to Kasafide
         </p>
 
         {error && (
@@ -262,7 +262,7 @@ export function SignInClient() {
             disabled={busy}
             className="w-full py-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-extrabold text-sm transition cursor-pointer disabled:opacity-60"
           >
-            {busy ? 'Signing in…' : 'Sign in'}
+            {busy ? 'Logging in…' : 'Login'}
           </GlassButton>
         </form>
         )}

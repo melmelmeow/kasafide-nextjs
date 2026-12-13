@@ -18,12 +18,12 @@
   color: var(--text);
 }
 .kf-policy section { scroll-margin-top: 96px; }
-.kf-policy .policy-main { background: var(--bg); min-height: 100vh; padding: 112px 32px 80px; }
+.kf-policy .policy-main { background: var(--bg); min-height: 100dvh; padding: 112px 32px 80px; }
 .kf-policy .policy-layout { max-width: 1080px; margin: 0 auto;
   display: grid; grid-template-columns: 228px 1fr;
   gap: 52px; align-items: start; }
 .kf-policy .policy-toc-sidebar { position: sticky; top: 80px;
-  max-height: calc(100vh - 100px);
+  max-height: calc(100dvh - 100px);
   overflow-y: auto;
   scrollbar-width: none; }
 .kf-policy .policy-toc-sidebar::-webkit-scrollbar { display: none; }

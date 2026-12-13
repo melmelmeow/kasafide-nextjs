@@ -70,7 +70,36 @@ export async function issueEmailOtp(userId: string | number, email: string, sess
     to: email,
     subject: 'Your Kasafide sign-in code',
     text: `Your Kasafide sign-in code is ${code}. It expires in 10 minutes. If you didn't just sign in, ignore this email — nobody can get in without your password too.`,
-    html: `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#2B1B3D;line-height:1.5"><h2 style="margin:0 0 12px">Your Kasafide sign-in code</h2><p>Enter this code to finish signing in. It expires in 10 minutes.</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p style="font-size:13px;color:#6b5b7b">If you didn't just sign in, ignore this email — nobody can get in without your password too.</p></body></html>`,
+    html: (() => {
+      const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
+      const logoUrl = `${siteUrl}/assets/img/kasafide-logo-email.png`
+      return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:24px;background:#ECE4F4;font-family:Arial,Helvetica,sans-serif;color:#2B1B3D">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ECE4F4;padding:8px 0 24px">
+<tr><td align="center">
+<table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;background:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #DFD3EE">
+<tr><td style="padding:22px 24px 6px;text-align:center"><img src="${logoUrl}" width="150" height="auto" alt="Kasafide" style="display:block;margin:0 auto;height:auto;max-width:150px"></td></tr>
+<tr><td style="padding:14px 28px 0">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-radius:16px;background:linear-gradient(135deg,#5B3A8E,#7B5CC9);color:#FBF6F0">
+<tr><td align="center" style="padding:28px 20px 30px;font-size:15px;line-height:1.6">
+<div style="margin:0 auto 10px;width:74px;height:74px;border-radius:50%;background:#ffffff;text-align:center;line-height:74px;font-size:30px">&#128049;</div>
+<div style="font-size:12px;font-weight:700;letter-spacing:2px;color:#FFB59D;text-transform:uppercase">Kasafide verification</div>
+</td></tr>
+</table>
+</td></tr>
+<tr><td style="padding:26px 32px 6px;text-align:center">
+<h1 style="margin:0;font-size:26px;line-height:1.25;color:#2B1B3D">Verify your<br>email address</h1>
+<p style="margin:14px 0 0;font-size:14px;line-height:1.65;color:#5F4F78">You&rsquo;re so close to starting your Kasafide journey. To finish signing in, enter the 6-digit verification code below. This code will be valid for the next 10 minutes.</p>
+</td></tr>
+<tr><td style="padding:20px 32px 8px;text-align:center">
+<div style="display:inline-block;background:#F7F2FB;border:1px solid #CDBFE0;border-radius:14px;padding:16px 30px;font-size:30px;font-weight:800;letter-spacing:10px;color:#2B1B3D">${code}</div>
+</td></tr>
+<tr><td style="padding:6px 32px 30px;text-align:center;font-size:12.5px;line-height:1.6;color:#8A7AA0">If you didn&rsquo;t just sign in, ignore this email &mdash; nobody can get in without your password too.</td></tr>
+</table>
+<p style="margin:16px 0 0;font-size:11.5px;color:#8A7AA0;text-align:center">Kasafide &middot; Verified homes in Sta. Maria, Bulacan</p>
+</td></tr>
+</table>
+</body></html>`
+    })(),
   })
 
   if (process.env.NODE_ENV !== 'production') {

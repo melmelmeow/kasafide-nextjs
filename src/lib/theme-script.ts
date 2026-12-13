@@ -1,7 +1,8 @@
 /**
- * Runs in <head> before first paint (see layout.tsx). Every page follows the device's light/dark
- * setting unless the person picked Light or Dark in Account Settings → Appearance (ThemeSetting).
- * SystemTheme.tsx keeps this in step after navigation, device changes and a new choice.
+ * Runs in <head> before first paint (see layout.tsx). A Light/Dark choice saved by the
+ * header toggle or by ThemeSetting wins everywhere; with no saved choice, pages follow
+ * the device's light/dark setting. SystemTheme.tsx keeps this in step after navigation,
+ * device changes and a new choice.
  *
  * The key is new on purpose: the old header button saved 'kf_theme', and ignoring it puts
  * everyone back on System default.

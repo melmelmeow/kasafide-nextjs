@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CalendarDays, CreditCard, Headset, House, QrCode, Reply, RotateCcw, Send, Sparkles, Trash2, X } from 'lucide-react'
+import { CalendarDays, CreditCard, Headset, House, QrCode, Reply, RotateCcw, Send, Trash2, X } from 'lucide-react'
 import {
   deleteMessageAction,
   processRefundInThreadAction,
@@ -13,6 +13,7 @@ import {
   submitRefundDisputeInThreadAction,
 } from '@/app/actions/kasafide'
 import { ChatComposerBar, type ChatAttachmentItem } from './ChatComposer'
+import { answerFor, QUICK_PROMPTS } from './MeowrieAssistant'
 import {
   contactSupportAction,
   payRequestQrAction,
@@ -20,7 +21,7 @@ import {
   requestPaymentAction,
 } from '@/app/actions/portal'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { askMeowrieAction } from '@/app/actions/meowrie'
+import { signAttachmentAction } from '@/app/actions/attachments'
 import { uploadFile } from '@/lib/upload-client'
 import { withToast } from '@/lib/toast'
 
@@ -63,12 +64,6 @@ export type ThreadView = {
 const SUPPORT_ID = 'support'
 const MEOWRIE_ID = 'meowrie'
 
-const MEOWRIE_QUICK_PROMPTS = [
-  'How do I get Verified as a Seller?',
-  'How do QR Ph, GCash, and Maya payments work?',
-  'Which barangays are covered?',
-  'How do I request a payment from a buyer?',
-]
 
 type MeowrieChatLine = {
   id: string
@@ -83,6 +78,48 @@ const TYPE_LABEL: Record<PaymentType, string> = {
   purchase: 'Property Purchase',
 }
 const peso = (n: number) => `\u20B1${n.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+
+/** Renders chat body minus the raw "Attachments:" path block, with clickable signed attachment links. */
+function MessageTextWithAttachments({ body }: { body: string }) {
+  const [busy, setBusy] = useState<string | null>(null)
+  const idx = body.search(/📎 Attachments:|\?\? Attachments:|Attachments:\s*\n/)
+  const text = idx >= 0 ? body.slice(0, idx).trimEnd() : body
+  const tail = idx >= 0 ? body.slice(idx) : ''
+  const atts = tail
+    .split('\n')
+    .map((l) => l.trim())
+    .map((l) => {
+      const sep = l.lastIndexOf(': ')
+      if (sep < 0 || !l.includes('payment-proofs/')) return null
+      return { name: l.slice(0, sep).replace(/^📎\s*/, '').trim() || 'Attachment', path: l.slice(sep + 2).trim() }
+    })
+    .filter(Boolean) as Array<{ name: string; path: string }>
+  if (atts.length === 0) return <>{body}</>
+  return (
+    <>
+      {text ? <span className="whitespace-pre-wrap">{text}</span> : null}
+      <span className="mt-2 flex flex-wrap gap-1.5">
+        {atts.map((a) => (
+          <button
+            key={a.path}
+            type="button"
+            disabled={busy === a.path}
+            onClick={async () => {
+              setBusy(a.path)
+              const r = await signAttachmentAction(a.path)
+              setBusy(null)
+              if (r.ok && r.url) window.open(r.url, '_blank', 'noopener')
+              else void withToast(Promise.resolve({ ok: false, error: r.error ?? 'Could not open attachment.' }))
+            }}
+            className="inline-flex items-center gap-1 rounded-lg bg-black/15 px-2 py-1 text-[11px] font-bold underline underline-offset-2 cursor-pointer disabled:opacity-50"
+          >
+             {busy === a.path ? 'Opening\u2026' : a.name}
+          </button>
+        ))}
+      </span>
+    </>
+  )
+}
 
 function statusChip(status: string | undefined, fromMe: boolean) {
   switch (status) {
@@ -114,7 +151,7 @@ export function MessengerWorkspace({
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
-  // Members see Meowrie (which handles both Gemini AI and live Admin escalation) + direct user threads.
+  // Members see the Meowrie support thread (canned answers + live-admin handoff) + direct user threads.
   // Never show a duplicate "Kasafide Support · Live Agent" entry in the member sidebar.
   const supportThread = mode === 'member' ? threads.find((t) => t.partnerId === SUPPORT_ID) : undefined
   const memberVisibleThreads = mode === 'member' ? threads.filter((t) => t.partnerId !== SUPPORT_ID) : threads
@@ -146,19 +183,13 @@ export function MessengerWorkspace({
 
   const [payingId, setPayingId] = useState<string | null>(null)
   const [replyTo, setReplyTo] = useState<ThreadView['messages'][number] | null>(null)
-  const [meowrieLiveMode, setMeowrieLiveMode] = useState(
-    () => (supportThread?.messages.length ?? 0) > 0,
-  )
-  useEffect(() => {
-    if ((supportThread?.messages.length ?? 0) > 0) {
-      setMeowrieLiveMode(true)
-    }
-  }, [supportThread?.messages.length])
+  // Meowrie (canned answers) is the default; Live Support is a manual handoff the member can switch back from.
+  const [meowrieLiveMode, setMeowrieLiveMode] = useState(false)
   const [meowrieLines, setMeowrieLines] = useState<MeowrieChatLine[]>([
     {
       id: 'welcome',
       from: 'bot',
-      text: "Meow! Hi, I'm Meowrie · Kasafide's Gemini AI customer service for Sta. Maria, Bulacan. Ask me anything, or escalate to a live Admin/Super Admin anytime!",
+      text: "Meow! Hi, I'm Meowrie from Kasafide Support. I can help with verification, listings, payments, and messaging in Sta. Maria, Bulacan. And if I can't answer, I'll bring in our live support team right here.",
     },
   ])
   const [meowrieInput, setMeowrieInput] = useState('')
@@ -177,7 +208,7 @@ export function MessengerWorkspace({
     try {
       await withToast(
         contactSupportAction({
-          body: `[Escalated from Meowrie AI]\n${msg}`,
+          body: msg,
         }),
         { quiet: true },
       )
@@ -190,13 +221,21 @@ export function MessengerWorkspace({
   async function askMeowrie(rawQuestion: string) {
     const question = rawQuestion.trim()
     if (!question || meowrieLoading) return
+    setMeowrieInput('')
+    setMeowrieLines((prev) => [...prev, { id: `u-${Date.now()}`, from: 'me', text: question }])
 
+    // Already handed to a human: every message goes straight to Live Support.
     if (meowrieLiveMode) {
-      setMeowrieInput('')
       setMeowrieLoading(true)
       try {
         const res = await withToast(contactSupportAction({ body: question }), { quiet: true })
-        if (!res.ok) setMeowrieInput(question)
+        if (!res.ok) {
+          setMeowrieInput(question)
+          setMeowrieLines((prev) => [
+            ...prev,
+            { id: `b-${Date.now()}`, from: 'bot', text: 'Message failed to send. Please try again.' },
+          ])
+        }
         router.refresh()
       } finally {
         setMeowrieLoading(false)
@@ -204,43 +243,13 @@ export function MessengerWorkspace({
       return
     }
 
-    const userMsg: MeowrieChatLine = { id: `u-${Date.now()}`, from: 'me', text: question }
-    setMeowrieLines((prev) => [...prev, userMsg])
-    setMeowrieInput('')
-    setMeowrieLoading(true)
-    try {
-      // Server Action: logic runs server-side (with AI timeouts + instant rule
-      // fallback), so a slow/blocked Gemini/OpenAI call can no longer hang the chat.
-      const data = await askMeowrieAction({
-        message: question,
-        history: meowrieLines.map((l) => ({ from: l.from, text: l.text })),
-      })
-      const replyText =
-        typeof data.reply === 'string' && data.reply.trim()
-          ? data.reply.trim()
-          : "Meow! I'm not sure about that one yet. You can tap 'Talk to Live Admin' below so an Admin or Super Admin can chat with you right here."
-      setMeowrieLines((prev) => [
-        ...prev,
-        {
-          id: `b-${Date.now()}`,
-          from: 'bot',
-          text: replyText,
-          offerAgent: Boolean(data.needsHuman ?? replyText.toLowerCase().includes('live agent')),
-        },
-      ])
-    } catch {
-      setMeowrieLines((prev) => [
-        ...prev,
-        {
-          id: `b-${Date.now()}`,
-          from: 'bot',
-          text: "Meow! I couldn't reach the server right now. You can also talk to a live agent anytime.",
-          offerAgent: true,
-        },
-      ])
-    } finally {
-      setMeowrieLoading(false)
-    }
+    // Meowrie persona: instant canned answers (shared rules with the Help widget).
+    // Anything it can't answer offers the Live Support handoff to a real admin.
+    const ans = answerFor(question)
+    setMeowrieLines((prev) => [
+      ...prev,
+      { id: `b-${Date.now()}`, from: 'bot', text: ans.text, offerAgent: ans.offerAgent },
+    ])
   }
 
   // Subscribe to real-time updates (SSE + visible-tab fallback) so messages, Meowrie admin replies, and refunds appear live.
@@ -303,15 +312,20 @@ export function MessengerWorkspace({
 
     startTransition(async () => {
       const uploadedUrls: string[] = []
+      const failedNames: string[] = []
       for (const att of attachments) {
         const up = await uploadFile('payment-proof', att.file)
         if (up.ok) uploadedUrls.push(`${att.name}: ${up.path}`)
+        else failedNames.push(att.name)
+      }
+      if (failedNames.length > 0) {
+        void withToast(Promise.resolve({ ok: false, error: `Attachment failed to upload: ${failedNames.join(', ')} (images up to 5MB)` }))
       }
 
       const replyPrefix = currentReply
         ? `? Replying to "${(parseQrMessage(currentReply.body)?.text ?? currentReply.body).slice(0, 70)}${currentReply.body.length > 70 ? '…' : ''}"\n\n`
         : ''
-      const attachmentSuffix = uploadedUrls.length > 0 ? `\n\n?? Attachments:\n${uploadedUrls.join('\n')}` : ''
+      const attachmentSuffix = uploadedUrls.length > 0 ? `\n\n📎 Attachments:\n${uploadedUrls.join('\n')}` : ''
       const fullBody = `${replyPrefix}${rawDraft}${attachmentSuffix}`.trim()
 
       const call =
@@ -437,7 +451,7 @@ export function MessengerWorkspace({
   const payingMessage = activeThread?.messages.find((m) => m.id === payingId) || null
 
   return (
-    <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden h-[calc(100vh-180px)] min-h-[480px] grid grid-cols-1 md:grid-cols-12 relative">
+    <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden h-[calc(100dvh-180px)] min-h-[480px] grid grid-cols-1 md:grid-cols-12 relative">
       {/* Conversation list */}
       <div
         className={`md:col-span-4 border-r border-[var(--border)] flex flex-col h-full min-h-0 ${
@@ -478,10 +492,10 @@ export function MessengerWorkspace({
                 <div
                   className={`w-11 h-11 rounded-full font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden ${
                     meowrie
-                      ? 'bg-[#2B1B3D] text-[#FBF6F0] border border-[var(--primary)]/30'
+                      ? 'bg-[#231838] text-[#FAF6F0] border border-[var(--primary)]/30'
                       : support
-                        ? 'bg-[#FF8A65] text-[#2B1B3D]'
-                        : 'bg-[#5B3A8E] text-[#FBF6F0]'
+                        ? 'bg-[#FF8866] text-[#231838]'
+                        : 'bg-[#4E3188] text-[#FAF6F0]'
                   }`}
                 >
                   {meowrie ? (
@@ -530,16 +544,16 @@ export function MessengerWorkspace({
                 >
                   &larr; Back
                 </button>
-                <div className="w-9 h-9 rounded-full overflow-hidden bg-[#2B1B3D] border border-[var(--primary)]/30 shrink-0">
+                <div className="w-9 h-9 rounded-full overflow-hidden bg-[#231838] border border-[var(--primary)]/30 shrink-0">
                   <Image src="/assets/img/kasafide-chatbot-avatar.svg" alt="Meowrie" width={36} height={36} className="w-full h-full object-cover" />
                 </div>
                 <div className="min-w-0">
                   <div className="font-extrabold text-sm text-[var(--text)] truncate flex items-center gap-1.5">
                     <span>Meowrie</span>
-                    <Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 text-emerald-600 px-1.5 py-0.5 text-[9px] font-extrabold uppercase">Support</span>
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)] truncate">
-                    Instant answers on verification, listings, payments &amp; Sta. Maria barangays
+                    Kasafide Support · verification, listings & payments
                   </div>
                 </div>
               </div>
@@ -549,13 +563,21 @@ export function MessengerWorkspace({
                 onClick={() => {
                   if (meowrieLiveMode) {
                     setMeowrieLiveMode(false)
+                    setMeowrieLines((prev) => [
+                      ...prev,
+                      {
+                        id: `b-${Date.now()}`,
+                        from: 'bot',
+                        text: "Meow! I'm back. Ask me anything about verification, listings, payments, or messaging — and if I can't answer, tap Chat now with Live Support again anytime.",
+                      },
+                    ])
                   } else {
                     void escalateToLiveAdmin()
                   }
                 }}
-                className="px-3 py-1.5 rounded-xl bg-[#FF8A65]/18 text-[#FF8A65] hover:bg-[#FF8A65]/28 text-xs font-extrabold cursor-pointer shrink-0 transition"
+                className="px-3 py-1.5 rounded-xl bg-[#FF8866]/18 text-[#FF8866] hover:bg-[#FF8866]/28 text-xs font-extrabold cursor-pointer shrink-0 transition"
               >
-                {meowrieLiveMode ? 'Switch to Meowrie AI' : 'Talk to Live Admin'}
+                {meowrieLiveMode ? 'Back to Meowrie' : 'Chat now with Live Support'}
               </button>
             </div>
 
@@ -566,7 +588,7 @@ export function MessengerWorkspace({
                   className={`flex items-end gap-2 ${line.from === 'me' ? 'justify-end' : 'justify-start'}`}
                 >
                   {line.from === 'bot' && (
-                    <div className="w-7 h-7 rounded-full overflow-hidden bg-[#2B1B3D] shrink-0 mb-0.5">
+                    <div className="w-7 h-7 rounded-full overflow-hidden bg-[#231838] shrink-0 mb-0.5">
                       <Image src="/assets/img/kasafide-chatbot-avatar.svg" alt="Meowrie" width={28} height={28} className="w-full h-full object-cover" />
                     </div>
                   )}
@@ -584,10 +606,10 @@ export function MessengerWorkspace({
                       <button
                         type="button"
                         onClick={() => void escalateToLiveAdmin()}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FF8A65] text-[#2B1B3D] text-xs font-extrabold cursor-pointer hover:brightness-105"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FF8866] text-[#231838] text-xs font-extrabold cursor-pointer hover:brightness-105"
                       >
                         <Headset className="w-3.5 h-3.5" />
-                        <span>Connect to Live Admin (here)</span>
+                        <span>Chat now with Live Support</span>
                       </button>
                     )}
                   </div>
@@ -632,28 +654,30 @@ export function MessengerWorkspace({
 
               {meowrieLoading && (
                 <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-                  <div className="w-7 h-7 rounded-full overflow-hidden bg-[#2B1B3D] shrink-0">
+                  <div className="w-7 h-7 rounded-full overflow-hidden bg-[#231838] shrink-0">
                     <Image src="/assets/img/kasafide-chatbot-avatar.svg" alt="Meowrie" width={28} height={28} className="w-full h-full object-cover" />
                   </div>
                   <div className="rounded-2xl px-3.5 py-2.5 bg-[var(--surface-soft)] font-semibold">
-                    Meowrie is typing…
+                    Sending to Live Support…
                   </div>
                 </div>
               )}
 
+              {!meowrieLiveMode && (
               <div className="pt-2 flex flex-wrap gap-1.5">
-                {MEOWRIE_QUICK_PROMPTS.map((q) => (
+                {QUICK_PROMPTS.map((p) => (
                   <button
-                    key={q}
+                    key={p.q}
                     type="button"
                     disabled={meowrieLoading}
-                    onClick={() => void askMeowrie(q)}
+                    onClick={() => void askMeowrie(p.q)}
                     className="px-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-soft)]/70 hover:border-[var(--primary)] text-[11px] font-bold text-[var(--text)] cursor-pointer transition disabled:opacity-50"
                   >
-                    {q}
+                    {p.q}
                   </button>
                 ))}
               </div>
+              )}
 
               <div ref={bottomRef} />
             </div>
@@ -674,8 +698,8 @@ export function MessengerWorkspace({
                 onChange={(e) => setMeowrieInput(e.target.value)}
                 placeholder={
                   meowrieLiveMode
-                    ? 'Message Kasafide Admin / Super Admin…'
-                    : 'Ask Meowrie anything about Kasafide…'
+                    ? 'Ask Meowrie…'
+                    : 'Ask Meowrie…'
                 }
                 disabled={meowrieLoading}
                 className="flex-1 px-4 py-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
@@ -683,7 +707,7 @@ export function MessengerWorkspace({
               <button
                 type="submit"
                 disabled={meowrieLoading || !meowrieInput.trim()}
-                aria-label="Send to Meowrie"
+                aria-label="Send to Live Support"
                 className="h-10 w-10 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center cursor-pointer disabled:opacity-45 shrink-0"
               >
                 <Send className="w-4 h-4" />
@@ -945,7 +969,7 @@ export function MessengerWorkspace({
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
               {activeThread.messages.length === 0 && isSupportThread && (
                 <div className="max-w-md mx-auto text-center text-sm text-[var(--text-muted)] py-10">
-                  Ask anything Meowrie couldn&apos;t answer. A Kasafide admin will reply in this chat, and you&apos;ll
+                  Messages here go to a Kasafide admin, who will reply in this chat. You&apos;ll
                   get a notification.
                 </div>
               )}
@@ -1007,7 +1031,7 @@ export function MessengerWorkspace({
                           )}
                           {(() => {
                             const qr = parseQrMessage(m.body)
-                            if (!qr) return m.body
+                            if (!qr) return <MessageTextWithAttachments body={m.body} />
                             return (
                               <>
                                 {qr.text}
@@ -1123,7 +1147,7 @@ function ChatQr({ code }: { code: string }) {
         href={code}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-2.5 block w-fit px-4 py-2 rounded-xl bg-[#FF8A65] text-[#2B1B3D] text-xs font-black"
+        className="mt-2.5 block w-fit px-4 py-2 rounded-xl bg-[#FF8866] text-[#231838] text-xs font-black"
       >
         Open GCash / Maya / Card checkout →
       </a>
@@ -1188,9 +1212,9 @@ function PaymentCard({
   const type = (m.requestedPaymentType || 'rent') as PaymentType
   const { cleanPeriod, qrString, refId } = parseQrPhFromPeriod(m.requestedPeriodLabel)
   return (
-    <div className={`max-w-[320px] w-full ${m.fromMe ? 'ml-auto' : ''}`}>
+    <div className={`max-w-[min(320px,85vw)] w-full ${m.fromMe ? 'ml-auto' : ''}`}>
       <div className="rounded-2xl overflow-hidden border border-[var(--border)] bg-[var(--surface)] shadow-sm">
-        <div className="px-4 py-3 bg-gradient-to-br from-[#5B3A8E] to-[#7B54B3] text-[#FBF6F0]">
+        <div className="px-4 py-3 bg-gradient-to-br from-[#4E3188] to-[#8B6AD1] text-[#FAF6F0]">
           <div className="text-[10.5px] font-black uppercase tracking-wider opacity-85"><CreditCard className="w-3.5 h-3.5 inline-block -mt-0.5 mr-1" />Payment Request</div>
           <div className="text-2xl font-black mt-0.5">{peso(Number(m.requestedAmount) || 0)}</div>
           <div className="text-xs opacity-90">
@@ -1229,7 +1253,7 @@ function PaymentCard({
               className="w-full rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg)] p-3 flex items-center gap-3 text-left cursor-pointer hover:border-[var(--primary)]"
             >
               <span className="w-14 h-14 shrink-0 rounded-lg bg-white p-1.5 grid place-items-center">
-                <QrCode className="w-full h-full text-[#2B1B3D]" />
+                <QrCode className="w-full h-full text-[#231838]" />
               </span>
               <span className="min-w-0">
                 <span className="block text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--primary)]">QR Ph</span>
@@ -1244,7 +1268,7 @@ function PaymentCard({
             <button
               type="button"
               onClick={onPay}
-              className="w-full py-2.5 rounded-xl bg-[#FF8A65] text-[#2B1B3D] font-black text-sm cursor-pointer hover:brightness-105"
+              className="w-full py-2.5 rounded-xl bg-[#FF8866] text-[#231838] font-black text-sm cursor-pointer hover:brightness-105"
             >
               Pay now
             </button>

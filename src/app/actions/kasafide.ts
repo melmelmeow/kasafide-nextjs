@@ -5,17 +5,19 @@ import { getPayloadClient } from '@/lib/payload'
 import { createPaymongoRefund } from '@/lib/paymongo'
 import { ownsPath, ownsPublicUrl } from '@/lib/storage'
 import { isVerifiedMember } from '@/lib/verified-member'
+import { validateListingPrice } from '@/lib/listing-price'
 
-function toRelId(value: string | number | null | undefined): string | number | undefined {
+// Payload IDs in this schema are numeric; normalize any string form to number at the boundary.
+function toRelId(value: string | number | null | undefined): number | undefined {
   if (value === null || value === undefined || value === '') return undefined
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
   const trimmed = String(value).trim()
   if (!trimmed) return undefined
   const num = Number(trimmed)
-  return Number.isInteger(num) && String(num) === trimmed ? num : trimmed
+  return Number.isInteger(num) ? num : undefined
 }
 
-function extractIdValue(item: unknown): string | number | undefined {
+function extractIdValue(item: unknown): number | undefined {
   if (item === null || item === undefined) return undefined
   if (typeof item === 'object' && 'id' in item) {
     return toRelId((item as { id: string | number }).id)
@@ -43,7 +45,7 @@ export async function toggleSavedListingAction(listingId: string | number): Prom
   const payload = await getPayloadClient()
   const currentIds = (user.savedListings ?? [])
     .map(extractIdValue)
-    .filter((id): id is string | number => id !== undefined)
+      .filter((id): id is number => id !== undefined)
 
   const exists = currentIds.some((id) => String(id) === String(targetId))
   const nextIds = exists
@@ -363,7 +365,7 @@ export async function requestRefundInThreadAction(input: {
     overrideAccess: false,
     data: {
       sender: user.id,
-      recipient: toRelId(input.recipientId) ?? input.recipientId,
+      recipient: toRelId(input.recipientId) as number,
       ...(input.listingId ? { listing: toRelId(input.listingId) } : {}),
       messageType: 'text',
       body: `🔄 Refund Requested: ${reason}`,
@@ -435,7 +437,7 @@ export async function processRefundInThreadAction(input: {
     overrideAccess: false,
     data: {
       sender: user.id,
-      recipient: toRelId(input.recipientId) ?? input.recipientId,
+      recipient: toRelId(input.recipientId) as number,
       ...(input.listingId ? { listing: toRelId(input.listingId) } : {}),
       messageType: 'text',
       body:
@@ -501,7 +503,7 @@ export async function submitRefundDisputeInThreadAction(input: {
     overrideAccess: false,
     data: {
       sender: user.id,
-      recipient: toRelId(input.recipientId) ?? input.recipientId,
+      recipient: toRelId(input.recipientId) as number,
       ...(input.listingId ? { listing: toRelId(input.listingId) } : {}),
       messageType: 'text',
       body: `🔄 Refund Requested${refSuffix}: ${reason}`,
@@ -600,7 +602,7 @@ export async function adminDecideRefundAction(input: {
 
   await Promise.all(
     [payerId, payeeId]
-      .filter((id): id is string | number => id !== undefined)
+    .filter((id): id is number => id !== undefined)
       .map((recipient) =>
         payload.create({
           collection: 'notifications',
@@ -705,7 +707,7 @@ export async function adminReleasePaymentAction(input: {
       payload.create({
         collection: 'notifications',
         overrideAccess: true,
-        data: { recipient: n.recipient, title: n.title, body: n.body, type: 'payment', link: n.link, unread: true },
+        data: { recipient: n.recipient as number, title: n.title, body: n.body, type: 'payment', link: n.link, unread: true },
       }),
     ),
   ).catch(() => null)
@@ -756,8 +758,9 @@ export async function createSellerListingAction(input: {
     }
   }
 
-  if (typeof input.price !== 'number' || isNaN(input.price) || input.price <= 0) {
-    return { ok: false, error: 'Price must be a positive number.' }
+  const priceError = validateListingPrice(input.price, input.listingType)
+  if (priceError) {
+    return { ok: false, error: priceError }
   }
 
   const barangayId = Number(input.barangayId)
@@ -890,14 +893,22 @@ export async function sellerUpdateListingDetailsAction(input: {
 
   const title = input.title.trim()
   if (!title) return { ok: false, error: 'Property title is required.' }
-  if (!Number.isFinite(input.price) || input.price <= 0) {
-    return { ok: false, error: 'Please enter a valid price.' }
-  }
 
   const totalUnits = Math.max(1, Math.floor(Number(input.totalUnits) || 1))
   const availableUnits = Math.min(totalUnits, Math.max(0, Math.floor(Number(input.availableUnits) || 0)))
 
   const payload = await getPayloadClient()
+  const existing = await payload.findByID({
+    collection: 'listings',
+    id: input.listingId,
+    user,
+    overrideAccess: false,
+    depth: 0,
+  })
+  const priceError = validateListingPrice(input.price, existing.listingType)
+  if (priceError) {
+    return { ok: false, error: priceError }
+  }
   await payload.update({
     collection: 'listings',
     id: input.listingId,

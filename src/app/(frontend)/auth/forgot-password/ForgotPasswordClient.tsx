@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { KasafideLogo } from '@/components/kasafide/KasafideLogo'
+import { AuthShell } from '@/components/auth/AuthShell'
 
 export function ForgotPasswordClient() {
   const [email, setEmail] = useState('')
@@ -31,9 +32,8 @@ export function ForgotPasswordClient() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-[var(--bg)]">
-      <div className="w-full max-w-md rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-8 shadow-xl">
-        <Link href="/" className="flex items-center justify-center gap-2 font-extrabold text-lg mb-6">
+    <AuthShell>
+        <Link href="/" className="flex items-center justify-center gap-2 font-extrabold text-lg text-[var(--text)] mb-5">
           <KasafideLogo size={28} />
           <span>Kasafide</span>
         </Link>
@@ -51,7 +51,7 @@ export function ForgotPasswordClient() {
               href="/auth/signin"
               className="inline-block mt-3 px-6 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-sm"
             >
-              Return to Sign In
+              Return to Login
             </Link>
           </div>
         ) : (
@@ -94,12 +94,11 @@ export function ForgotPasswordClient() {
             </button>
             <div className="text-center pt-1">
               <Link href="/auth/signin" className="text-xs font-bold text-[var(--primary)] hover:underline">
-                &larr; Back to Sign In
+                &larr; Back to Login
               </Link>
             </div>
           </form>
         )}
-      </div>
-    </div>
+    </AuthShell>
   )
 }
