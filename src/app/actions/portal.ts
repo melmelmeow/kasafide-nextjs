@@ -15,6 +15,7 @@ import { ownsPath } from '@/lib/storage'
 import { MOBILE_EWALLETS } from '@/lib/payout-options'
 import { createCheckoutSession, createQrPhPaymentIntent, createRedirectPaymentIntent } from '@/lib/paymongo'
 import { isVerifiedMember } from '@/lib/verified-member'
+import { ensureQrImage } from '@/lib/qr-image'
 import type { ActionResult } from './kasafide'
 
 const STAFF = ['admin', 'superadmin', 'super_duper_admin']
@@ -362,7 +363,7 @@ export async function payRequestQrAction(input: {
       status: 'pending_verification',
       requestMessage: msg.id,
       externalId: externalId || null,
-      notes: `Awaiting ${methodLabel} payment to Kasafide (PayMongo)`,
+      notes: `Awaiting ${methodLabel} payment to Kasafide`,
     },
   })
 
@@ -370,10 +371,10 @@ export async function payRequestQrAction(input: {
     ok: true,
     message:
       chosen === 'qrph'
-        ? 'Scan the QR Ph code to pay. Payment auto-confirms when PayMongo verifies it.'
-        : 'Continue to your wallet/checkout to pay. Payment auto-confirms when PayMongo verifies it.',
+        ? 'Scan the QR Ph code to pay. Payment auto-confirms once it\u2019s verified.'
+        : 'Continue to your wallet/checkout to pay. Payment auto-confirms once it\u2019s verified.',
     qrString,
-    qrImageUrl,
+    qrImageUrl: await ensureQrImage(qrImageUrl, qrString),
     checkoutUrl,
     redirectUrl,
     referenceId: referenceCode,

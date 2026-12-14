@@ -46,7 +46,7 @@ export async function POST(request: Request) {
           data: {
             status: 'confirmed',
             ...(paymongoPaymentId ? { externalId: paymongoPaymentId } : {}),
-            notes: `Paid via PayMongo webhook (${eventType}) at ${new Date().toISOString()}`,
+            notes: `Paid online, auto-confirmed at ${new Date().toISOString()}`,
           },
         })
 
@@ -87,16 +87,19 @@ export async function POST(request: Request) {
         limit: 1,
         depth: 0,
       })
-      if (existing.docs.length > 0) {
+      const current = existing.docs[0]
+      // PayMongo can resend events; only update once, and keep the admin's notes history.
+      if (current && current.status !== 'refunded') {
+        const line = `Refund completed at ${new Date().toISOString()}`
         await payload.update({
           collection: 'payments',
-          id: existing.docs[0].id,
+          id: current.id,
           overrideAccess: true,
           context: { paymongoWebhook: true },
           data: {
             status: 'refunded',
             ...(paymongoPaymentId ? { externalId: paymongoPaymentId } : {}),
-            notes: `Refunded via PayMongo webhook at ${new Date().toISOString()}`,
+            notes: current.notes ? `${current.notes}\n${line}` : line,
           },
         })
       }

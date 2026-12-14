@@ -75,6 +75,12 @@ export default async function AdminRefundsPage() {
         sellerId: payeeId,
         sellerName: payee?.fullName || payee?.email || 'Seller',
         sellerEmail: payee?.email || '',
+        releasedAt: p.releasedAt || null,
+        sellerNetAmount: Number(p.sellerNetAmount) || 0,
+        // Same rule as the refund action: only a completed PayMongo payment (pay_…) can be refunded there.
+        paymongoLinked:
+          (typeof p.externalId === 'string' && p.externalId.startsWith('pay_')) ||
+          (typeof p.notes === 'string' && /\[PM_PAY:[^\]]+\]/.test(p.notes)),
         messages: (chatRes.docs as Message[]).map((m) => ({
           id: String(m.id),
           senderRole: idOf(m.sender) === payerId ? 'buyer' : 'seller',

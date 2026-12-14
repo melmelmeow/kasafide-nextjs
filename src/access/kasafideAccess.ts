@@ -48,6 +48,17 @@ export const isAppStaffField: FieldAccess = ({ req }) => {
   return Boolean(user.role && STAFF_ROLES.has(user.role))
 }
 
+/** Field visible only to staff and to the seller who owns the listing (doc.seller). */
+export const isListingOwnerOrStaffField: FieldAccess = ({ req, doc }) => {
+  const user = getReqUser(req)
+  if (!user) return false
+  if (user.collection === 'admins') return true
+  if (user.role && STAFF_ROLES.has(user.role)) return true
+  const seller = (doc as { seller?: unknown } | undefined)?.seller
+  const sellerId = seller && typeof seller === 'object' ? (seller as { id?: unknown }).id : seller
+  return sellerId !== undefined && sellerId !== null && String(sellerId) === String(user.id)
+}
+
 export const isSelfOrStaffField: FieldAccess = ({ req, doc }) => {
   const user = getReqUser(req)
   if (!user) return false

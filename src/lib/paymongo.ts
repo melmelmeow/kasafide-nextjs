@@ -57,7 +57,7 @@ export async function createCheckoutSession(
 ): Promise<CheckoutSessionResponse> {
   const amountCentavos = Math.round(params.amount * 100)
   if (!Number.isFinite(amountCentavos) || amountCentavos < 100) {
-    throw new Error('PayMongo requires a minimum amount of ₱1.00.')
+    throw new Error('The minimum payment is ₱1.00.')
   }
 
   const res = await fetch(`${PAYMONGO_BASE_URL}/checkout_sessions`, {
@@ -102,7 +102,7 @@ export async function createCheckoutSession(
 
   const json = await res.json().catch(() => ({}))
   if (!res.ok) {
-    const detail = json?.errors?.[0]?.detail || `PayMongo checkout failed (${res.status})`
+    const detail = json?.errors?.[0]?.detail || `Checkout failed (${res.status})`
     throw new Error(detail)
   }
 
@@ -118,7 +118,7 @@ export async function createCheckoutSession(
 export async function createQrPhPaymentIntent(params: CreateQrPhParams): Promise<QrPhResponse> {
   const amountCentavos = Math.round(params.amount * 100)
   if (!Number.isFinite(amountCentavos) || amountCentavos < 100) {
-    throw new Error('PayMongo requires a minimum amount of ₱1.00.')
+    throw new Error('The minimum payment is ₱1.00.')
   }
 
   const intentRes = await fetch(`${PAYMONGO_BASE_URL}/payment_intents`, {
@@ -146,7 +146,7 @@ export async function createQrPhPaymentIntent(params: CreateQrPhParams): Promise
 
   const intentJson = await intentRes.json().catch(() => ({}))
   if (!intentRes.ok) {
-    const detail = intentJson?.errors?.[0]?.detail || `PayMongo QR Ph intent failed (${intentRes.status})`
+    const detail = intentJson?.errors?.[0]?.detail || `QR Ph payment failed (${intentRes.status})`
     throw new Error(detail)
   }
 
@@ -174,7 +174,7 @@ export async function createQrPhPaymentIntent(params: CreateQrPhParams): Promise
 
   const pmJson = await pmRes.json().catch(() => ({}))
   if (!pmRes.ok) {
-    const detail = pmJson?.errors?.[0]?.detail || `PayMongo QR Ph method failed (${pmRes.status})`
+    const detail = pmJson?.errors?.[0]?.detail || `QR Ph payment failed (${pmRes.status})`
     throw new Error(detail)
   }
 
@@ -198,7 +198,7 @@ export async function createQrPhPaymentIntent(params: CreateQrPhParams): Promise
 
   const attachJson = await attachRes.json().catch(() => ({}))
   if (!attachRes.ok) {
-    const detail = attachJson?.errors?.[0]?.detail || `PayMongo QR Ph attach failed (${attachRes.status})`
+    const detail = attachJson?.errors?.[0]?.detail || `QR Ph payment failed (${attachRes.status})`
     throw new Error(detail)
   }
 
@@ -237,7 +237,7 @@ export type RedirectPaymentResponse = {
 export async function createRedirectPaymentIntent(params: CreateRedirectParams): Promise<RedirectPaymentResponse> {
   const amountCentavos = Math.round(params.amount * 100)
   if (!Number.isFinite(amountCentavos) || amountCentavos < 100) {
-    throw new Error('PayMongo requires a minimum amount of ₱1.00.')
+    throw new Error('The minimum payment is ₱1.00.')
   }
   const label = params.method === 'gcash' ? 'GCash' : 'Maya'
 
@@ -263,7 +263,7 @@ export async function createRedirectPaymentIntent(params: CreateRedirectParams):
   })
   const intentJson = await intentRes.json().catch(() => ({}))
   if (!intentRes.ok) {
-    const detail = intentJson?.errors?.[0]?.detail || `PayMongo ${label} intent failed (${intentRes.status})`
+    const detail = intentJson?.errors?.[0]?.detail || `${label} payment failed (${intentRes.status})`
     throw new Error(detail)
   }
   const intentId = String(intentJson?.data?.id || '')
@@ -289,7 +289,7 @@ export async function createRedirectPaymentIntent(params: CreateRedirectParams):
   })
   const pmJson = await pmRes.json().catch(() => ({}))
   if (!pmRes.ok) {
-    const detail = pmJson?.errors?.[0]?.detail || `PayMongo ${label} method failed (${pmRes.status})`
+    const detail = pmJson?.errors?.[0]?.detail || `${label} payment failed (${pmRes.status})`
     throw new Error(detail)
   }
   const pmId = String(pmJson?.data?.id || '')
@@ -313,14 +313,14 @@ export async function createRedirectPaymentIntent(params: CreateRedirectParams):
   })
   const attachJson = await attachRes.json().catch(() => ({}))
   if (!attachRes.ok) {
-    const detail = attachJson?.errors?.[0]?.detail || `PayMongo ${label} attach failed (${attachRes.status})`
+    const detail = attachJson?.errors?.[0]?.detail || `${label} payment failed (${attachRes.status})`
     throw new Error(detail)
   }
 
   const attr = attachJson?.data?.attributes || {}
   const redirectUrl = attr?.next_action?.redirect?.url ? String(attr.next_action.redirect.url) : ''
   if (!redirectUrl) {
-    throw new Error(`PayMongo ${label} did not return a redirect URL.`)
+    throw new Error(`${label} payment could not be started. Please try again.`)
   }
   return {
     id: intentId,
@@ -358,7 +358,7 @@ export async function createPaymongoRefund(params: {
 
   const json = await res.json().catch(() => ({}))
   if (!res.ok) {
-    const detail = json?.errors?.[0]?.detail || `PayMongo refund failed (${res.status})`
+    const detail = json?.errors?.[0]?.detail || `Refund failed (${res.status})`
     throw new Error(detail)
   }
 

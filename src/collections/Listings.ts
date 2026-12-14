@@ -1,5 +1,11 @@
 ﻿import type { AccessResult, CollectionAfterChangeHook, CollectionConfig } from 'payload'
-import { getReqUser, hasStaffReq, isAppStaff, isAppStaffField } from '../access/kasafideAccess'
+import {
+  getReqUser,
+  hasStaffReq,
+  isAppStaff,
+  isAppStaffField,
+  isListingOwnerOrStaffField,
+} from '../access/kasafideAccess'
 import {
   revalidateListingAfterChange,
   revalidateListingAfterDelete,
@@ -285,7 +291,8 @@ export const Listings: CollectionConfig = {
         { label: 'Action Required', value: 'action_required' },
         { label: 'Verified', value: 'verified' },
       ],
-      access: { update: isAppStaffField },
+      // Internal review state; the public "Title Verified" badge uses `titleVerified` instead.
+      access: { read: isListingOwnerOrStaffField, update: isAppStaffField },
       admin: { position: 'sidebar' },
     },
     {
@@ -300,6 +307,8 @@ export const Listings: CollectionConfig = {
       // seller attached. Opened by admins through a short-lived signed link.
       name: 'ownershipDocPath',
       type: 'text',
+      // Storage path of the land title / deed: owner and staff only, never the public API.
+      access: { read: isListingOwnerOrStaffField },
       admin: { position: 'sidebar', readOnly: true },
     },
     {
@@ -312,7 +321,7 @@ export const Listings: CollectionConfig = {
     {
       name: 'rejectionReason',
       type: 'textarea',
-      access: { update: isAppStaffField },
+      access: { read: isListingOwnerOrStaffField, update: isAppStaffField },
     },
   ],
   timestamps: true,

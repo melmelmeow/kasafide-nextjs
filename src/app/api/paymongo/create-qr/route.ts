@@ -3,6 +3,7 @@ import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
 import { createCheckoutSession, createQrPhPaymentIntent } from '@/lib/paymongo'
 import { isVerifiedMember } from '@/lib/verified-member'
+import { ensureQrImage } from '@/lib/qr-image'
 
 export async function POST(request: Request) {
   try {
@@ -110,7 +111,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       referenceId: refId,
-      qrImageUrl,
+      qrImageUrl: await ensureQrImage(qrImageUrl, qrString || checkoutUrl),
       qrString: qrString || qrImageUrl || checkoutUrl || '',
       checkoutUrl,
       amount: Number(amount),

@@ -8,6 +8,19 @@ import { isVerifiedMember } from '@/lib/verified-member'
 import { validateListingPrice } from '@/lib/listing-price'
 
 // Payload IDs in this schema are numeric; normalize any string form to number at the boundary.
+const STAFF_ROLES = ['admin', 'superadmin', 'super_duper_admin']
+
+/**
+ * The PayMongo *payment* id (pay_…) needed to refund through PayMongo. The webhook stores it
+ * in `externalId` once the payment is paid; before that `externalId` holds an intent (pi_…) or
+ * checkout (cs_…) id, which PayMongo can't refund. Legacy rows may carry a [PM_PAY:…] tag.
+ */
+function getPaymongoPaymentId(payment: { externalId?: string | null; notes?: string | null }): string | null {
+  if (typeof payment.externalId === 'string' && payment.externalId.startsWith('pay_')) return payment.externalId
+  const tag = typeof payment.notes === 'string' ? payment.notes.match(/\[PM_PAY:([^\]]+)\]/) : null
+  return tag?.[1] ?? null
+}
+
 function toRelId(value: string | number | null | undefined): number | undefined {
   if (value === null || value === undefined || value === '') return undefined
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
@@ -299,7 +312,7 @@ export async function submitPaymentAction(input: {
 
   return {
     ok: true,
-    message: 'Payment recorded. Kasafide will verify it once PayMongo confirms receipt.',
+    message: 'Payment recorded. Kasafide will verify it once the payment is confirmed.',
   }
 }
 
@@ -384,6 +397,12 @@ export async function processRefundInThreadAction(input: {
 }): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
   if (!user) return { ok: false, error: 'Unauthorized' }
+  // Refund rulings belong to Kasafide Admins only (they read the chat transcript first).
+  // Checked before anything else: this action calls PayMongo, so a buyer must never be able to
+  // trigger their own refund by calling it directly.
+  if (!STAFF_ROLES.includes(user.role)) {
+    return { ok: false, error: 'Only Kasafide Admins can approve or decline refunds.' }
+  }
 
   const payload = await getPayloadClient()
   const payment = await payload
@@ -397,10 +416,12 @@ export async function processRefundInThreadAction(input: {
     .catch(() => null)
 
   if (!payment) return { ok: false, error: 'Payment record not found.' }
+  if (payment.status !== 'refund_requested') {
+    return { ok: false, error: 'This payment has no pending refund request.' }
+  }
 
   let refundNote = input.note?.trim() || ''
-  const pmMatch = typeof payment.notes === 'string' ? payment.notes.match(/\[PM_PAY:([^\]]+)\]/) : null
-  const paymongoPaymentId = pmMatch?.[1]
+  const paymongoPaymentId = getPaymongoPaymentId(payment)
   if (input.decision === 'refunded' && paymongoPaymentId) {
     try {
       const pmRefund = await createPaymongoRefund({
@@ -410,12 +431,12 @@ export async function processRefundInThreadAction(input: {
         notes: refundNote || 'Approved in Kasafide Messages',
       })
       refundNote = refundNote
-        ? `${refundNote} (PayMongo Refund ${pmRefund.id})`
-        : `PayMongo Refund ${pmRefund.id}`
+        ? `${refundNote} (Refund ${pmRefund.id})`
+        : `Refund ${pmRefund.id}`
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : 'PayMongo refund failed.',
+        error: err instanceof Error ? err.message : 'Refund failed. Please try again.',
       }
     }
   }
@@ -545,10 +566,12 @@ export async function adminDecideRefundAction(input: {
   paymentId: string
   decision: 'refunded' | 'confirmed'
   note?: string
+  /** Admin confirmed they know the seller was already paid out (refund comes from Kasafide's balance). */
+  acknowledgeReleased?: boolean
 }): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
   if (!user) return { ok: false, error: 'Unauthorized' }
-  const isStaff = ['admin', 'superadmin', 'super_duper_admin'].includes(user.role)
+  const isStaff = STAFF_ROLES.includes(user.role)
   if (!isStaff) return { ok: false, error: 'Admin access required.' }
 
   const payload = await getPayloadClient()
@@ -557,10 +580,32 @@ export async function adminDecideRefundAction(input: {
     .catch(() => null)
 
   if (!payment) return { ok: false, error: 'Payment not found.' }
+  // Prevents double refunds (e.g. two admins clicking at once, or a re-submitted form).
+  if (payment.status !== 'refund_requested') {
+    return { ok: false, error: 'This refund was already decided. Refresh the page.' }
+  }
+
+  // Seller already received their share: the refund comes out of Kasafide's own balance.
+  if (input.decision === 'refunded' && payment.releasedAt && !input.acknowledgeReleased) {
+    return {
+      ok: false,
+      error: `The seller was already paid ₱${Number(payment.sellerNetAmount || 0).toLocaleString('en-PH')} for this payment. Confirm to refund from Kasafide's balance.`,
+    }
+  }
 
   let refundNote = input.note?.trim() || ''
-  const pmMatch = typeof payment.notes === 'string' ? payment.notes.match(/\[PM_PAY:([^\]]+)\]/) : null
-  const paymongoPaymentId = pmMatch?.[1]
+  const paymongoPaymentId = getPaymongoPaymentId(payment)
+  let manualRefundNeeded = false
+
+  if (input.decision === 'refunded' && !paymongoPaymentId) {
+    // No PayMongo payment on record (manual/cash payment, or never completed in PayMongo):
+    // record the ruling, and make it explicit that the money must be returned by hand.
+    manualRefundNeeded = true
+    refundNote = `${refundNote ? `${refundNote} ` : ''}[MANUAL REFUND NEEDED: no online payment on record; return ₱${Number(payment.amount || 0).toLocaleString('en-PH')} to the buyer manually.]`
+  }
+  if (input.decision === 'refunded' && payment.releasedAt) {
+    refundNote = `${refundNote ? `${refundNote} ` : ''}[Seller was already paid out; refund covered by Kasafide.]`
+  }
 
   if (input.decision === 'refunded' && paymongoPaymentId) {
     try {
@@ -571,12 +616,12 @@ export async function adminDecideRefundAction(input: {
         notes: refundNote || 'Approved by Kasafide Admin',
       })
       refundNote = refundNote
-        ? `${refundNote} (PayMongo Refund ${pmRefund.id})`
-        : `PayMongo Refund ${pmRefund.id}`
+        ? `${refundNote} (Refund ${pmRefund.id})`
+        : `Refund ${pmRefund.id}`
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : 'PayMongo refund failed.',
+        error: err instanceof Error ? err.message : 'Refund failed. Please try again.',
       }
     }
   }
@@ -595,24 +640,34 @@ export async function adminDecideRefundAction(input: {
 
   const payerId = extractIdValue(payment.payer)
   const payeeId = extractIdValue(payment.payee)
-  const msg =
+  const amountLabel = `₱${Number(payment.amount || 0).toLocaleString('en-PH')}`
+  const buyerMsg =
+    input.decision !== 'refunded'
+      ? `Your refund request for ${payment.referenceCode} was declined after Kasafide Admin review.`
+      : manualRefundNeeded
+        ? `Your refund for ${payment.referenceCode} was approved. Kasafide will return ${amountLabel} to you directly.`
+        : `Your refund for ${payment.referenceCode} was approved. ${amountLabel} is being returned to your original payment method.`
+  const sellerMsg =
     input.decision === 'refunded'
-      ? `Your refund for ${payment.referenceCode} has been approved by Kasafide Admin.`
-      : `Your refund request for ${payment.referenceCode} was declined after review.`
+      ? `Kasafide Admin approved the buyer's refund for ${payment.referenceCode} (${amountLabel}).`
+      : `Kasafide Admin declined the buyer's refund request for ${payment.referenceCode}. The payment stays with you.`
 
   await Promise.all(
-    [payerId, payeeId]
-    .filter((id): id is number => id !== undefined)
-      .map((recipient) =>
+    [
+      { recipient: payerId, body: buyerMsg, link: '/module/buyer/payments' },
+      { recipient: payeeId, body: sellerMsg, link: '/module/seller/payments' },
+    ]
+      .filter((n): n is { recipient: number; body: string; link: string } => n.recipient !== undefined)
+      .map((n) =>
         payload.create({
           collection: 'notifications',
           overrideAccess: true,
           data: {
-            recipient,
+            recipient: n.recipient,
             title: input.decision === 'refunded' ? 'Refund Approved' : 'Refund Declined',
-            body: msg,
+            body: n.body,
             type: 'payment',
-            link: '/module/buyer/payments',
+            link: n.link,
             unread: true,
           },
         }),
@@ -621,7 +676,12 @@ export async function adminDecideRefundAction(input: {
 
   return {
     ok: true,
-    message: input.decision === 'refunded' ? 'Refund approved and recorded.' : 'Refund request declined.',
+    message:
+      input.decision !== 'refunded'
+        ? 'Refund request declined.'
+        : manualRefundNeeded
+          ? `Refund approved. No online payment on record, so return ${amountLabel} to the buyer manually.`
+          : 'Refund approved and sent back to the buyer\u2019s payment method.',
   }
 }
 

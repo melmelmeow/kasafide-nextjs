@@ -84,7 +84,10 @@ If you did not request a password change, no<br>worries &#8212; simply ignore th
     defaultColumns: ['fullName', 'email', 'role', 'accountStatus', 'createdAt'],
   },
   access: {
-    create: () => true,
+    // Accounts are created only by the signup route (which sets isPublicSelfSignup and applies
+    // its rate limit and age check), by server code with overrideAccess (Google sign-in), or by
+    // staff. A raw `POST /api/users` from the internet is refused.
+    create: ({ req }) => hasStaffReq(req) || Boolean(req.context?.isPublicSelfSignup),
     read: ({ req }): AccessResult => {
       if (hasStaffReq(req)) return true
       const user = getReqUser(req)
@@ -184,6 +187,14 @@ If you did not request a password change, no<br>worries &#8212; simply ignore th
     ],
   },
   fields: [
+    // Merged by Payload into its built-in auth email field (required/unique/lowercase are kept);
+    // this only adds read access. Emails are visible to the account owner and staff, never to
+    // the public API or other members. Server code that needs an email uses overrideAccess.
+    {
+      name: 'email',
+      type: 'email',
+      access: { read: isSelfOrStaffField },
+    },
     {
       type: 'row',
       fields: [
@@ -356,7 +367,7 @@ If you did not request a password change, no<br>worries &#8212; simply ignore th
     {
       name: 'verificationExpiry',
       type: 'date',
-      access: { update: isAppStaffField },
+      access: { read: isSelfOrStaffField, update: isAppStaffField },
       admin: { position: 'sidebar' },
     },
     {
@@ -433,7 +444,7 @@ If you did not request a password change, no<br>worries &#8212; simply ignore th
       name: 'warningCount',
       type: 'number',
       defaultValue: 0,
-      access: { update: isAppStaffField },
+      access: { read: isSelfOrStaffField, update: isAppStaffField },
       admin: { position: 'sidebar' },
     },
     {

@@ -25,6 +25,11 @@ export type RefundCaseView = {
   sellerId: string
   sellerName: string
   sellerEmail: string
+  /** When the seller's share was paid out (null = not yet). */
+  releasedAt: string | null
+  sellerNetAmount: number
+  /** True when PayMongo has a completed payment to refund; false = refund must be done manually. */
+  paymongoLinked: boolean
   messages: Array<{
     id: string
     senderRole: 'buyer' | 'seller'
@@ -45,6 +50,7 @@ export function AdminRefundsClient({ cases }: { cases: RefundCaseView[] }) {
   const [filter, setFilter] = useState<'refund_requested' | 'refunded' | 'all'>('refund_requested')
   const [openChatId, setOpenChatId] = useState<string | null>(cases[0]?.id ?? null)
   const [notesById, setNotesById] = useState<Record<string, string>>({})
+  const [ackById, setAckById] = useState<Record<string, boolean>>({})
 
   const shown = cases.filter((c) => (filter === 'all' ? true : c.status === filter))
 
@@ -181,6 +187,37 @@ export function AdminRefundsClient({ cases }: { cases: RefundCaseView[] }) {
                 )}
 
                 {c.status === 'refund_requested' && (
+                  <div className="space-y-2">
+                    {c.paymongoLinked ? (
+                      <p className="rounded-xl border border-[var(--success)]/35 bg-[var(--success)]/10 px-3.5 py-2 text-xs text-[var(--text)]">
+                        <strong>Paid.</strong> Refunding sends {peso(c.amount)} back to the buyer&apos;s
+                        original payment method automatically.
+                      </p>
+                    ) : (
+                      <p className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-3.5 py-2 text-xs text-[var(--text)]">
+                        <strong>No online payment on record</strong> (manual or unfinished payment). Refunding only
+                        records the ruling. You must return {peso(c.amount)} to the buyer yourself.
+                      </p>
+                    )}
+                    {c.releasedAt && (
+                      <label className="flex items-start gap-2 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2 text-xs text-[var(--text)] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5"
+                          checked={Boolean(ackById[c.id])}
+                          onChange={(e) => setAckById((prev) => ({ ...prev, [c.id]: e.target.checked }))}
+                        />
+                        <span>
+                          <strong>Seller already paid {peso(c.sellerNetAmount)}</strong> on{' '}
+                          {new Date(c.releasedAt).toLocaleDateString()}. A refund now comes out of Kasafide&apos;s
+                          balance. Tick to confirm before refunding.
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                )}
+
+                {c.status === 'refund_requested' && (
                   <div className="pt-2 border-t border-[var(--border)] flex flex-col sm:flex-row gap-2 sm:items-center">
                     <input
                       type="text"
@@ -194,7 +231,7 @@ export function AdminRefundsClient({ cases }: { cases: RefundCaseView[] }) {
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        disabled={isPending}
+                        disabled={isPending || (Boolean(c.releasedAt) && !ackById[c.id])}
                         onClick={() => {
                           startTransition(async () => {
                             const res = await withToast(
@@ -202,6 +239,7 @@ export function AdminRefundsClient({ cases }: { cases: RefundCaseView[] }) {
                                 paymentId: c.id,
                                 decision: 'refunded',
                                 note: notesById[c.id],
+                                acknowledgeReleased: Boolean(ackById[c.id]),
                               }),
                             )
                             if (res.ok) router.refresh()

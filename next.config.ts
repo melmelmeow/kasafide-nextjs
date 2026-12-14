@@ -29,6 +29,8 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: true,
   },
   enablePrerenderSourceMaps: false,
+  // Don't advertise the stack ("X-Powered-By: Next.js, Payload") to scanners and attackers.
+  poweredByHeader: false,
   experimental: {
     cpus: 2,
     optimizePackageImports: ['lucide-react', 'framer-motion'],
@@ -62,6 +64,13 @@ const nextConfig: NextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          // Only Kasafide itself may use the camera (ID-verification selfie) and location
+          // (map pin picker); everything else is off.
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(self), geolocation=(self), microphone=(), payment=(), usb=(), browsing-topics=()',
+          },
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
         ],
       },
       {

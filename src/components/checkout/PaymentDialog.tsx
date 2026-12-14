@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { QrCode, CreditCard, ShieldCheck, CheckCircle2, Loader2, ArrowRight } from 'lucide-react'
+import { QrCodeImage } from '@/components/kasafide/QrCodeImage'
 
 export interface PaymentDialogProps {
   listingId?: string
@@ -171,13 +172,9 @@ Pay with QR Ph • Zero processing fee for renters
             ) : qrString ? (
               <>
                 <div className="p-3 bg-white rounded-2xl shadow-md border-2 border-[var(--border)]">
-                  <img
-                    src={
-                      qrImageUrl ||
-                      `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=4&data=${encodeURIComponent(
-                        qrString
-                      )}`
-                    }
+                  <QrCodeImage
+                    src={qrImageUrl}
+                    value={qrString}
                     alt="QR Ph Payment"
                     className="w-48 h-48 rounded-lg"
                   />

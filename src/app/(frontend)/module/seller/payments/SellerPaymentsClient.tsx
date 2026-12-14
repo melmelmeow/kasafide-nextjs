@@ -8,6 +8,7 @@ import { PaymentsTable, Tabs, type PaymentRowView } from '../../buyer/payments/B
 import { formatPeso } from '@/lib/format'
 import { withToast } from '@/lib/toast'
 import { BANKS, EWALLET_PROVIDERS, ewalletLogo } from '@/lib/payout-options'
+import { QrCodeImage } from '@/components/kasafide/QrCodeImage'
 
 type Accounts = {
   ewalletProvider: string
@@ -289,12 +290,9 @@ function QrPhModal({
         ) : (
           <div className="text-center space-y-4">
             <div className="inline-block p-4 rounded-2xl bg-white border border-[var(--border)] shadow-xs">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={
-                  qrData.qrImageUrl ||
-                  `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrData.qrString)}`
-                }
+              <QrCodeImage
+                src={qrData.qrImageUrl}
+                value={qrData.qrString}
                 alt="QR Ph Code"
                 className="w-52 h-52 mx-auto"
                 onError={() => {

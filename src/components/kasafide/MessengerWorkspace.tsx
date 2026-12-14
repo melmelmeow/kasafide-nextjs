@@ -7,7 +7,6 @@ import { useRouter } from 'next/navigation'
 import { CalendarDays, CreditCard, Headset, House, QrCode, Reply, RotateCcw, Send, Trash2, X } from 'lucide-react'
 import {
   deleteMessageAction,
-  processRefundInThreadAction,
   requestRefundInThreadAction,
   sendMessageAction,
   submitRefundDisputeInThreadAction,
@@ -24,6 +23,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { signAttachmentAction } from '@/app/actions/attachments'
 import { uploadFile } from '@/lib/upload-client'
 import { withToast } from '@/lib/toast'
+import { QrCodeImage } from '@/components/kasafide/QrCodeImage'
 
 export type PayToAccounts = {
   ewallet?: { provider: string; number: string; name: string }
@@ -373,7 +373,9 @@ export function MessengerWorkspace({
           }),
         })
         const data = await res.json().catch(() => ({}))
-        const code: string = data.qrString || data.qrImageUrl || ''
+        // Prefer the QR image PayMongo generated, so the chat shows it directly; the raw QR text
+        // (or a checkout link, when QR Ph is down) is only a fallback.
+        const code: string = data.qrImageUrl || data.qrString || ''
         if (!res.ok || !code) {
           await withToast(Promise.resolve({ ok: false, error: data.error || 'Could not generate QR Ph code.' }))
           return
@@ -1132,12 +1134,6 @@ function parseQrMessage(body: string): { text: string; code: string } | null {
   return { text, code }
 }
 
-function qrImageSrc(code: string): string {
-  return code.startsWith('data:image/') || /^https?:\/\/.+\.(png|jpe?g|svg)(\?|$)/i.test(code)
-    ? code
-    : `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=${encodeURIComponent(code)}`
-}
-
 function ChatQr({ code }: { code: string }) {
   const [failed, setFailed] = useState(false)
   const isCheckoutLink = /^https?:\/\//i.test(code) && !/\.(png|jpe?g|svg)(\?|$)/i.test(code)
@@ -1163,7 +1159,7 @@ function ChatQr({ code }: { code: string }) {
   return (
     <div className="mt-2.5 rounded-xl bg-white p-2 w-fit">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={qrImageSrc(code)} alt="QR Ph payment code" onError={() => setFailed(true)} className="w-44 h-44 block" />
+      <QrCodeImage value={code} alt="QR Ph payment code" onError={() => setFailed(true)} className="w-44 h-44 block" />
     </div>
   )
 }
@@ -1208,7 +1204,8 @@ function PaymentCard({
   const canRequestRefund =
     Boolean(m.paymentId) &&
     (m.paymentStatus === 'confirmed' || m.paymentStatus === 'pending_verification')
-  const canProcessRefund = Boolean(m.paymentId) && m.fromMe && m.paymentStatus === 'refund_requested'
+  // Refund rulings are admin-only; both sides just see that it's being reviewed.
+  const refundUnderReview = Boolean(m.paymentId) && m.paymentStatus === 'refund_requested'
   const type = (m.requestedPaymentType || 'rent') as PaymentType
   const { cleanPeriod, qrString, refId } = parseQrPhFromPeriod(m.requestedPeriodLabel)
   return (
@@ -1230,12 +1227,8 @@ function PaymentCard({
                 QR Ph
               </div>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={
-                  qrString.startsWith('data:image/')
-                    ? qrString
-                    : `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrString)}`
-                }
+              <QrCodeImage
+                value={qrString}
                 alt="QR Ph Payment Code"
                 className="w-36 h-36 mx-auto rounded-lg bg-white p-1.5"
               />
@@ -1327,51 +1320,11 @@ function PaymentCard({
               </div>
             </div>
           )}
-          {canProcessRefund && (
-            <div className="flex gap-2 pt-1">
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => {
-                  if (!m.paymentId) return
-                  startRefundTransition(async () => {
-                    const res = await withToast(
-                      processRefundInThreadAction({
-                        paymentId: m.paymentId!,
-                        recipientId: partnerId,
-                        listingId,
-                        decision: 'refunded',
-                      }),
-                    )
-                    if (res.ok) onUpdated()
-                  })
-                }}
-                className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
-              >
-                {pending ? 'Processing…' : 'Approve Refund'}
-              </button>
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => {
-                  if (!m.paymentId) return
-                  startRefundTransition(async () => {
-                    const res = await withToast(
-                      processRefundInThreadAction({
-                        paymentId: m.paymentId!,
-                        recipientId: partnerId,
-                        listingId,
-                        decision: 'confirmed',
-                      }),
-                    )
-                    if (res.ok) onUpdated()
-                  })
-                }}
-                className="flex-1 py-2 rounded-xl border border-[var(--border)] text-xs font-bold cursor-pointer disabled:opacity-50"
-              >
-                Decline
-              </button>
-            </div>
+          {refundUnderReview && (
+            <p className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-3 py-2 text-[11px] leading-snug text-[var(--text)]">
+              <strong>Refund under Kasafide Admin review.</strong> An admin will read this conversation and decide.
+              Both of you will be notified.
+            </p>
           )}
         </div>
       </div>
@@ -1441,7 +1394,7 @@ function PayNowDialog({
           return
         }
         if (!res.qrImageUrl && !res.qrString && !res.checkoutUrl && !res.redirectUrl) {
-          setError('PayMongo did not return a QR code or payment link. Please try again in a moment.')
+          setError('We couldn\u2019t create a QR code or payment link. Please try again in a moment.')
           return
         }
         setQr({
@@ -1537,11 +1490,9 @@ function PayNowDialog({
               {showQrImage ? (
                 <div className="p-3 bg-white rounded-2xl border border-[var(--border)] shadow-xs">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={
-                      qr.qrImageUrl ||
-                      `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=${encodeURIComponent(qr.qrString || '')}`
-                    }
+                  <QrCodeImage
+                    src={qr.qrImageUrl}
+                    value={qr.qrString}
                     alt="QR Ph payment code"
                     onError={() => setQrImgFailed(true)}
                     className="w-52 h-52 mx-auto rounded-lg"
@@ -1555,7 +1506,7 @@ function PayNowDialog({
               )}
               {(linkOnly || (qrImgFailed && qr.checkoutUrl)) && (
                 <div className="w-full rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-xs text-[var(--text)]">
-                  QR Ph is unavailable right now. Pay through the secure PayMongo checkout instead.
+                  QR Ph is unavailable right now. Pay through the secure checkout instead.
                 </div>
               )}
               {(linkOnly || (qrImgFailed && qr.checkoutUrl)) && (
@@ -1581,7 +1532,7 @@ function PayNowDialog({
               {qr.redirectUrl && (
                 <p className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 p-3 text-xs text-[var(--text-muted)]">
                   Finish the payment in your {payMethod === 'gcash' ? 'GCash' : 'Maya'} app, then come back — this chat
-                  updates automatically once PayMongo confirms.
+                  updates automatically once your payment is confirmed.
                 </p>
               )}
               {qr.referenceId && (
@@ -1589,7 +1540,7 @@ function PayNowDialog({
               )}
               <p className="text-xs text-[var(--text-muted)]">
                 Scan to pay <strong className="text-[var(--text)]">{peso(amount)}</strong>. Your payment confirms
-                automatically once PayMongo verifies it — keep this chat open and watch Payments → History.
+                automatically once it’s verified — keep this chat open and watch Payments → History.
               </p>
               {qr.checkoutUrl && !linkOnly && !qrImgFailed && (
                 <a

@@ -26,6 +26,31 @@ export default async function SellerTenantsPage() {
     })
     .catch(() => ({ docs: [] }))
 
+  // Emails are private (self/admin only). A seller may still see the email of people who have a
+  // confirmed payment to them, i.e. their actual tenants, so load just those on the server.
+  const payerIds = [
+    ...new Set(
+      payRes.docs
+        .map((p: Payment) => (typeof p.payer === 'object' && p.payer ? (p.payer as User).id : p.payer))
+        .filter((id): id is number => typeof id === 'number'),
+    ),
+  ]
+  const tenantEmails = new Map<string, string>()
+  if (payerIds.length) {
+    const tenants = await payload
+      .find({
+        collection: 'users',
+        overrideAccess: true,
+        where: { id: { in: payerIds } },
+        select: { email: true },
+        depth: 0,
+        limit: payerIds.length,
+        pagination: false,
+      })
+      .catch(() => ({ docs: [] as User[] }))
+    for (const t of tenants.docs) tenantEmails.set(String(t.id), t.email)
+  }
+
   const items: TenantLedgerItem[] = payRes.docs.map((p: Payment) => {
     const payer = typeof p.payer === 'object' && p.payer ? (p.payer as User) : null
     const listing = typeof p.listing === 'object' && p.listing ? (p.listing as Listing) : null
@@ -36,7 +61,7 @@ export default async function SellerTenantsPage() {
       id: String(p.id),
       payerId,
       payerName: payer?.fullName || 'Verified Tenant',
-      payerEmail: payer?.email || '',
+      payerEmail: tenantEmails.get(payerId) || '',
       listingId,
       listingTitle: listing?.title || 'Rental Unit',
       listingSlug: listing?.slug || '',
