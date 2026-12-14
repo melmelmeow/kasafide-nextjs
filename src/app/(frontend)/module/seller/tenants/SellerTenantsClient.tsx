@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
+import { buildVocabulary, didYouMean, smartMatch } from '@/components/kasafide/search/smartSearch'
+import { DidYouMean } from '@/components/kasafide/search/DidYouMean'
 import {
   Building2,
   Calendar,
@@ -100,19 +102,18 @@ export function SellerTenantsClient({ items }: { items: TenantLedgerItem[] }) {
   }, [items, properties.length])
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
     return items.filter((item) => {
       if (typeFilter !== 'all' && item.paymentType !== typeFilter) return false
       if (propertyFilter !== 'all' && item.listingId !== propertyFilter) return false
-      if (!q) return true
-      return (
-        item.payerName.toLowerCase().includes(q) ||
-        item.listingTitle.toLowerCase().includes(q) ||
-        item.periodLabel.toLowerCase().includes(q) ||
-        item.reference.toLowerCase().includes(q)
-      )
+      return smartMatch([item.payerName, item.listingTitle, item.periodLabel, item.reference], search)
     })
   }, [items, search, typeFilter, propertyFilter])
+
+  const vocab = useMemo(
+    () => buildVocabulary(items.flatMap((item) => [item.payerName, item.listingTitle, item.periodLabel])),
+    [items],
+  )
+  const suggestion = useMemo(() => didYouMean(search, vocab), [search, vocab])
 
   const groupedTenants = useMemo(() => {
     const map = new Map<
@@ -305,6 +306,7 @@ export function SellerTenantsClient({ items }: { items: TenantLedgerItem[] }) {
             ))}
           </select>
         </div>
+        <DidYouMean suggestion={suggestion} query={search} resultCount={filtered.length} onPick={setSearch} />
       </div>
 
       {/* Empty State */}

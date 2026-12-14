@@ -1,6 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { buildVocabulary, didYouMean, smartMatch } from '@/components/kasafide/search/smartSearch'
+import { DidYouMean } from '@/components/kasafide/search/DidYouMean'
 
 const FAQS = [
   {
@@ -25,16 +27,14 @@ const FAQS = [
   },
 ]
 
+const FAQ_VOCAB = buildVocabulary(FAQS.flatMap((f) => [f.q, f.a]))
+
 export function FaqsClient() {
   const [query, setQuery] = useState('')
   const [openIdx, setOpenIdx] = useState<number | null>(0)
 
-  const filtered = FAQS.filter(
-    (item) =>
-      !query.trim() ||
-      item.q.toLowerCase().includes(query.toLowerCase()) ||
-      item.a.toLowerCase().includes(query.toLowerCase()),
-  )
+  const filtered = FAQS.filter((item) => smartMatch([item.q, item.a], query))
+  const suggestion = useMemo(() => didYouMean(query, FAQ_VOCAB), [query])
 
   return (
     <div className="space-y-4">
@@ -45,6 +45,7 @@ export function FaqsClient() {
         placeholder="Search frequently asked questions…"
         className="w-full px-4 py-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-sm"
       />
+      <DidYouMean suggestion={suggestion} query={query} resultCount={filtered.length} onPick={setQuery} />
       <div className="space-y-3">
         {filtered.map((item, idx) => {
           const isOpen = openIdx === idx

@@ -1,6 +1,8 @@
 ﻿'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { buildVocabulary, didYouMean, smartMatch } from './search/smartSearch'
+import { DidYouMean } from './search/DidYouMean'
 import Image from 'next/image'
 import Link from 'next/link'
 import type { BarangayPinView, ListingCardView } from '@/lib/kasafide-data'
@@ -104,16 +106,14 @@ export function HomeLandingClient({
     if (filterType && item.propertyType !== filterType) return false
     if (filterFor && item.listingType !== filterFor) return false
     if (filterBarangay && item.barangaySlug !== filterBarangay) return false
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase()
-      const hit =
-        item.title.toLowerCase().includes(q) ||
-        item.address.toLowerCase().includes(q) ||
-        item.barangayName.toLowerCase().includes(q)
-      if (!hit) return false
-    }
+    if (!smartMatch([item.title, item.address, item.barangayName], searchQuery)) return false
     return true
   })
+  const searchVocab = useMemo(
+    () => buildVocabulary(listings.flatMap((l) => [l.title, l.address, l.barangayName])),
+    [listings],
+  )
+  const searchSuggestion = useMemo(() => didYouMean(searchQuery, searchVocab), [searchQuery, searchVocab])
 
   function jumpToBrowseWith(opts: { type?: string; barangay?: string }) {
     if (opts.type !== undefined) setFilterType(opts.type)
@@ -645,6 +645,12 @@ export function HomeLandingClient({
                 placeholder="Search title or address…"
                 className="w-full px-3.5 py-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
               />
+              <DidYouMean
+                suggestion={searchSuggestion}
+                query={searchQuery}
+                resultCount={filteredListings.length}
+                onPick={setSearchQuery}
+              />
               <div className="grid grid-cols-2 gap-2.5 pt-2">
                 <button
                   type="button"
@@ -690,6 +696,14 @@ export function HomeLandingClient({
             </button>
           )}
         </div>
+
+        <DidYouMean
+          suggestion={searchSuggestion}
+          query={searchQuery}
+          resultCount={filteredListings.length}
+          onPick={setSearchQuery}
+          className="mb-5"
+        />
 
         {filteredListings.length > 0 ? (
           <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-6 overflow-x-auto snap-x snap-mandatory pb-4 -mx-4 px-4 scrollbar-none">

@@ -153,6 +153,27 @@ export function PropertyCard({
           </span>
         </div>
 
+        {/* Slots: only for listings with more than one unit (apartments, boarding houses) */}
+        {(property.hasMultipleUnits || property.totalUnits > 1) && (
+          <span
+            className={`self-start -mt-1.5 mb-3.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+              property.availableUnits > 0
+                ? 'bg-[var(--success)]/12 text-[var(--success)]'
+                : 'bg-[var(--danger)]/12 text-[var(--danger)]'
+            }`}
+            title={`${property.availableUnits} of ${property.totalUnits} slot${property.totalUnits === 1 ? '' : 's'} available`}
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <path d="M3 10.5 12 3l9 7.5" />
+              <path d="M5 9.5V21h14V9.5" />
+            </svg>
+            {property.availableUnits > 0
+              ? `${property.availableUnits} slot${property.availableUnits === 1 ? '' : 's'} left`
+              : 'Fully occupied'}
+            <span className="font-semibold opacity-75">/ {property.totalUnits}</span>
+          </span>
+        )}
+
         <div className="mt-auto pt-3 border-t border-[var(--border)]/60 flex items-center justify-between gap-2 text-xs text-[var(--text-soft)]">
           <div className="flex items-center gap-3">
             {property.bedrooms > 0 && (

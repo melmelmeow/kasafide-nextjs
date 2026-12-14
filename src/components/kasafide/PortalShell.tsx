@@ -154,6 +154,7 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
         { id: 'viewing-requests', label: 'Inquiries & Viewings', shortLabel: 'Inquiries', href: '/module/seller/viewing-requests', icon: 'calendar' },
         { id: 'verification', label: 'Identity Verification', shortLabel: 'Verify', href: '/module/seller/verification', icon: 'shield' },
         { id: 'tenants', label: 'My Tenants', shortLabel: 'Tenants', href: '/module/seller/tenants', icon: 'users' },
+        { id: 'insights', label: 'Market Insights', shortLabel: 'Insights', href: '/module/seller/insights', icon: 'chart' },
         { id: 'messages', label: 'Messages', shortLabel: 'Chat', href: '/module/seller/messages', icon: 'message' },
         { id: 'payments', label: 'Payments', shortLabel: 'Pay', href: '/module/seller/payments', icon: 'wallet' },
       ],

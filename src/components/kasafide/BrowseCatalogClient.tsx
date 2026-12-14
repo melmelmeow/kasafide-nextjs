@@ -10,6 +10,8 @@ import {
   type PropertyFilterState,
 } from './PropertyFiltersBar'
 import { LayoutGrid, Map as MapIcon, Pencil, Sparkles } from 'lucide-react'
+import { buildVocabulary, didYouMean, smartMatch } from './search/smartSearch'
+import { DidYouMean } from './search/DidYouMean'
 import { GooglePropertyMap } from './GooglePropertyMap'
 import {
   RenterPreferenceSurvey,
@@ -17,61 +19,6 @@ import {
   summarizePreferences,
   type RenterPreferences,
 } from './RenterPreferenceSurvey'
-
-/* Typo-tolerant search: "balasengs" should still find Balasing listings. */
-function normalizeSearchText(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-    .replace(/\s+/g, ' ')
-}
-
-function editDistance(a: string, b: string): number {
-  if (a === b) return 0
-  if (!a.length) return b.length
-  if (!b.length) return a.length
-  let prev = Array.from({ length: b.length + 1 }, (_, i) => i)
-  let curr = new Array<number>(b.length + 1)
-  for (let i = 1; i <= a.length; i++) {
-    curr[0] = i
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1
-      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost)
-    }
-    ;[prev, curr] = [curr, prev]
-  }
-  return prev[b.length]
-}
-
-function tokenFuzzyMatches(queryToken: string, candidate: string): boolean {
-  if (!queryToken || !candidate) return false
-  if (candidate === queryToken) return true
-  // Partial typing: "bala" should match "balasing".
-  if (Math.min(queryToken.length, candidate.length) >= 3 && (candidate.includes(queryToken) || queryToken.includes(candidate))) {
-    return true
-  }
-  const singular = (t: string) => (t.length > 3 && t.endsWith('s') ? t.slice(0, -1) : t)
-  const q = singular(queryToken)
-  const c = singular(candidate)
-  if (q === c) return true
-  const maxLen = Math.max(q.length, c.length)
-  const maxDist = maxLen <= 3 ? 0 : maxLen <= 5 ? 1 : 2
-  return maxDist > 0 && editDistance(q, c) <= maxDist
-}
-
-function listingMatchesSearch(listing: ListingCardView, rawQuery: string): boolean {
-  const q = normalizeSearchText(rawQuery)
-  if (!q) return true
-  const haystack = normalizeSearchText(
-    [listing.title, listing.address, listing.barangayName, listing.city ?? '', listing.barangaySlug ?? ''].join(' '),
-  )
-  if (haystack.includes(q)) return true
-  const hayTokens = haystack.split(' ').filter(Boolean)
-  return q.split(' ').filter(Boolean).every((qt) => hayTokens.some((ct) => tokenFuzzyMatches(qt, ct)))
-}
 
 export function BrowseCatalogClient({
   listings,
@@ -134,6 +81,11 @@ export function BrowseCatalogClient({
   }, [searchParams])
 
   const savedSet = useMemo(() => new Set(savedIds.map(String)), [savedIds])
+  const vocab = useMemo(
+    () => buildVocabulary(listings.flatMap((l) => [l.title, l.address, l.barangayName, l.city, l.propertyType])),
+    [listings],
+  )
+  const suggestion = useMemo(() => didYouMean(filters.search, vocab), [filters.search, vocab])
 
   const filtered = useMemo(
     () =>
@@ -146,7 +98,7 @@ export function BrowseCatalogClient({
           if (filters.minPrice && l.price < Number(filters.minPrice)) return false
           if (filters.maxPrice && l.price > Number(filters.maxPrice)) return false
           if (filters.minBeds && l.bedrooms < Number(filters.minBeds)) return false
-          if (filters.search.trim() && !listingMatchesSearch(l, filters.search)) {
+          if (filters.search.trim() && !smartMatch([l.title, l.address, l.barangayName, l.city, l.barangaySlug, l.propertyType], filters.search)) {
             return false
           }
           return true
@@ -229,6 +181,14 @@ export function BrowseCatalogClient({
         barangays={barangays}
         resultCount={filtered.length}
         preferenceControls={preferenceControls}
+      />
+
+      <DidYouMean
+        suggestion={suggestion}
+        query={filters.search}
+        resultCount={filtered.length}
+        onPick={(s) => setFilters((prev) => ({ ...prev, search: s }))}
+        className="mb-4"
       />
 
       <div className="mb-4 flex items-center justify-end gap-1.5" role="group" aria-label="Browse view">

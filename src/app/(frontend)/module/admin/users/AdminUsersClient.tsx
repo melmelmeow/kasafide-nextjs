@@ -1,6 +1,8 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useMemo, useState, useTransition } from 'react'
+import { buildVocabulary, didYouMean, smartMatch } from '@/components/kasafide/search/smartSearch'
+import { DidYouMean } from '@/components/kasafide/search/DidYouMean'
 import Link from 'next/link'
 import { Search, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -29,12 +31,10 @@ export function AdminUsersClient({ rows }: { rows: AdminUserRow[] }) {
   const shown = rows.filter(
     (u) =>
       (!roleFilter || u.role === roleFilter) &&
-      (!q ||
-        u.fullName.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
-        u.role.toLowerCase().includes(q) ||
-        u.accountStatus.toLowerCase().includes(q)),
+      smartMatch([u.fullName, u.email, u.role, u.accountStatus], query),
   )
+  const vocab = useMemo(() => buildVocabulary(rows.flatMap((u) => [u.fullName, u.role, u.accountStatus])), [rows])
+  const suggestion = useMemo(() => didYouMean(query, vocab), [query, vocab])
 
   return (
     <div>
@@ -79,6 +79,8 @@ export function AdminUsersClient({ rows }: { rows: AdminUserRow[] }) {
           </button>
         ))}
       </div>
+
+      <DidYouMean suggestion={suggestion} query={query} resultCount={shown.length} onPick={setQuery} className="mb-4" />
 
       <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
         <table className="kf-data-table w-full text-sm">

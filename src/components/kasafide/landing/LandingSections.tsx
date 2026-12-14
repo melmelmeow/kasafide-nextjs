@@ -7,6 +7,8 @@ import { GlassButton } from '@/components/kasafide/GlassButton'
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { KasafideLogo } from '../KasafideLogo'
+import { buildVocabulary, didYouMean, smartMatch } from '../search/smartSearch'
+import { DidYouMean } from '../search/DidYouMean'
 import { handleImageError } from '../imageFallback'
 import { VerticalPropertyCarousel, type PropertyCarouselCard } from '../VerticalPropertyCarousel'
 import type { BarangayPinView, ListingCardView } from '@/lib/kasafide-data'
@@ -1617,8 +1619,9 @@ function BrowseSection({ listings }: { listings: ListingCardView[] }) {
       (!f.type || l.propertyType === f.type) &&
       (!f.for || l.listingType === f.for) &&
       (!f.barangay || l.barangayName === f.barangay) &&
-      (!q || [l.title, l.address, l.barangayName].some((v) => (v || '').toLowerCase().includes(q))),
+      smartMatch([l.title, l.address, l.barangayName], f.q),
   )
+  const suggestion = didYouMean(f.q, buildVocabulary(listings.flatMap((l) => [l.title, l.address, l.barangayName])))
   const filtering = !!(f.type || f.for || f.barangay || q)
   const set = (key: keyof Filters) => (e: { target: { value: string } }) =>
     setF((prev) => ({ ...prev, [key]: e.target.value }))
@@ -1656,6 +1659,13 @@ function BrowseSection({ listings }: { listings: ListingCardView[] }) {
           aria-label="Search listings"
         />
       </div>
+      <DidYouMean
+        suggestion={suggestion}
+        query={f.q}
+        resultCount={shown.length}
+        onPick={(s) => setF((prev) => ({ ...prev, q: s }))}
+        className="mt-3"
+      />
       <div className="bs-meta">
         <span>{`${shown.length} propert${shown.length === 1 ? 'y' : 'ies'} found`}</span>
         {filtering && (

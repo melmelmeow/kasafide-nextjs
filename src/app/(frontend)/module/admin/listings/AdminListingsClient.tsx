@@ -1,6 +1,8 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useMemo, useState, useTransition } from 'react'
+import { buildVocabulary, didYouMean, smartMatch } from '@/components/kasafide/search/smartSearch'
+import { DidYouMean } from '@/components/kasafide/search/DidYouMean'
 import Link from 'next/link'
 import { Search, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -17,16 +19,15 @@ export function AdminListingsClient({ listings }: { listings: ListingCardView[] 
   const [reviewListing, setReviewListing] = useState<ListingCardView | null>(null)
   const [query, setQuery] = useState('')
 
-  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const shown = listings.filter((l) => {
     if (statusFilter && l.status !== statusFilter) return false
-    if (terms.length === 0) return true
-    const haystack = [l.title, l.sellerName, l.barangayName, l.address, l.ownershipDocType]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase()
-    return terms.every((t) => haystack.includes(t))
+    return smartMatch([l.title, l.sellerName, l.barangayName, l.address, l.ownershipDocType], query)
   })
+  const vocab = useMemo(
+    () => buildVocabulary(listings.flatMap((l) => [l.title, l.sellerName, l.barangayName, l.address])),
+    [listings],
+  )
+  const suggestion = useMemo(() => didYouMean(query, vocab), [query, vocab])
 
   return (
     <div>
@@ -77,6 +78,8 @@ export function AdminListingsClient({ listings }: { listings: ListingCardView[] 
           </button>
         ))}
       </div>
+
+      <DidYouMean suggestion={suggestion} query={query} resultCount={shown.length} onPick={setQuery} className="mb-4" />
 
       <p className="text-xs text-[var(--text-muted)] mb-3" aria-live="polite">
         Showing {shown.length} of {listings.length} listings
