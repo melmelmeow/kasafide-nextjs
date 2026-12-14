@@ -341,7 +341,7 @@ export async function payRequestQrAction(input: {
       return {
         ok: false,
         error:
-          'Payment provider is unavailable right now (check PAYMONGO_SECRET_KEY on the server). Please try again later.',
+          'Online payment is unavailable right now. Please try again later.',
       }
     }
   }

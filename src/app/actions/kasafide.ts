@@ -10,6 +10,12 @@ import { validateListingPrice } from '@/lib/listing-price'
 // Payload IDs in this schema are numeric; normalize any string form to number at the boundary.
 const STAFF_ROLES = ['admin', 'superadmin', 'super_duper_admin']
 
+/** Shows the provider's error only when it names no provider or server setting. */
+const userSafeError = (err: unknown, fallback: string) =>
+  err instanceof Error && err.message && !/paymongo|secret|api[ _-]?key|not configured/i.test(err.message)
+    ? err.message
+    : fallback
+
 /**
  * The PayMongo *payment* id (pay_…) needed to refund through PayMongo. The webhook stores it
  * in `externalId` once the payment is paid; before that `externalId` holds an intent (pi_…) or
@@ -436,7 +442,7 @@ export async function processRefundInThreadAction(input: {
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : 'Refund failed. Please try again.',
+        error: userSafeError(err, 'Refund failed. Please try again.'),
       }
     }
   }
@@ -621,7 +627,7 @@ export async function adminDecideRefundAction(input: {
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : 'Refund failed. Please try again.',
+        error: userSafeError(err, 'Refund failed. Please try again.'),
       }
     }
   }

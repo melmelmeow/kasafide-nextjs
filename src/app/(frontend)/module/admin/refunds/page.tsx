@@ -4,6 +4,16 @@ import { PortalShell } from '@/components/kasafide/PortalShell'
 import { AdminRefundsClient, type RefundCaseView } from './AdminRefundsClient'
 import type { Listing, Message, Payment, User } from '@/payload-types'
 
+/** Older payment rows were saved with the provider's name in their notes; hide it on screen. */
+const cleanNotes = (notes: string) =>
+  notes
+    .replace(/\[PM_PAY:[^\]]*\]/g, '')
+    .replace(/\s*\((?:via |through )?paymongo\)/gi, '')
+    .replace(/\s+(?:via|through|in|on|from|to) paymongo\b/gi, '')
+    .replace(/paymongo/gi, 'online')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim()
+
 const idOf = (v: unknown) =>
   String(typeof v === 'object' && v !== null ? (v as { id: unknown }).id : v ?? '')
 
@@ -64,7 +74,7 @@ export default async function AdminRefundsPage() {
         status: p.status,
         paymentType: p.paymentType,
         methodLabel: p.methodLabel || p.method,
-        notes: p.notes || '',
+        notes: cleanNotes(p.notes || ''),
         createdAt: p.createdAt,
         updatedAt: p.updatedAt,
         listingTitle: listing?.title || 'Property Listing',

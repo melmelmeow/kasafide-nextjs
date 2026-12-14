@@ -122,7 +122,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('Error generating PayMongo QR Ph:', error)
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to generate QR Ph' },
+      { error: 'Could not generate the QR Ph code right now. Please try again in a moment.' },
       { status: 500 },
     )
   }
