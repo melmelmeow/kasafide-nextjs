@@ -125,7 +125,7 @@ export function SellerPaymentsClient({
               )}
               {r.status === 'confirmed' && (
                 <span className="text-xs text-[var(--success)] font-bold">
-                  ✓ Verified — Kasafide releases your net proceeds (after 10% fee)
+                  ✓ Verified — Kasafide releases your net proceeds (after ₱10 fee)
                 </span>
               )}
               {r.status === 'refunded' && <span className="text-xs font-bold text-[var(--text-muted)]">Refunded to buyer</span>}
@@ -473,7 +473,7 @@ function PayoutAccountsCard({
             </span>
           </div>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Buyers pay via dynamic <strong>QR Ph</strong> to Kasafide. Kasafide verifies each payment, keeps its 10% platform fee, then releases your net proceeds to the payout account below.
+            Buyers pay via dynamic <strong>QR Ph</strong> to Kasafide. Kasafide verifies each payment, keeps its ₱10 platform fee, then releases your net proceeds to the payout account below.
           </p>
           {!open && (
             <p className="text-sm font-bold text-[var(--text)] mt-2">

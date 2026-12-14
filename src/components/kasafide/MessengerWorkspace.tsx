@@ -24,6 +24,7 @@ import { signAttachmentAction } from '@/app/actions/attachments'
 import { uploadFile } from '@/lib/upload-client'
 import { withToast } from '@/lib/toast'
 import { QrCodeImage } from '@/components/kasafide/QrCodeImage'
+import { platformFeeFor, sellerNetFor } from '@/lib/platform-fee'
 
 export type PayToAccounts = {
   ewallet?: { provider: string; number: string; name: string }
@@ -1371,8 +1372,8 @@ function PayNowDialog({
   const [payMethod, setPayMethod] = useState<'qrph' | 'gcash' | 'maya' | 'card'>('qrph')
   const [isPending, startTransition] = useTransition()
   const amount = Number(message.requestedAmount) || 0
-  const fee = Math.round(amount * 0.1 * 100) / 100
-  const sellerNet = Math.round((amount - fee) * 100) / 100
+  const fee = platformFeeFor(amount)
+  const sellerNet = sellerNetFor(amount)
 
   const [qrImgFailed, setQrImgFailed] = useState(false)
 
@@ -1435,7 +1436,7 @@ function PayNowDialog({
               Philippine banking/e-wallet app), GCash, Maya, or card/bank checkout.
             </p>
             <p className="text-[var(--text-muted)]">
-              Kasafide verifies your payment, keeps a 10% platform fee ({peso(fee)}), and releases{' '}
+              Kasafide verifies your payment, keeps a ₱10 platform fee ({peso(fee)}), and releases{' '}
               <strong className="text-[var(--text)]">{peso(sellerNet)}</strong> to the seller. Direct payments to
               sellers are disabled so fake receipts can't be used.
             </p>

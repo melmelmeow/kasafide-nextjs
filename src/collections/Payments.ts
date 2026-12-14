@@ -1,9 +1,10 @@
 import { extractRelId, publishKasafideRealtime } from '../lib/realtime-bus'
 import type { AccessResult, CollectionConfig } from 'payload'
 import { getReqUser, hasStaffReq, isAppStaff, isAppStaffField, isAppUser } from '../access/kasafideAccess'
+import { platformFeeFor, sellerNetFor } from '../lib/platform-fee'
 
-/** Kasafide platform fee withheld from seller proceeds on admin release (10%). */
-export const PLATFORM_FEE_PERCENT = 10
+/** Kasafide platform fee: flat ₱10 per payment (see lib/platform-fee.ts). */
+export { PLATFORM_FEE_FLAT } from '../lib/platform-fee'
 
 export const Payments: CollectionConfig = {
   slug: 'payments',
@@ -39,14 +40,14 @@ export const Payments: CollectionConfig = {
   hooks: {
     beforeValidate: [
       // All buyer money settles to Kasafide's PayMongo account first; the seller
-      // is released only the net amount after the 10% platform fee. Computed at
+      // is released only the net amount after the flat ₱10 platform fee. Computed at
       // creation for every payment path (QR, checkout, in-chat requests).
       ({ data, operation }) => {
         if (!data) return data
         const amount = Number(data.amount)
         if (operation === 'create' && Number.isFinite(amount) && amount > 0) {
-          data.platformFeeAmount = Math.round(amount * (PLATFORM_FEE_PERCENT / 100) * 100) / 100
-          data.sellerNetAmount = Math.round((amount - data.platformFeeAmount) * 100) / 100
+          data.platformFeeAmount = platformFeeFor(amount)
+          data.sellerNetAmount = sellerNetFor(amount)
         }
         return data
       },
@@ -172,14 +173,14 @@ export const Payments: CollectionConfig = {
       type: 'number',
       min: 0,
       access: { update: isAppStaffField },
-      admin: { position: 'sidebar', description: 'Kasafide 10% fee withheld from seller proceeds.' },
+      admin: { position: 'sidebar', description: 'Kasafide ₱10 platform fee withheld from seller proceeds.' },
     },
     {
       name: 'sellerNetAmount',
       type: 'number',
       min: 0,
       access: { update: isAppStaffField },
-      admin: { position: 'sidebar', description: 'Amount released to the seller after the 10% fee.' },
+      admin: { position: 'sidebar', description: 'Amount released to the seller after the ₱10 platform fee.' },
     },
     {
       name: 'releasedAt',

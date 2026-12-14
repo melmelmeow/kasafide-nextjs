@@ -204,7 +204,7 @@ export type PayRequestMethod = 'qrph' | 'gcash' | 'maya' | 'card'
  * dynamic QR Ph (any GCash/Maya/banking app) or opens the PayMongo checkout;
  * money settles to Kasafide's PayMongo account, the webhook confirms it, an
  * admin verifies the chat/payment, then releases the seller's net proceeds
- * (amount − 10% platform fee).
+ * (amount − ₱10 platform fee).
  */
 export async function payRequestQrAction(input: {
   messageId: string

@@ -1,5 +1,6 @@
 import { getPayloadClient } from '@/lib/payload'
 import { formatPeso } from '@/lib/kasafide-data'
+import { platformFeeFor, sellerNetFor } from '@/lib/platform-fee'
 import { requirePortalUser } from '@/lib/portal-guard'
 import { PortalShell } from '@/components/kasafide/PortalShell'
 import { AdminReleaseControl } from './AdminReleaseControl'
@@ -47,7 +48,7 @@ export default async function AdminPaymentsPage() {
               <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Property</th>
               <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Method</th>
               <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Amount</th>
-              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Kasafide 10%</th>
+              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Kasafide Fee</th>
               <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Seller Net</th>
               <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Status</th>
               <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Release to Seller</th>
@@ -79,11 +80,11 @@ export default async function AdminPaymentsPage() {
                   <td data-label="Amount" className="py-3.5 px-3 font-black whitespace-nowrap">
                     {formatPeso(p.amount)}
                   </td>
-                  <td data-label="Kasafide 10%" className="py-3.5 px-3 text-xs font-bold text-[var(--primary)] whitespace-nowrap">
-                    {formatPeso(Number(p.platformFeeAmount) || Number(p.amount) * 0.1)}
+                  <td data-label="Kasafide Fee" className="py-3.5 px-3 text-xs font-bold text-[var(--primary)] whitespace-nowrap">
+                    {formatPeso(p.releasedAt ? Number(p.platformFeeAmount) || 0 : platformFeeFor(Number(p.amount)))}
                   </td>
                   <td data-label="Seller Net" className="py-3.5 px-3 text-xs font-bold whitespace-nowrap">
-                    {formatPeso(Number(p.sellerNetAmount) || Number(p.amount) * 0.9)}
+                    {formatPeso(p.releasedAt ? Number(p.sellerNetAmount) || 0 : sellerNetFor(Number(p.amount)))}
                   </td>
                   <td data-label="Status" className="py-3.5 px-3">
                     <span className="inline-block px-2.5 py-1 rounded-full bg-[var(--surface-soft)] text-[11px] font-extrabold capitalize whitespace-nowrap">

@@ -199,10 +199,10 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
         { id: 'dashboard', label: 'Super Admin Panel', shortLabel: 'Control', href: '/module/super-admin', icon: 'shield' },
         { id: 'admins', label: 'Admin Management', shortLabel: 'Admins', href: '/module/super-admin/admins', icon: 'users' },
         { id: 'audit-trail', label: 'Audit Trail', shortLabel: 'Audit', href: '/module/super-admin/audit-trail', icon: 'flag' },
-        { id: 'reports', label: 'System Reports', shortLabel: 'Reports', href: '/module/super-admin/reports', icon: 'chart' },
-        { id: 'analytics', label: 'Analytics', shortLabel: 'Stats', href: '/module/super-admin/analytics', icon: 'chart' },
         { id: 'support', label: 'Live Support', shortLabel: 'Support', href: '/module/super-admin/support', icon: 'headset' },
-        { id: 'refunds', label: 'Refund Disputes', shortLabel: 'Refunds', href: '/module/super-admin/refunds', icon: 'wallet' },
+        // Hidden from the menu to match the documented Super Admin scope. The pages still exist:
+        // System Reports (/module/super-admin/reports), Analytics (/module/super-admin/analytics),
+        // Refund Disputes (/module/super-admin/refunds). Re-add an entry here to show it again.
       ],
       secondary: [
         { label: 'Admin Hub · Dashboard', href: '/module/admin' },

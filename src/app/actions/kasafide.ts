@@ -6,6 +6,7 @@ import { createPaymongoRefund } from '@/lib/paymongo'
 import { ownsPath, ownsPublicUrl } from '@/lib/storage'
 import { isVerifiedMember } from '@/lib/verified-member'
 import { validateListingPrice } from '@/lib/listing-price'
+import { platformFeeFor, sellerNetFor } from '@/lib/platform-fee'
 
 // Payload IDs in this schema are numeric; normalize any string form to number at the boundary.
 const STAFF_ROLES = ['admin', 'superadmin', 'super_duper_admin']
@@ -691,7 +692,7 @@ export async function adminDecideRefundAction(input: {
   }
 }
 
-// Admin releases the seller's net proceeds (amount − 10% Kasafide fee) after
+// Admin releases the seller's net proceeds (amount − ₱10 Kasafide fee) after
 // verifying the PayMongo payment / ruling a dispute for the seller. The admin
 // sends the money to the seller's payout account manually (GCash/bank) and
 // records that reference here — Kasafide never auto-sends to personal wallets.
@@ -720,8 +721,9 @@ export async function adminReleasePaymentAction(input: {
   if (payment.releasedAt) return { ok: false, error: 'This payment was already released to the seller.' }
 
   const amount = Number(payment.amount) || 0
-  const fee = Number(payment.platformFeeAmount) || Math.round(amount * 0.1 * 100) / 100
-  const net = Number(payment.sellerNetAmount) || Math.round((amount - fee) * 100) / 100
+  // Fee is fixed at release time with the current rule (flat ₱10), replacing older 10% estimates.
+  const fee = platformFeeFor(amount)
+  const net = sellerNetFor(amount)
 
   const payeeId = extractIdValue(payment.payee)
   const seller = payeeId
@@ -746,7 +748,7 @@ export async function adminReleasePaymentAction(input: {
       releasedBy: String(user.fullName || user.email || user.id),
       platformFeeAmount: fee,
       sellerNetAmount: net,
-      notes: `${payment.notes ? `${payment.notes}\n` : ''}[Admin ${user.fullName || user.email}] Released ₱${net.toLocaleString('en-PH', { minimumFractionDigits: 2 })} to seller (10% fee ₱${fee.toLocaleString('en-PH', { minimumFractionDigits: 2 })} retained). Payout ref: ${payoutReference}`,
+      notes: `${payment.notes ? `${payment.notes}\n` : ''}[Admin ${user.fullName || user.email}] Released ₱${net.toLocaleString('en-PH', { minimumFractionDigits: 2 })} to seller (platform fee ₱${fee.toLocaleString('en-PH', { minimumFractionDigits: 2 })} retained). Payout ref: ${payoutReference}`,
     },
   })
 
@@ -756,7 +758,7 @@ export async function adminReleasePaymentAction(input: {
     releaseNotes.push({
       recipient: payeeId,
       title: 'Payment released to you',
-      body: `Kasafide released ₱${net.toLocaleString('en-PH', { minimumFractionDigits: 2 })} for ${payment.referenceCode} (10% platform fee ₱${fee.toLocaleString('en-PH', { minimumFractionDigits: 2 })} deducted). Payout ref: ${payoutReference}.`,
+      body: `Kasafide released ₱${net.toLocaleString('en-PH', { minimumFractionDigits: 2 })} for ${payment.referenceCode} (platform fee ₱${fee.toLocaleString('en-PH', { minimumFractionDigits: 2 })} deducted). Payout ref: ${payoutReference}.`,
       link: '/module/seller/payments',
     })
   }
