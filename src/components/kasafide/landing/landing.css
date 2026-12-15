@@ -4178,3 +4178,29 @@ html:root .kf-landing nav.nav-photo .nav-logo { transition: color 0.45s ease; }
     font-size: 12px !important;
   }
 }
+/* ── Typing headline (TypingText in LandingSections.tsx), from the original landing page ── */
+/* min-height keeps the line from collapsing while a phrase is fully deleted. */
+/* Smaller than the white lines so the longest phrase ("Find verified properties.") stays on one line. */
+.kf-landing .hero-title-accent.hero-typing,
+.kf-landing .hero-photo .hero-title-accent.hero-typing {
+  min-height: 1.08em;
+  font-size: 0.68em;
+  white-space: nowrap;
+}
+.kf-landing .typing-cursor {
+  display: inline-block;
+  width: 3px;
+  height: 1em;
+  background: var(--heading-accent);
+  margin-left: 4px;
+  border-radius: 2px;
+  vertical-align: text-bottom;
+  animation: kfl-blinkCursor 0.8s step-end infinite;
+}
+@keyframes kfl-blinkCursor {
+  0%, 49%   { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kf-landing .typing-cursor { animation: none; }
+}

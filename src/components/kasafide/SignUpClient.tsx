@@ -14,9 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { KasafideLogo } from './KasafideLogo'
 import { SlowAmbientGlow } from './SlowAmbientGlow'
-import { FlashEntrain } from './FlashEntrain'
 import { ShaderBackground } from './ShaderBackground'
-import { StarsBackground } from './StarsBackground'
 
 const TODAY = new Date().toISOString().slice(0, 10)
 
@@ -170,9 +168,7 @@ export function SignUpClient() {
         />
         <div className="absolute inset-0 bg-gradient-to-br from-[var(--bg)]/90 via-[var(--surface)]/75 to-[var(--bg)]/90" />
         <SlowAmbientGlow className="absolute inset-0" />
-        <StarsBackground className="absolute inset-0" />
         <ShaderBackground className="absolute inset-0 opacity-75" />
-        <FlashEntrain className="absolute inset-0" />
       </div>
 
       {/* Desktop pinned Back to Home */}

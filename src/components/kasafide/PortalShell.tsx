@@ -9,7 +9,6 @@ import { signOutInPlace } from '@/lib/app-session-browser'
 import { THEME_EVENT, THEME_KEY } from '@/lib/theme-script'
 import type { PortalNotificationItem, PortalUserSummary } from '@/lib/portal-guard'
 import { KasafideLogo } from './KasafideLogo'
-import { StarsBackground } from './StarsBackground'
 import { GuidedTour, startGuidedTour } from './GuidedTour'
 import { Toaster } from './Toaster'
 import { withToast } from '@/lib/toast'
@@ -397,7 +396,6 @@ export function PortalShell({
 
   return (
     <div className="relative min-h-screen flex bg-[var(--bg)] text-[var(--text)]">
-      <StarsBackground className="fixed inset-0 z-0" />
 
       {/* Desktop Collapsible Rail Sidebar */}
       <aside

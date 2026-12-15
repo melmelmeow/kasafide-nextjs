@@ -165,12 +165,6 @@ function NavLinks({ compact, activePage }: { compact: boolean; activePage: strin
   const activeNavKey = activeSection?.navKey ?? (activePage === 'home' ? 'top' : activePage)
   const targetNavKey = hover ?? activeNavKey
 
-  const compactLabel =
-    pathname === '/'
-      ? activeSection?.label ?? 'Home'
-      : LINKS.find((l) => l.key === activePage)?.label ??
-        (activePage.charAt(0).toUpperCase() + activePage.slice(1))
-
   useEffect(() => {
     const box = boxRef.current
     if (!box) return
@@ -185,40 +179,19 @@ function NavLinks({ compact, activePage }: { compact: boolean; activePage: strin
     return () => ro?.disconnect()
   }, [targetNavKey, compact])
 
+  // Past the hero the bar keeps every link, just smaller; the pill marks the section you're in.
   return (
-    <div className="hidden lg:grid items-center justify-items-center">
-      {/* Compact active section indicator */}
-      <div
-        aria-hidden={!compact}
-        className={`col-start-1 row-start-1 flex items-center gap-2 px-3 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          compact
-            ? 'opacity-100 scale-100 pointer-events-auto'
-            : 'opacity-0 scale-95 pointer-events-none'
-        }`}
-      >
-        <span className="h-1.5 w-1.5 rounded-full bg-[var(--primary)] shadow-[0_0_8px_var(--primary)] shrink-0" />
-        <span
-          key={compactLabel}
-          className="text-[13px] font-bold tracking-tight text-[var(--text)] whitespace-nowrap"
-        >
-          {compactLabel}
-        </span>
-      </div>
-
-      {/* Expanded full navigation links */}
+    <div className="hidden lg:flex items-center justify-center">
       <div
         ref={boxRef}
-        aria-hidden={compact}
         onMouseLeave={() => setHover(null)}
-        className={`col-start-1 row-start-1 relative flex items-center gap-1 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          compact
-            ? 'opacity-0 scale-95 pointer-events-none max-w-0 overflow-hidden'
-            : 'opacity-100 scale-100 pointer-events-auto max-w-[520px]'
+        className={`relative flex items-center transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          compact ? 'gap-0.5' : 'gap-1'
         }`}
       >
         <span
           aria-hidden="true"
-          className="absolute left-0 top-1/2 h-8 -mt-4 rounded-full bg-[var(--primary)]/15 shadow-[inset_0_0_0_1px_rgb(var(--primary-rgb)/0.28)] pointer-events-none transition-[transform,width,opacity] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-opacity"
+          className={`absolute left-0 top-1/2 rounded-full ${compact ? 'h-7 -mt-3.5' : 'h-8 -mt-4'} bg-[var(--primary)]/15 shadow-[inset_0_0_0_1px_rgb(var(--primary-rgb)/0.28)] pointer-events-none transition-[transform,width,opacity] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-opacity`}
           style={
             pill
               ? { transform: `translateX(${pill.x}px)`, width: `${pill.w}px`, opacity: 1 }
@@ -233,7 +206,6 @@ function NavLinks({ compact, activePage }: { compact: boolean; activePage: strin
               key={item.key}
               href={item.href}
               data-key={item.key}
-              tabIndex={compact ? -1 : undefined}
               aria-current={on ? 'location' : undefined}
               onMouseEnter={() => setHover(item.key)}
               onFocus={() => setHover(item.key)}
@@ -244,7 +216,9 @@ function NavLinks({ compact, activePage }: { compact: boolean; activePage: strin
                   window.scrollTo({ top: 0, behavior: 'smooth' })
                 }
               }}
-              className={`relative z-[1] px-3.5 py-[7px] rounded-full text-[13.5px] whitespace-nowrap transition-colors duration-300 ${
+              className={`relative z-[1] rounded-full whitespace-nowrap transition-[color,padding,font-size] duration-300 ${
+                compact ? 'px-3 py-[5px] text-[12.5px]' : 'px-3.5 py-[7px] text-[13.5px]'
+              } ${
                 lit ? 'text-[var(--text)]' : 'text-[var(--text-soft)]'
               } ${on ? 'font-bold' : 'font-semibold'}`}
             >
@@ -272,7 +246,7 @@ function rolePortalHref(role?: string): string {
 }
 
 function ThemeToggle() {
-  const [theme, setTheme] = useState<'light' | 'dark'>('light')
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark')
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
@@ -347,7 +321,7 @@ export function PublicNavbar({ activePage = 'home' }: { activePage?: string }) {
           }
         }}
         className={`fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-20px)] transition-[max-width,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          compact ? 'lg:max-w-[460px] scale-[0.985]' : 'max-w-[1180px] scale-100'
+          compact ? 'max-w-[1180px] lg:max-w-[960px] scale-[0.985]' : 'max-w-[1180px] scale-100'
         }`}
       >
         <nav
@@ -363,7 +337,7 @@ export function PublicNavbar({ activePage = 'home' }: { activePage?: string }) {
           >
             <span
               className={`hidden sm:inline-flex items-center overflow-hidden transition-[max-width,opacity,margin] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                compact ? 'max-w-0 opacity-0 mr-0' : 'max-w-[48px] opacity-100 mr-2'
+                'max-w-[48px] opacity-100 mr-2'
               }`}
             >
               <span className="relative w-7 h-7 rounded-md overflow-hidden shrink-0 inline-flex items-center justify-center">
@@ -402,13 +376,13 @@ export function PublicNavbar({ activePage = 'home' }: { activePage?: string }) {
                 </Link>
                 <div
                   className={`overflow-hidden transition-[max-width,opacity,margin] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                    compact ? 'max-w-0 opacity-0 ml-0 pointer-events-none' : 'max-w-[110px] opacity-100 ml-2'
+                    'max-w-[110px] opacity-100 ml-2'
                   }`}
                 >
                   <GlassButton
                     type="button"
                     variant="secondary"
-                    tabIndex={compact ? -1 : undefined}
+                    
                     onClick={() => signOutInPlace(router)}
                     className="px-3.5 py-2 !rounded-full font-semibold text-[12.5px] whitespace-nowrap hover:!text-[var(--danger)] cursor-pointer"
                   >
@@ -424,19 +398,19 @@ export function PublicNavbar({ activePage = 'home' }: { activePage?: string }) {
                     variant="primary"
                     className={`${compact ? 'px-4 py-1.5 text-[12.5px]' : 'px-5 py-2 text-[13px]'} !rounded-full font-bold transition-all duration-300`}
                   >
-                    Login
+                    Sign In
                   </GlassButton>
                 </Link>
                 <div
                   className={`overflow-hidden transition-[max-width,opacity,margin] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                    compact ? 'max-w-0 opacity-0 ml-0 pointer-events-none' : 'max-w-[110px] opacity-100 ml-2'
+                    'max-w-[110px] opacity-100 ml-2'
                   }`}
                 >
-                  <Link href="/auth/signup" tabIndex={compact ? -1 : undefined}>
+                  <Link href="/auth/signup" >
                     <GlassButton
                       type="button"
                       variant="secondary"
-                      className="px-5 py-2 !rounded-full font-bold text-[13px] whitespace-nowrap !bg-white/10 hover:!bg-white/18 !border-white/20 !text-[var(--text)]"
+                      className={`${compact ? "px-4 py-1.5 text-[12.5px]" : "px-5 py-2 text-[13px]"} !rounded-full font-bold whitespace-nowrap transition-all duration-300 !bg-white/10 hover:!bg-white/18 !border-white/20 !text-[var(--text)]`}
                     >
                       Sign Up
                     </GlassButton>
@@ -480,7 +454,7 @@ export function PublicNavbar({ activePage = 'home' }: { activePage?: string }) {
 
         {/* Mobile Dropdown Sheet */}
         {mobileMenuOpen && (
-          <div className="lg:hidden mt-2 rounded-3xl border border-[var(--glass-border)] bg-[var(--surface)] p-4 shadow-2xl">
+          <div className="lg:hidden mt-2 rounded-3xl kf-glass-pill p-4 shadow-2xl">
             <div className="flex flex-col gap-2 mb-3">
               {LINKS.map((item) => {
                 const isActive = item.key === (activePage === 'home' ? 'top' : activePage)

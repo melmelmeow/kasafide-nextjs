@@ -720,11 +720,11 @@ export interface Payment {
   status: 'pending_verification' | 'confirmed' | 'rejected' | 'refund_requested' | 'refunded';
   notes?: string | null;
   /**
-   * Kasafide 10% fee withheld from seller proceeds.
+   * Kasafide ₱10 platform fee withheld from seller proceeds.
    */
   platformFeeAmount?: number | null;
   /**
-   * Amount released to the seller after the 10% fee.
+   * Amount released to the seller after the ₱10 platform fee.
    */
   sellerNetAmount?: number | null;
   releasedAt?: string | null;

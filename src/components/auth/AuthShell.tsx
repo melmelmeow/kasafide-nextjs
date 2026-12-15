@@ -2,10 +2,8 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { StarsBackground } from '@/components/kasafide/StarsBackground'
 import { SlowAmbientGlow } from '@/components/kasafide/SlowAmbientGlow'
 import { ShaderBackground } from '@/components/kasafide/ShaderBackground'
-import { FlashEntrain } from '@/components/kasafide/FlashEntrain'
 
 /** Shared auth page shell — same starry hero design as Sign In (SignInClient). */
 export function AuthShell({ children }: { children: React.ReactNode }) {
@@ -21,9 +19,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         />
         <div className="absolute inset-0 bg-gradient-to-br from-[var(--bg)]/90 via-[var(--surface)]/75 to-[var(--bg)]/90" />
         <SlowAmbientGlow className="absolute inset-0" />
-        <StarsBackground className="absolute inset-0" />
         <ShaderBackground className="absolute inset-0 opacity-75" />
-        <FlashEntrain className="absolute inset-0" />
       </div>
 
       <Link

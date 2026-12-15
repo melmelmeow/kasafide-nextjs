@@ -177,6 +177,49 @@ function go(href: string) {
 }
 
 // Blur Text: each word starts blurred and lifted, then settles, one after another.
+// Typing headline from the original landing page (public/assets/js/index.js before the Nov 8 redesign):
+// types a phrase, holds it, deletes it, then moves on to the next.
+const TYPING_PHRASES = [
+  'Find your home.',
+  'Find verified properties.',
+  'Find your perfect place.',
+  'Find trusted listings.',
+  'Find your next home.',
+]
+
+function TypingText() {
+  const [displayed, setDisplayed] = useState('')
+  const [phraseIdx, setPhraseIdx] = useState(0)
+  const [deleting, setDeleting] = useState(false)
+
+  useEffect(() => {
+    const current = TYPING_PHRASES[phraseIdx]
+    let timer: ReturnType<typeof setTimeout>
+    if (!deleting) {
+      if (displayed.length < current.length) {
+        timer = setTimeout(() => setDisplayed(current.slice(0, displayed.length + 1)), 68 + Math.random() * 38)
+      } else {
+        timer = setTimeout(() => setDeleting(true), 1900)
+      }
+    } else if (displayed.length > 0) {
+      timer = setTimeout(() => setDisplayed((d) => d.slice(0, -1)), 28 + Math.random() * 18)
+    } else {
+      timer = setTimeout(() => {
+        setPhraseIdx((i) => (i + 1) % TYPING_PHRASES.length)
+        setDeleting(false)
+      }, 280)
+    }
+    return () => clearTimeout(timer)
+  }, [displayed, deleting, phraseIdx])
+
+  return (
+    <>
+      {displayed}
+      <span className="typing-cursor" aria-hidden="true" />
+    </>
+  )
+}
+
 function BlurText({ text, delay = 0, step = 0.09 }: { text: string; delay?: number; step?: number }) {
   const words = text.split(' ')
   return (
@@ -313,8 +356,8 @@ function Hero({ featured, allCards }: { featured: Card[]; allCards?: Card[] }) {
           <BlurText text="Buy. Sell. Rent." />
           <br />
           <BlurText text="All in one place." delay={0.27} />
-          <span className="hero-title-accent shiny-text blur-word" style={{ animationDelay: '0.6s, 2.4s' }}>
-            Verified, every time.
+          <span className="hero-title-accent hero-typing">
+            <TypingText />
           </span>
         </h1>
         <p className="hero-desc">
