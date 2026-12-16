@@ -1,6 +1,6 @@
 import 'server-only'
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
-import { putBlob } from '@/lib/storage-pg'
+import { deleteBlob, getBlob, putBlob } from '@/lib/storage-pg'
 
 /**
  * File storage for Kasafide uploads (listing photos, ID photos, selfies, ownership documents,
@@ -23,8 +23,10 @@ import { putBlob } from '@/lib/storage-pg'
  * Storage URLs stored in listings.photoUrls; ownsPublicUrl still accepts them.
  */
 
-export const PUBLIC_BUCKET = process.env.SUPABASE_PUBLIC_BUCKET || 'listing-images'
-export const PRIVATE_BUCKET = process.env.SUPABASE_PRIVATE_BUCKET || 'verification-docs'
+export const PUBLIC_BUCKET =
+  process.env.SUPABASE_BUCKET_PUBLIC || process.env.SUPABASE_PUBLIC_BUCKET || 'listing-images'
+export const PRIVATE_BUCKET =
+  process.env.SUPABASE_BUCKET_PRIVATE || process.env.SUPABASE_PRIVATE_BUCKET || 'verification-docs'
 
 export type UploadKind = 'listing-photo' | 'avatar' | 'id-photo' | 'selfie' | 'ownership-doc' | 'payment-proof'
 
@@ -94,17 +96,92 @@ export function publicFileUrl(path: string): string {
   return `${siteOrigin()}/api/files/public/${path}`
 }
 
+function requireSigningSecret(): string {
+  const secret = process.env.PAYLOAD_SECRET
+  if (!secret) {
+    throw new Error('PAYLOAD_SECRET is not set; private file signing is unavailable.')
+  }
+  return secret
+}
+
 function signPrivate(path: string, exp: number): string {
-  return createHmac('sha256', process.env.PAYLOAD_SECRET || '')
+  return createHmac('sha256', requireSigningSecret())
     .update(`${path}.${exp}`)
     .digest('hex')
 }
 
 export function verifyPrivateSignature(path: string, exp: number, sig: string): boolean {
+  if (!process.env.PAYLOAD_SECRET) return false
   if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return false
   const expected = Buffer.from(signPrivate(path, exp))
   const given = Buffer.from(sig)
   return expected.length === given.length && timingSafeEqual(expected, given)
+}
+
+function supabaseStorageConfig(): { baseUrl: string; serviceKey: string } | null {
+  const baseUrl = getSupabaseServerUrl()
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+  if (!baseUrl || !serviceKey) return null
+  return { baseUrl, serviceKey }
+}
+
+async function trySupabasePut(bucket: string, path: string, data: Buffer, mimeType: string): Promise<boolean> {
+  const cfg = supabaseStorageConfig()
+  if (!cfg) return false
+  try {
+    const res = await fetch(`${cfg.baseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${path}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cfg.serviceKey}`,
+        apikey: cfg.serviceKey,
+        'Content-Type': mimeType,
+        'x-upsert': 'true',
+      },
+      body: new Uint8Array(data),
+      signal: AbortSignal.timeout(4000),
+    })
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
+async function trySupabaseGet(bucket: string, path: string): Promise<{ data: Buffer; mimeType: string } | null> {
+  const cfg = supabaseStorageConfig()
+  if (!cfg) return null
+  try {
+    const res = await fetch(`${cfg.baseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${path}`, {
+      headers: {
+        Authorization: `Bearer ${cfg.serviceKey}`,
+        apikey: cfg.serviceKey,
+      },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(4000),
+    })
+    if (!res.ok) return null
+    const data = Buffer.from(await res.arrayBuffer())
+    const mimeType = res.headers.get('content-type') || 'application/octet-stream'
+    return { data, mimeType }
+  } catch {
+    return null
+  }
+}
+
+async function trySupabaseDelete(bucket: string, path: string): Promise<void> {
+  const cfg = supabaseStorageConfig()
+  if (!cfg) return
+  try {
+    await fetch(`${cfg.baseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${path}`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${cfg.serviceKey}`,
+        apikey: cfg.serviceKey,
+      },
+      signal: AbortSignal.timeout(4000),
+    })
+  } catch {
+    // Non-fatal: also clean up Postgres fallback below
+  }
 }
 
 function bucketName(which: 'public' | 'private'): string {
@@ -132,7 +209,13 @@ export async function storeUpload(
   const path = `${userId}/${rule.folder}/${randomUUID()}.${EXTENSIONS[file.type] || 'bin'}`
   try {
     const data = Buffer.from(await file.arrayBuffer())
-    await putBlob(bucketName(rule.bucket), path, data, file.type)
+    // For private documents, prefer Supabase self-hosted Storage (SUPABASE_BUCKET_PRIVATE) when reachable,
+    // otherwise store AES-256-GCM encrypted in Postgres upload_blobs.
+    const storedInSupabase =
+      rule.bucket === 'private' ? await trySupabasePut(PRIVATE_BUCKET, path, data, file.type) : false
+    if (!storedInSupabase) {
+      await putBlob(bucketName(rule.bucket), path, data, file.type)
+    }
   } catch (err) {
     console.error(`[storage] upload failed (kind=${kind}):`, err)
     throw new UploadError('Photo storage is temporarily unavailable. Please try again in a bit.')
@@ -165,9 +248,20 @@ export function ownsPublicUrl(userId: string, kind: UploadKind, url: unknown): u
   return url.startsWith(base) && ownsPath(userId, kind, url.slice(base.length))
 }
 
+export async function readPrivateObject(path: string): Promise<{ data: Buffer; mimeType: string } | null> {
+  const fromPg = await getBlob('private', path).catch(() => null)
+  if (fromPg) return fromPg
+  return trySupabaseGet(PRIVATE_BUCKET, path)
+}
+
+export async function deletePrivateObject(path: string | null | undefined): Promise<void> {
+  if (!path) return
+  await Promise.allSettled([deleteBlob('private', path), trySupabaseDelete(PRIVATE_BUCKET, path)])
+}
+
 /** Short-lived signed link to a private file, for the owner or an admin. Null when it can't be made. */
 export async function signedUrl(path: string | null | undefined, seconds = 600): Promise<string | null> {
-  if (!path || !isStorageConfigured()) return null
+  if (!path || !isStorageConfigured() || !process.env.PAYLOAD_SECRET) return null
   const exp = Math.floor(Date.now() / 1000) + seconds
   return `${siteOrigin()}/api/files/private/${path}?exp=${exp}&sig=${signPrivate(path, exp)}`
 }

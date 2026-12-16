@@ -107,8 +107,20 @@ export const Listings: CollectionConfig = {
     delete: isAppStaff,
   },
   hooks: {
+    beforeValidate: [
+      ({ data, originalDoc }) => {
+        if (!data) return data
+        const price = data.price ?? originalDoc?.price
+        const listingType = data.listingType ?? originalDoc?.listingType
+        if (price !== undefined && listingType !== undefined) {
+          const err = validateListingPrice(price, listingType)
+          if (err) throw new Error(err)
+        }
+        return data
+      },
+    ],
     beforeChange: [
-      ({ data, req, operation }) => {
+      ({ data, originalDoc, req, operation }) => {
         if (!data) return data
         const user = getReqUser(req)
         if (
@@ -122,6 +134,12 @@ export const Listings: CollectionConfig = {
             data.status = 'pending'
           }
           data.titleVerified = false
+        }
+        const nextStatus = data.status ?? originalDoc?.status
+        if (nextStatus === 'approved' && !data.expiresAt && !originalDoc?.expiresAt) {
+          const exp = new Date()
+          exp.setMonth(exp.getMonth() + 6)
+          data.expiresAt = exp.toISOString()
         }
         return data
       },
@@ -144,6 +162,7 @@ export const Listings: CollectionConfig = {
         { label: 'Approved (Live)', value: 'approved' },
         { label: 'Rejected', value: 'rejected' },
         { label: 'Closed / Occupied', value: 'closed' },
+        { label: 'Expired (Hidden)', value: 'expired' },
       ],
       admin: { position: 'sidebar' },
     },
@@ -267,6 +286,19 @@ export const Listings: CollectionConfig = {
         { name: 'totalUnits', type: 'number', defaultValue: 1, min: 1 },
         { name: 'availableUnits', type: 'number', defaultValue: 1, min: 0 },
       ],
+    },
+    {
+      type: 'row',
+      fields: [
+        { name: 'registryOfDeeds', type: 'text', index: true },
+        { name: 'titleNumber', type: 'text', index: true },
+      ],
+    },
+    {
+      name: 'expiresAt',
+      type: 'date',
+      index: true,
+      admin: { position: 'sidebar', description: 'Automatically hidden 6 months after approval.' },
     },
     {
       name: 'ownershipDocType',

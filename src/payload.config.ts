@@ -18,7 +18,9 @@ import { Listings } from './collections/Listings'
 import { ViewingRequests } from './collections/ViewingRequests'
 import { Messages } from './collections/Messages'
 import { Payments } from './collections/Payments'
-import { Reviews } from './collections/Reviews'
+import { ConsentLogs } from './collections/ConsentLogs'
+import { WebhookEvents } from './collections/WebhookEvents'
+import { Complaints } from './collections/Complaints'
 import { VerificationSubmissions } from './collections/VerificationSubmissions'
 import { ListingReports } from './collections/ListingReports'
 import { Notifications } from './collections/Notifications'
@@ -50,7 +52,9 @@ export default buildConfig({
     ViewingRequests,
     Messages,
     Payments,
-    Reviews,
+    ConsentLogs,
+    WebhookEvents,
+    Complaints,
     VerificationSubmissions,
     ListingReports,
     Notifications,

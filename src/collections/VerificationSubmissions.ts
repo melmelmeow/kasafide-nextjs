@@ -79,6 +79,14 @@ export const VerificationSubmissions: CollectionConfig = {
   fields: [
     { name: 'user', type: 'relationship', relationTo: 'users', required: true, index: true },
     {
+      name: 'sha256',
+      type: 'text',
+      unique: true,
+      index: true,
+      admin: { readOnly: true, position: 'sidebar' },
+      access: { read: isAppStaffField },
+    },
+    {
       name: 'idType',
       type: 'select',
       required: true,

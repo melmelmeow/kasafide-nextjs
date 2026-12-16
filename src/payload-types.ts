@@ -152,7 +152,9 @@ export interface Config {
     'viewing-requests': ViewingRequest;
     messages: Message;
     payments: Payment;
-    reviews: Review;
+    'consent-logs': ConsentLog;
+    'webhook-events': WebhookEvent;
+    complaints: Complaint;
     'verification-submissions': VerificationSubmission;
     'listing-reports': ListingReport;
     notifications: Notification;
@@ -177,7 +179,9 @@ export interface Config {
     'viewing-requests': ViewingRequestsSelect<false> | ViewingRequestsSelect<true>;
     messages: MessagesSelect<false> | MessagesSelect<true>;
     payments: PaymentsSelect<false> | PaymentsSelect<true>;
-    reviews: ReviewsSelect<false> | ReviewsSelect<true>;
+    'consent-logs': ConsentLogsSelect<false> | ConsentLogsSelect<true>;
+    'webhook-events': WebhookEventsSelect<false> | WebhookEventsSelect<true>;
+    complaints: ComplaintsSelect<false> | ComplaintsSelect<true>;
     'verification-submissions': VerificationSubmissionsSelect<false> | VerificationSubmissionsSelect<true>;
     'listing-reports': ListingReportsSelect<false> | ListingReportsSelect<true>;
     notifications: NotificationsSelect<false> | NotificationsSelect<true>;
@@ -527,7 +531,7 @@ export interface Listing {
   id: number;
   title: string;
   slug: string;
-  status: 'draft' | 'pending' | 'approved' | 'rejected' | 'closed';
+  status: 'draft' | 'pending' | 'approved' | 'rejected' | 'closed' | 'expired';
   seller: number | User;
   propertyType: 'house' | 'apartment' | 'condo' | 'commercial' | 'lot';
   listingType: 'rent' | 'sale';
@@ -561,6 +565,12 @@ export interface Listing {
   hasMultipleUnits?: boolean | null;
   totalUnits?: number | null;
   availableUnits?: number | null;
+  registryOfDeeds?: string | null;
+  titleNumber?: string | null;
+  /**
+   * Automatically hidden 6 months after approval.
+   */
+  expiresAt?: string | null;
   ownershipDocType?: ('tct' | 'cct' | 'deed_of_sale' | 'tax_declaration' | 'spa_authorization') | null;
   ownershipVerificationStatus?: ('unverified' | 'pending' | 'action_required' | 'verified') | null;
   latitude?: number | null;
@@ -764,15 +774,96 @@ export interface Payment {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "reviews".
+ * via the `definition` "consent-logs".
  */
-export interface Review {
+export interface ConsentLog {
   id: number;
-  listing: number | Listing;
-  reviewer: number | User;
-  seller: number | User;
-  rating: number;
-  comment: string;
+  user: number | User;
+  consentType: 'privacy_policy' | 'terms_of_service' | 'kyc_biometric' | 'everify_check' | 'marketing';
+  policyVersion: string;
+  granted: boolean;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+  consentedAt: string;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "webhook-events".
+ */
+export interface WebhookEvent {
+  id: number;
+  provider: 'paymongo' | 'resend' | 'everify' | 'supabase';
+  eventId: string;
+  eventType: string;
+  status: 'received' | 'processed' | 'failed' | 'ignored';
+  payloadHash?: string | null;
+  rawPayload?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  errorMessage?: string | null;
+  processedAt?: string | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "complaints".
+ */
+export interface Complaint {
+  id: number;
+  complainant: number | User;
+  againstUser?: (number | null) | User;
+  listing?: (number | null) | Listing;
+  category: 'fraud' | 'harassment' | 'misrepresentation' | 'privacy_violation' | 'payment_dispute' | 'other';
+  subject: string;
+  description: string;
+  status: 'open' | 'investigating' | 'resolved' | 'dismissed';
+  resolutionNotes?: string | null;
+  resolvedAt?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -801,6 +892,7 @@ export interface Review {
 export interface VerificationSubmission {
   id: number;
   user: number | User;
+  sha256?: string | null;
   idType: 'drivers_license' | 'passport' | 'philid' | 'umid' | 'postal_id';
   idNumberLast4?: string | null;
   selfieCaptured?: boolean | null;
@@ -1060,8 +1152,16 @@ export interface PayloadLockedDocument {
         value: number | Payment;
       } | null)
     | ({
-        relationTo: 'reviews';
-        value: number | Review;
+        relationTo: 'consent-logs';
+        value: number | ConsentLog;
+      } | null)
+    | ({
+        relationTo: 'webhook-events';
+        value: number | WebhookEvent;
+      } | null)
+    | ({
+        relationTo: 'complaints';
+        value: number | Complaint;
       } | null)
     | ({
         relationTo: 'verification-submissions';
@@ -1335,6 +1435,9 @@ export interface ListingsSelect<T extends boolean = true> {
   hasMultipleUnits?: T;
   totalUnits?: T;
   availableUnits?: T;
+  registryOfDeeds?: T;
+  titleNumber?: T;
+  expiresAt?: T;
   ownershipDocType?: T;
   ownershipVerificationStatus?: T;
   latitude?: T;
@@ -1416,14 +1519,53 @@ export interface PaymentsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "reviews_select".
+ * via the `definition` "consent-logs_select".
  */
-export interface ReviewsSelect<T extends boolean = true> {
+export interface ConsentLogsSelect<T extends boolean = true> {
+  user?: T;
+  consentType?: T;
+  policyVersion?: T;
+  granted?: T;
+  ipAddress?: T;
+  userAgent?: T;
+  consentedAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "webhook-events_select".
+ */
+export interface WebhookEventsSelect<T extends boolean = true> {
+  provider?: T;
+  eventId?: T;
+  eventType?: T;
+  status?: T;
+  payloadHash?: T;
+  rawPayload?: T;
+  errorMessage?: T;
+  processedAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "complaints_select".
+ */
+export interface ComplaintsSelect<T extends boolean = true> {
+  complainant?: T;
+  againstUser?: T;
   listing?: T;
-  reviewer?: T;
-  seller?: T;
-  rating?: T;
-  comment?: T;
+  category?: T;
+  subject?: T;
+  description?: T;
+  status?: T;
+  resolutionNotes?: T;
+  resolvedAt?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1435,6 +1577,7 @@ export interface ReviewsSelect<T extends boolean = true> {
  */
 export interface VerificationSubmissionsSelect<T extends boolean = true> {
   user?: T;
+  sha256?: T;
   idType?: T;
   idNumberLast4?: T;
   selfieCaptured?: T;
@@ -1688,7 +1831,9 @@ export interface CollectionQueryWidget {
       | 'viewing-requests'
       | 'messages'
       | 'payments'
-      | 'reviews'
+      | 'consent-logs'
+      | 'webhook-events'
+      | 'complaints'
       | 'verification-submissions'
       | 'listing-reports'
       | 'notifications'
@@ -1727,7 +1872,9 @@ export interface ActivityWidget {
           | 'viewing-requests'
           | 'messages'
           | 'payments'
-          | 'reviews'
+          | 'consent-logs'
+          | 'webhook-events'
+          | 'complaints'
           | 'verification-submissions'
           | 'listing-reports'
           | 'notifications'

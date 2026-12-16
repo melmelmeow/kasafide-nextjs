@@ -6,7 +6,7 @@ import { DidYouMean } from '@/components/kasafide/search/DidYouMean'
 import Link from 'next/link'
 import { Search, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { adminModerateUserAction } from '@/app/actions/kasafide'
+import { adminDeleteUserAction, adminModerateUserAction } from '@/app/actions/kasafide'
 import { AdminVerificationReviewDrawer } from '@/components/kasafide/AdminVerificationReviewDrawer'
 import { VerificationStatusBadge } from '@/components/kasafide/VerificationBadge'
 import { withToast } from '@/lib/toast'
@@ -20,7 +20,15 @@ export type AdminUserRow = {
   moaSigned: boolean
 }
 
-export function AdminUsersClient({ rows }: { rows: AdminUserRow[] }) {
+export function AdminUsersClient({
+  rows,
+  canDelete = false,
+  currentUserId,
+}: {
+  rows: AdminUserRow[]
+  canDelete?: boolean
+  currentUserId?: string
+}) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [roleFilter, setRoleFilter] = useState('')
@@ -152,6 +160,30 @@ export function AdminUsersClient({ rows }: { rows: AdminUserRow[] }) {
                           className="px-3 py-1.5 rounded-xl bg-[var(--danger)]/15 text-[var(--danger)] text-xs font-bold cursor-pointer"
                         >
                           Suspend
+                        </button>
+                      )}
+                    {canDelete &&
+                      u.id !== currentUserId &&
+                      !['superadmin', 'super_duper_admin'].includes(u.role) && (
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => {
+                            if (
+                              !window.confirm(
+                                `Permanently delete ${u.fullName} (${u.email}) and all of their records (email codes, preferences, verification docs, listings)? This cannot be undone.`,
+                              )
+                            ) {
+                              return
+                            }
+                            startTransition(async () => {
+                              await withToast(adminDeleteUserAction(u.id))
+                              router.refresh()
+                            })
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-[var(--danger)] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          Delete
                         </button>
                       )}
                   </div>
