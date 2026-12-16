@@ -11,7 +11,10 @@
     "generate:importmap": "cross-env NODE_OPTIONS=\"--no-deprecation\" payload generate:importmap",
     "generate:types": "cross-env NODE_OPTIONS=\"--no-deprecation\" payload generate:types",
     "payload": "cross-env NODE_OPTIONS=\"--no-deprecation\" payload",
-    "audit:prelaunch": "node .agent/skills/pre-launch-web-checker/bin/cli.js --dir . --url http://localhost:3000 --crawl 10 --timeout 30000"
+    "audit:prelaunch": "node .agent/skills/pre-launch-web-checker/bin/cli.js --dir . --url http://localhost:3000 --crawl 10 --timeout 30000",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "4.0.0-beta.10",
@@ -46,6 +49,7 @@
     "tailwind-merge": "^3.7.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "24.12.3",
     "@types/pg": "^8.23.1",
@@ -56,7 +60,8 @@
     "oxfmt": "^0.73.0",
     "postcss": "^8.5.0",
     "tailwindcss": "^4.0.0",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=20.0.0",
