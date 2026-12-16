@@ -6,6 +6,7 @@ import { PublicNavbar } from '@/components/kasafide/PublicNavbar'
 import { BrowseCatalogClient } from '@/components/kasafide/BrowseCatalogClient'
 import { PublicFooter } from '@/components/kasafide/PublicFooter'
 import { GlassButton } from '@/components/kasafide/GlassButton'
+import { redactListings } from '@/components/kasafide/listingPrivacy'
 
 export const revalidate = 60
 
@@ -40,7 +41,7 @@ export default async function BrowsePage() {
           </Link>
         </div>
         <Suspense fallback={<div className="min-h-[400px] animate-pulse rounded-2xl bg-[var(--surface)]" />}>
-          <BrowseCatalogClient listings={listings} barangays={barangays} />
+          <BrowseCatalogClient listings={redactListings(listings)} barangays={barangays} />
         </Suspense>
       </main>
       <PublicFooter />

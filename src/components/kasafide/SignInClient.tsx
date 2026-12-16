@@ -13,6 +13,8 @@ import { Label } from '@/components/ui/label'
 import { KasafideLogo } from './KasafideLogo'
 import { SlowAmbientGlow } from './SlowAmbientGlow'
 import { ShaderBackground } from './ShaderBackground'
+import { FieldError, PasswordToggle } from './AuthFieldFeedback'
+import { invalidInputClass, validateEmail, validateSignInPassword } from './authValidation'
 
 export function SignInClient() {
   const router = useRouter()
@@ -38,15 +40,29 @@ export function SignInClient() {
       : null
   )
 
+  // Field errors appear only after the first Login press, then update as the person types.
+  const [submitted, setSubmitted] = useState(false)
+  const emailError = submitted ? validateEmail(email) : ''
+  const passwordError = submitted ? validateSignInPassword(password) : ''
+
   async function submitCredentials(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
+    setSubmitted(true)
+    if (validateEmail(email)) {
+      document.getElementById('signin-email')?.focus()
+      return
+    }
+    if (validateSignInPassword(password)) {
+      document.getElementById('signin-password')?.focus()
+      return
+    }
     setBusy(true)
     try {
       const res = await fetch('/api/app-auth/login', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: email.trim(), password }),
       })
       const data = (await res.json()) as {
         ok?: boolean
@@ -203,21 +219,22 @@ export function SignInClient() {
             </button>
           </form>
         ) : (
-        <form onSubmit={submitCredentials} className="space-y-4">
+        <form onSubmit={submitCredentials} className="space-y-4" noValidate>
           <input type="text" name="website_url" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
           <div>
             <Label htmlFor="signin-email" className="block mb-1.5">Email</Label>
             <Input
               type="email"
-              required
+              autoComplete="email"
               value={email}
-              onChange={(e) => {
-                const v = e.target.value
-                setEmail(v)
-              }}
+              onChange={(e) => setEmail(e.target.value.replace(/\s/g, ''))}
               id="signin-email"
               placeholder="Enter your email"
+              className={emailError ? invalidInputClass : ''}
+              aria-invalid={emailError ? true : undefined}
+              aria-describedby={emailError ? 'signin-email-error' : undefined}
             />
+            <FieldError id="signin-email-error" message={emailError} />
           </div>
 
           <div>
@@ -225,25 +242,18 @@ export function SignInClient() {
             <div className="relative">
               <Input
                 type={showPw ? 'text' : 'password'}
-                required
+                autoComplete="current-password"
                 value={password}
-                onChange={(e) => {
-                  const v = e.target.value
-                  setPassword(v)
-                }}
+                onChange={(e) => setPassword(e.target.value)}
                 id="signin-password"
                 placeholder="Enter your password"
-                className="pr-10"
+                className={`pr-10 ${passwordError ? invalidInputClass : ''}`}
+                aria-invalid={passwordError ? true : undefined}
+                aria-describedby={passwordError ? 'signin-password-error' : undefined}
               />
-              <button
-                type="button"
-                aria-label="Toggle password visibility"
-                onClick={() => setShowPw((s) => !s)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--primary)] cursor-pointer text-xs font-bold"
-              >
-                {showPw ? 'Hide' : 'Show'}
-              </button>
+              <PasswordToggle visible={showPw} onToggle={() => setShowPw((s) => !s)} />
             </div>
+            <FieldError id="signin-password-error" message={passwordError} />
             <div className="flex justify-end mt-1.5">
               <Link
                 href="/auth/forgot-password"

@@ -4,12 +4,17 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { KasafideLogo } from '@/components/kasafide/KasafideLogo'
 import { AuthShell } from '@/components/auth/AuthShell'
+import { FieldError } from '@/components/kasafide/AuthFieldFeedback'
+import { validateEmail } from '@/components/kasafide/authValidation'
 
 export function ForgotPasswordClient() {
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
+  // The email error appears after the first submit, then updates as the person types.
+  const [submitted, setSubmitted] = useState(false)
+  const emailError = submitted ? validateEmail(email) : ''
 
   async function requestReset() {
     setError('')
@@ -60,9 +65,15 @@ export function ForgotPasswordClient() {
               e.preventDefault()
               const hp = (e.currentTarget.elements.namedItem('website_url') as HTMLInputElement | null)?.value
               if (hp) return
-              if (email.includes('@') && !sending) void requestReset()
+              setSubmitted(true)
+              if (validateEmail(email)) {
+                document.getElementById('forgot-email')?.focus()
+                return
+              }
+              if (!sending) void requestReset()
             }}
             className="space-y-4"
+            noValidate
           >
             <input type="text" name="website_url" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
             <h1 className="text-2xl font-black text-center text-[var(--text)]">Forgot Password?</h1>
@@ -70,15 +81,21 @@ export function ForgotPasswordClient() {
               Enter your registered Kasafide email address and we&apos;ll help you regain access.
             </p>
             <div>
-              <label className="block text-xs font-bold mb-1.5">Email Address</label>
+              <label htmlFor="forgot-email" className="block text-xs font-bold mb-1.5">Email Address</label>
               <input
+                id="forgot-email"
                 type="email"
-                required
+                autoComplete="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => setEmail(e.target.value.replace(/\s/g, ''))}
                 placeholder="you@example.com"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+                className={`w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm ${
+                  emailError ? '!border-[var(--danger)]' : ''
+                }`}
+                aria-invalid={emailError ? true : undefined}
+                aria-describedby={emailError ? 'forgot-email-error' : undefined}
               />
+              <FieldError id="forgot-email-error" message={emailError} />
             </div>
             {error && (
               <p role="alert" className="text-xs font-bold text-center text-[var(--danger)]">

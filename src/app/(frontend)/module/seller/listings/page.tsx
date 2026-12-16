@@ -30,7 +30,7 @@ export default async function SellerListingsPage() {
   ])
   const payload = await getPayloadClient()
 
-  const [res, viewingsRes, paymentsRes, reviewsRes] = await Promise.all([
+  const [res, viewingsRes, paymentsRes] = await Promise.all([
     payload
       .find({
         collection: 'listings',
@@ -56,17 +56,6 @@ export default async function SellerListingsPage() {
     payload
       .find({
         collection: 'payments',
-        user: rawUser,
-        overrideAccess: false,
-        where: { seller: { equals: rawUser.id } },
-        depth: 1,
-        limit: 200,
-        sort: '-createdAt',
-      })
-      .catch(() => ({ docs: [] })),
-    payload
-      .find({
-        collection: 'reviews',
         user: rawUser,
         overrideAccess: false,
         where: { seller: { equals: rawUser.id } },
@@ -114,18 +103,6 @@ export default async function SellerListingsPage() {
       referenceNumber: String(p.referenceNumber ?? ''),
       status: String(p.status ?? 'pending'),
       createdAt: String(p.createdAt ?? ''),
-    })
-  }
-
-  for (const r of reviewsRes.docs as unknown as Array<Record<string, unknown>>) {
-    const lid = relId(r.listing)
-    if (!lid || !historyByListing[lid]) continue
-    historyByListing[lid].reviews.push({
-      id: String(r.id ?? ''),
-      reviewerName: relName(r.reviewer, 'Verified Resident'),
-      rating: Number(r.rating ?? 5),
-      comment: String(r.comment ?? ''),
-      createdAt: String(r.createdAt ?? ''),
     })
   }
 

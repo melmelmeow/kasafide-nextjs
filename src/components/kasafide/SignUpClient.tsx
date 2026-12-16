@@ -15,6 +15,18 @@ import { Label } from '@/components/ui/label'
 import { KasafideLogo } from './KasafideLogo'
 import { SlowAmbientGlow } from './SlowAmbientGlow'
 import { ShaderBackground } from './ShaderBackground'
+import { FieldError, PasswordChecklist, PasswordToggle } from './AuthFieldFeedback'
+import {
+  cleanNameInput,
+  cleanPhoneInput,
+  invalidInputClass,
+  NAME_MAX,
+  validateConfirmPassword,
+  validateEmail,
+  validateName,
+  validateNewPassword,
+  validatePhone,
+} from './authValidation'
 
 const TODAY = new Date().toISOString().slice(0, 10)
 
@@ -30,6 +42,8 @@ export function SignUpClient() {
   const [phoneLocal, setPhoneLocal] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPw, setConfirmPw] = useState('')
+  const [showPw, setShowPw] = useState(false)
+  const [showConfirmPw, setShowConfirmPw] = useState(false)
   const [agreed, setAgreed] = useState(false)
 
   // Age gate runs BEFORE the signup form is shown, so under-18 users (email or
@@ -37,6 +51,8 @@ export function SignUpClient() {
   const [dob, setDob] = useState('')
   const [ageGatePassed, setAgeGatePassed] = useState(false)
   const [ageError, setAgeError] = useState('')
+  // The "I am 18 years old and above" button stays disabled until the legal notice is acknowledged.
+  const [ageNoticeRead, setAgeNoticeRead] = useState(false)
 
   // After account creation we email a 6-digit code; the account stays locked
   // until it's entered (server parks the session behind it).
@@ -48,6 +64,22 @@ export function SignUpClient() {
   const canSubmit = agreed
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Field errors appear only after the first Create Account press; from then on they update as
+  // the person types, so each one disappears as soon as it is fixed.
+  const [submitted, setSubmitted] = useState(false)
+  const fieldErrors = {
+    lastName: validateName(lastName, 'Surname'),
+    firstName: validateName(firstName, 'First name'),
+    email: validateEmail(email),
+    phone: validatePhone(phoneLocal),
+    password: validateNewPassword(password),
+    confirmPw: validateConfirmPassword(password, confirmPw),
+  }
+  const shown = (key: keyof typeof fieldErrors) => (submitted ? fieldErrors[key] : '')
+  const invalid = (key: keyof typeof fieldErrors) => (shown(key) ? invalidInputClass : '')
+  const aria = (key: keyof typeof fieldErrors, errorId: string) =>
+    shown(key) ? { 'aria-invalid': true as const, 'aria-describedby': errorId } : {}
 
   useEffect(() => {
     if (searchParams.get('role') === 'seller') {
@@ -68,7 +100,7 @@ export function SignUpClient() {
     }
     if (age < MIN_AGE) {
       setAgeError(
-        `You must be at least ${MIN_AGE} years old to create a Kasafide account. You cannot sign up at this age.`,
+        `You need to be at least ${MIN_AGE} years old to create a Kasafide account. You can still browse all verified listings without an account.`,
       )
       return
     }
@@ -78,17 +110,15 @@ export function SignUpClient() {
   async function submitSignUp(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
+    setSubmitted(true)
 
+    const firstInvalid = (Object.keys(fieldErrors) as (keyof typeof fieldErrors)[]).find((k) => fieldErrors[k])
+    if (firstInvalid) {
+      document.getElementById(`signup-${firstInvalid}`)?.focus()
+      return
+    }
     if (!agreed) {
       setError('Please agree to Kasafide Terms of Service and Privacy Policy.')
-      return
-    }
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters long.')
-      return
-    }
-    if (password !== confirmPw) {
-      setError('Passwords do not match.')
       return
     }
 
@@ -99,10 +129,10 @@ export function SignUpClient() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           role,
-          firstName,
-          lastName,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
           middleInitial,
-          email,
+          email: email.trim(),
           phone: phoneLocal,
           password,
           dateOfBirth: dob,
@@ -219,12 +249,52 @@ export function SignUpClient() {
               <DynamicWeightText text="Confirm your age" minWeight={450} maxWeight={900} sigma={80} />
             </h1>
             <p className="text-xs sm:text-sm text-center text-[var(--text-muted)]">
-              You must be {MIN_AGE} years old or older to create a Kasafide account. Enter your date of birth to continue.
+              Kasafide accounts are for adults only. Please read the notice below before you continue.
             </p>
+
+            {/* Legal basis for the 18+ rule. Browsing stays open to everyone; only accounts are 18+. */}
+            <section
+              aria-labelledby="age-notice-title"
+              className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5 text-[11.5px] leading-relaxed text-[var(--text-soft)] space-y-2"
+            >
+              <h2 id="age-notice-title" className="text-xs font-extrabold text-[var(--text)]">
+                Why you must be {MIN_AGE} or older
+              </h2>
+              <p>
+                Renting, buying, reserving, paying a deposit and signing a Memorandum of Agreement on Kasafide are legally
+                binding contracts. Under Philippine law, only persons of legal age can enter into them:
+              </p>
+              <ul className="list-disc pl-4 space-y-1">
+                <li>
+                  <strong className="text-[var(--text)]">RA 6809</strong> sets the age of majority at {MIN_AGE} years.
+                </li>
+                <li>
+                  <strong className="text-[var(--text)]">Civil Code, Art. 1327 and 1390</strong>: minors cannot give
+                  consent to a contract, and contracts they enter into can be annulled.
+                </li>
+                <li>
+                  <strong className="text-[var(--text)]">RA 10173 (Data Privacy Act)</strong>: creating an account
+                  involves your ID, photo and contact details, which we only collect from adults.
+                </li>
+              </ul>
+              <p>
+                Anyone can still browse listings, view the map and use the help pages without an account. Giving a false
+                date of birth breaks our{' '}
+                <Link href="/terms" className="font-bold text-[var(--primary)] hover:underline">
+                  Terms of Service
+                </Link>{' '}
+                and may lead to your account being removed.
+              </p>
+            </section>
 
             {ageError && (
               <div role="alert" className="p-3 rounded-xl bg-[var(--danger)]/15 border border-[var(--danger)]/35 text-xs font-semibold text-[var(--danger)]">
-                {ageError}
+                {ageError}{' '}
+                {ageError.includes('browse') && (
+                  <Link href="/browse" className="underline font-bold">
+                    Browse listings
+                  </Link>
+                )}
               </div>
             )}
 
@@ -242,14 +312,40 @@ export function SignUpClient() {
               />
             </div>
 
+            <label className="flex items-start gap-2.5 text-xs text-[var(--text-muted)] cursor-pointer">
+              <Checkbox
+                id="signup-age-notice"
+                checked={ageNoticeRead}
+                onCheckedChange={setAgeNoticeRead}
+                className="mt-0.5"
+              />
+              <span>I have read and understood the notice above, and the date of birth I entered is true.</span>
+            </label>
+
             <GlassButton
               type="button"
               onClick={passAgeGate}
-              disabled={!dob}
+              disabled={!ageNoticeRead || !dob}
               className="w-full py-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-extrabold text-sm transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
-              Continue
+              I am {MIN_AGE} years old and above
             </GlassButton>
+            {(!ageNoticeRead || !dob) && (
+              <p className="-mt-2 text-[11px] text-center text-[var(--text-muted)]">
+                {!dob && !ageNoticeRead
+                  ? 'Enter your date of birth and tick the box to continue.'
+                  : !dob
+                    ? 'Enter your date of birth to continue.'
+                    : 'Tick the box to confirm you have read the notice.'}
+              </p>
+            )}
+
+            <p className="text-center text-xs text-[var(--text-muted)]">
+              Under {MIN_AGE}?{' '}
+              <Link href="/browse" className="font-extrabold text-[var(--primary)] hover:underline">
+                You can still browse listings →
+              </Link>
+            </p>
 
             <p className="text-center text-xs text-[var(--text-muted)]">
               Already have an account?{' '}
@@ -314,7 +410,7 @@ export function SignUpClient() {
           </div>
         )}
 
-        <form onSubmit={submitSignUp} className="space-y-4">
+        <form onSubmit={submitSignUp} className="space-y-4" noValidate>
           <input type="text" name="website_url" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
           {/* Role Toggle: Buyer / Renter vs Seller / Lister */}
           <div>
@@ -363,92 +459,131 @@ export function SignUpClient() {
             <label className="block text-xs font-bold text-[var(--text)] mb-1.5">Name</label>
             <div className="grid grid-cols-12 gap-2">
               <Input
+                id="signup-lastName"
                 type="text"
-                required
+                autoComplete="family-name"
+                aria-label="Surname"
+                maxLength={NAME_MAX}
                 value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
+                onChange={(e) => setLastName(cleanNameInput(e.target.value))}
                 placeholder="Surname"
-                className="col-span-5 px-3"
+                className={`col-span-5 px-3 ${invalid('lastName')}`}
+                {...aria('lastName', 'signup-lastName-error')}
               />
               <Input
+                id="signup-firstName"
                 type="text"
-                required
+                autoComplete="given-name"
+                aria-label="First name"
+                maxLength={NAME_MAX}
                 value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
+                onChange={(e) => setFirstName(cleanNameInput(e.target.value))}
                 placeholder="First Name"
-                className="col-span-5 px-3"
+                className={`col-span-5 px-3 ${invalid('firstName')}`}
+                {...aria('firstName', 'signup-firstName-error')}
               />
               <Input
                 type="text"
-                maxLength={2}
+                aria-label="Middle initial (optional)"
+                maxLength={1}
                 value={middleInitial}
-                onChange={(e) => setMiddleInitial(e.target.value)}
+                // One letter only, always uppercase.
+                onChange={(e) => setMiddleInitial(e.target.value.replace(/[^\p{L}]/gu, '').slice(0, 1).toUpperCase())}
                 placeholder="M.I."
                 className="col-span-2 px-2.5 text-center"
               />
             </div>
+            <FieldError id="signup-lastName-error" message={shown('lastName')} />
+            <FieldError id="signup-firstName-error" message={shown('firstName')} />
           </div>
 
           {/* Email & +63 Phone Pair */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-[var(--text)] mb-1.5">Email</label>
+              <label htmlFor="signup-email" className="block text-xs font-bold text-[var(--text)] mb-1.5">Email</label>
               <Input
+                id="signup-email"
                 type="email"
-                required
+                autoComplete="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => setEmail(e.target.value.replace(/\s/g, ''))}
                 placeholder="Enter your email"
+                className={invalid('email')}
+                {...aria('email', 'signup-email-error')}
               />
+              <FieldError id="signup-email-error" message={shown('email')} />
             </div>
             <div>
-              <label className="block text-xs font-bold text-[var(--text)] mb-1.5">
-                Phone Number
+              <label htmlFor="signup-phone" className="block text-xs font-bold text-[var(--text)] mb-1.5">
+                Mobile Number
               </label>
-              <div className="flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--bg)] overflow-hidden transition-[color,border-color,box-shadow] duration-150 hover:border-[var(--primary)]/50 focus-within:border-[var(--primary)] focus-within:ring-[3px] focus-within:ring-[var(--primary)]/25 focus-within:shadow-[0_0_16px_-2px_color-mix(in_srgb,var(--primary)_32%,transparent)]"><span className="pl-3 pr-1.5 text-xs font-extrabold text-[var(--text-muted)] select-none">
+              <div
+                className={`flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--bg)] overflow-hidden transition-[color,border-color,box-shadow] duration-150 hover:border-[var(--primary)]/50 focus-within:border-[var(--primary)] focus-within:ring-[3px] focus-within:ring-[var(--primary)]/25 focus-within:shadow-[0_0_16px_-2px_color-mix(in_srgb,var(--primary)_32%,transparent)] ${
+                  shown('phone') ? '!border-[var(--danger)] focus-within:!ring-[var(--danger)]/25' : ''
+                }`}
+              >
+                <span className="pl-3 pr-1.5 text-xs font-extrabold text-[var(--text-muted)] select-none">
                   +63
                 </span>
                 <Input
+                  id="signup-phone"
                   type="tel"
                   inputMode="numeric"
-                  maxLength={10}
+                  autoComplete="tel-national"
                   value={phoneLocal}
-                  onChange={(e) => setPhoneLocal(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  onChange={(e) => setPhoneLocal(cleanPhoneInput(e.target.value))}
                   placeholder="9170000000"
                   className="w-full py-2.5 pr-3 bg-transparent text-sm outline-none"
+                  {...aria('phone', 'signup-phone-error')}
                 />
               </div>
+              <FieldError id="signup-phone-error" message={shown('phone')} />
             </div>
           </div>
 
           {/* Password & Confirm Password Pair */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-[var(--text)] mb-1.5">Password</label>
-              <Input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Create password"
-              />
+              <label htmlFor="signup-password" className="block text-xs font-bold text-[var(--text)] mb-1.5">Password</label>
+              <div className="relative">
+                <Input
+                  id="signup-password"
+                  type={showPw ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Create password"
+                  className={`pr-10 ${invalid('password')}`}
+                  aria-invalid={shown('password') ? true : undefined}
+                  aria-describedby={`signup-password-rules${shown('password') ? ' signup-password-error' : ''}`}
+                />
+                <PasswordToggle visible={showPw} onToggle={() => setShowPw((s) => !s)} />
+              </div>
+              <FieldError id="signup-password-error" message={shown('password')} />
             </div>
             <div>
-              <label className="block text-xs font-bold text-[var(--text)] mb-1.5">
+              <label htmlFor="signup-confirmPw" className="block text-xs font-bold text-[var(--text)] mb-1.5">
                 Confirm Password
               </label>
-              <Input
-                type="password"
-                required
-                value={confirmPw}
-                onChange={(e) => setConfirmPw(e.target.value)}
-                placeholder="Re-enter password"
-              />
+              <div className="relative">
+                <Input
+                  id="signup-confirmPw"
+                  type={showConfirmPw ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={confirmPw}
+                  onChange={(e) => setConfirmPw(e.target.value)}
+                  placeholder="Re-enter password"
+                  className={`pr-10 ${invalid('confirmPw')}`}
+                  {...aria('confirmPw', 'signup-confirmPw-error')}
+                />
+                <PasswordToggle visible={showConfirmPw} onToggle={() => setShowConfirmPw((s) => !s)} />
+              </div>
+              <FieldError id="signup-confirmPw-error" message={shown('confirmPw')} />
             </div>
           </div>
-          <p className="text-[11px] text-[var(--text-muted)] -mt-2">
-            Must be at least 8 characters long.
-          </p>
+          <div className="-mt-2">
+            <PasswordChecklist id="signup-password-rules" password={password} submitted={submitted} />
+          </div>
 
           <label className="flex items-start gap-2.5 text-xs text-[var(--text-muted)] cursor-pointer">
             <Checkbox id="signup-terms" checked={agreed} onCheckedChange={setAgreed} className="mt-0.5" />

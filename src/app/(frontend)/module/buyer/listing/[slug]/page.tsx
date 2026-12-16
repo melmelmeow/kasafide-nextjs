@@ -1,11 +1,11 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { findBySlug, getPayloadClient } from '@/lib/payload'
+import { findBySlug } from '@/lib/payload'
 import { mapListingDoc } from '@/lib/kasafide-data'
 import { requirePortalUser } from '@/lib/portal-guard'
 import { PortalShell } from '@/components/kasafide/PortalShell'
 import { ListingDetailClient } from '@/components/kasafide/ListingDetailClient'
-import type { Review, User } from '@/payload-types'
+import { redactListing, viewerCanSeeOwnerDetails } from '@/components/kasafide/listingPrivacy'
 
 export default async function BuyerPortalListingDetailPage({
   params,
@@ -22,29 +22,11 @@ export default async function BuyerPortalListingDetailPage({
   const doc = await findBySlug('listings', slug, { depth: 2, user: rawUser }).catch(() => null)
   if (!doc) notFound()
 
-  const payload = await getPayloadClient()
-  const reviewsRes = await payload
-    .find({
-      collection: 'reviews',
-      overrideAccess: false,
-      user: rawUser,
-      where: { listing: { equals: doc.id } },
-      depth: 1,
-      limit: 20,
-      sort: '-createdAt',
-    })
-    .catch(() => ({ docs: [] }))
-
-  const reviews = reviewsRes.docs.map((r: Review) => {
-    const reviewer = typeof r.reviewer === 'object' && r.reviewer ? (r.reviewer as User) : null
-    return {
-      id: String(r.id),
-      rating: r.rating,
-      comment: r.comment,
-      reviewerName: reviewer?.fullName || 'Verified Member',
-      createdAt: r.createdAt,
-    }
-  })
+  // Owner privacy: only verified members, staff and the listing's own seller get the owner's name,
+  // street address and exact map; everyone else gets a redacted copy (see listingPrivacy.ts).
+  const sellerId = typeof doc.seller === 'object' && doc.seller ? String(doc.seller.id) : String(doc.seller ?? '')
+  const showOwnerDetails = sellerId === String(rawUser.id) || (await viewerCanSeeOwnerDetails())
+  const listing = showOwnerDetails ? mapListingDoc(doc) : redactListing(mapListingDoc(doc))
 
   return (
     <PortalShell
@@ -62,8 +44,8 @@ export default async function BuyerPortalListingDetailPage({
         </Link>
       </div>
       <ListingDetailClient
-        listing={mapListingDoc(doc)}
-        reviews={reviews}
+        listing={listing}
+        ownerDetailsHidden={!showOwnerDetails}
         initialSaved={savedIds.includes(String(doc.id))}
         inPortal
       />

@@ -4,6 +4,7 @@ import { PortalShell } from '@/components/kasafide/PortalShell'
 import { BrowseCatalogClient } from '@/components/kasafide/BrowseCatalogClient'
 import { getPayloadClient } from '@/lib/payload'
 import type { RenterPreferences as RenterPreferencesView } from '@/components/kasafide/RenterPreferenceSurvey'
+import { redactListings } from '@/components/kasafide/listingPrivacy'
 
 export default async function BuyerDashboardPage() {
   const { rawUser, user, notifications, unreadMessageCount } = await requirePortalUser([
@@ -56,7 +57,7 @@ export default async function BuyerDashboardPage() {
         </p>
       </div>
       <BrowseCatalogClient
-        listings={listings}
+        listings={redactListings(listings)}
         barangays={barangays}
         detailHrefPrefix="/module/buyer/listing"
         savedIds={savedIds}

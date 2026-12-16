@@ -3,6 +3,7 @@ import { mapListingDoc } from '@/lib/kasafide-data'
 import { requirePortalUser } from '@/lib/portal-guard'
 import { PortalShell } from '@/components/kasafide/PortalShell'
 import { SavedListingsClient } from '@/components/kasafide/SavedListingsClient'
+import { redactListings } from '@/components/kasafide/listingPrivacy'
 
 export default async function SellerSavedPage() {
   const { rawUser, user, notifications, unreadMessageCount } = await requirePortalUser()
@@ -28,7 +29,7 @@ export default async function SellerSavedPage() {
         .catch(() => ({ docs: [] }))
     : { docs: [] }
 
-  const cards = savedRes.docs.map(mapListingDoc)
+  const cards = redactListings(savedRes.docs.map(mapListingDoc))
 
   return (
     <PortalShell

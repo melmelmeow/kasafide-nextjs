@@ -21,6 +21,7 @@ import {
   type VerificationStatus,
 } from '@/components/kasafide/VerificationBadge'
 import type { Payment } from '@/payload-types'
+import { redactListings } from '@/components/kasafide/listingPrivacy'
 
 export default async function SellerDashboardPage() {
   const { rawUser, user, notifications, unreadMessageCount } = await requirePortalUser([
@@ -294,7 +295,7 @@ export default async function SellerDashboardPage() {
             <span>Explore Properties</span>
           </div>
           <BrowseCatalogClient
-            listings={marketplace.listings}
+            listings={redactListings(marketplace.listings)}
             barangays={marketplace.barangays}
             detailHrefPrefix="/module/buyer/listing"
             savedIds={savedIds}

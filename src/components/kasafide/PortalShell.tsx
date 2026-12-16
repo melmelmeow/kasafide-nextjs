@@ -161,7 +161,6 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
         { label: 'Viewing Requests', href: '/module/seller/viewing-requests' },
         { label: 'Memorandum of Agreement (MOA)', href: '/module/seller/moa' },
         { label: 'Identity Verification', href: '/module/seller/verification' },
-        { label: 'My Reviews', href: '/module/seller/reviews' },
         { label: 'Notifications', href: '/module/seller/notifications' },
         { label: 'Profile & Settings', href: '/module/seller/settings' },
         { label: 'Help & Support', href: '/module/seller/help' },
@@ -226,7 +225,6 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
     secondary: [
       { label: 'Become a Seller', href: '/module/buyer/become-seller' },
       { label: 'Identity Verification', href: '/module/buyer/verification' },
-      { label: 'Reviews & Feedback', href: '/module/buyer/reviews' },
       { label: 'Notifications', href: '/module/buyer/notifications' },
       { label: 'Profile & Settings', href: '/module/buyer/settings' },
       { label: 'Help & Meowrie Assistant', href: '/module/buyer/help' },
@@ -492,23 +490,6 @@ export function PortalShell({
                 Profile &amp; Settings
               </span>
             </Link>
-            {(user.role === 'buyer' || user.role === 'seller') && (
-              <Link
-                href={`/module/${nav.folder}/reviews`}
-                className={`flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-semibold transition ${
-                  activePage === 'reviews'
-                    ? 'bg-[#FF8A65]/18 text-[#FBF6F0]'
-                    : 'text-white/65 hover:text-white hover:bg-white/8'
-                }`}
-              >
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
-                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                </svg>
-                <span className="kf-rail-label whitespace-nowrap overflow-hidden transition-all">
-                  Reviews &amp; Feedback
-                </span>
-              </Link>
-            )}
             <Link
               href={`/module/${nav.folder}/help`}
               className={`flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-semibold transition ${

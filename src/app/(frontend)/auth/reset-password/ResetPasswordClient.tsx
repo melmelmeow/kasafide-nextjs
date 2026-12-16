@@ -4,8 +4,8 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { KasafideLogo } from '@/components/kasafide/KasafideLogo'
 import { AuthShell } from '@/components/auth/AuthShell'
-
-const MIN_LENGTH = 8
+import { FieldError, PasswordChecklist } from '@/components/kasafide/AuthFieldFeedback'
+import { validateConfirmPassword, validateNewPassword } from '@/components/kasafide/authValidation'
 
 export function ResetPasswordClient({ token }: { token: string }) {
   const [password, setPassword] = useState('')
@@ -15,14 +15,21 @@ export function ResetPasswordClient({ token }: { token: string }) {
   const [done, setDone] = useState(false)
   const [error, setError] = useState('')
 
+  // Same password rules as Sign Up. Field errors appear after the first Update Password press,
+  // then update as the person types.
+  const [submitted, setSubmitted] = useState(false)
+  const passwordError = submitted ? validateNewPassword(password) : ''
+  const confirmError = submitted ? validateConfirmPassword(password, confirm) : ''
+
   async function submit() {
     setError('')
-    if (password.length < MIN_LENGTH) {
-      setError(`Use at least ${MIN_LENGTH} characters.`)
+    setSubmitted(true)
+    if (validateNewPassword(password)) {
+      document.getElementById('newPassword')?.focus()
       return
     }
-    if (password !== confirm) {
-      setError('The two passwords do not match.')
+    if (validateConfirmPassword(password, confirm)) {
+      document.getElementById('confirmPassword')?.focus()
       return
     }
     setSaving(true)
@@ -51,6 +58,7 @@ export function ResetPasswordClient({ token }: { token: string }) {
 
   const inputClass =
     'w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm'
+  const invalidClass = '!border-[var(--danger)]'
 
   return (
     <AuthShell>
@@ -104,7 +112,7 @@ export function ResetPasswordClient({ token }: { token: string }) {
               Choose a New Password
             </h1>
             <p className="text-xs sm:text-sm text-center text-[var(--text-muted)]">
-              Use at least {MIN_LENGTH} characters. You&apos;ll sign in with this from now on.
+              You&apos;ll sign in with this from now on.
             </p>
             <div>
               <label htmlFor="newPassword" className="block text-xs font-bold mb-1.5">
@@ -114,12 +122,14 @@ export function ResetPasswordClient({ token }: { token: string }) {
                 id="newPassword"
                 type={show ? 'text' : 'password'}
                 autoComplete="new-password"
-                required
-                minLength={MIN_LENGTH}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className={inputClass}
+                className={`${inputClass} ${passwordError ? invalidClass : ''}`}
+                aria-invalid={passwordError ? true : undefined}
+                aria-describedby={`newPassword-rules${passwordError ? ' newPassword-error' : ''}`}
               />
+              <FieldError id="newPassword-error" message={passwordError} />
+              <PasswordChecklist id="newPassword-rules" password={password} submitted={submitted} />
             </div>
             <div>
               <label htmlFor="confirmPassword" className="block text-xs font-bold mb-1.5">
@@ -129,11 +139,13 @@ export function ResetPasswordClient({ token }: { token: string }) {
                 id="confirmPassword"
                 type={show ? 'text' : 'password'}
                 autoComplete="new-password"
-                required
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
-                className={inputClass}
+                className={`${inputClass} ${confirmError ? invalidClass : ''}`}
+                aria-invalid={confirmError ? true : undefined}
+                aria-describedby={confirmError ? 'confirmPassword-error' : undefined}
               />
+              <FieldError id="confirmPassword-error" message={confirmError} />
             </div>
             <label className="flex items-center gap-2 text-xs font-bold text-[var(--text-muted)] cursor-pointer">
               <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />

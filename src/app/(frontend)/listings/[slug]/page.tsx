@@ -5,6 +5,7 @@ import { getCachedListingDetail, getCachedPublicMarketplace } from '@/lib/kasafi
 import { PublicNavbar } from '@/components/kasafide/PublicNavbar'
 import { ListingDetailClient } from '@/components/kasafide/ListingDetailClient'
 import { PublicFooter } from '@/components/kasafide/PublicFooter'
+import { redactListing, viewerCanSeeOwnerDetails } from '@/components/kasafide/listingPrivacy'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,6 +48,11 @@ export default async function PublicListingDetailPage({
   }
   if (!data) notFound()
 
+  // Owner privacy: visitors and members who are not yet verified get a redacted copy, so the
+  // owner's name, street address and exact location never reach their browser.
+  const showOwnerDetails = await viewerCanSeeOwnerDetails()
+  const listing = showOwnerDetails ? data.listing : redactListing(data.listing)
+
   return (
     <div className="min-h-screen flex flex-col">
       <PublicNavbar activePage="browse" />
@@ -59,7 +65,7 @@ export default async function PublicListingDetailPage({
             &larr; Back to Browse Properties
           </Link>
         </div>
-        <ListingDetailClient listing={data.listing} reviews={data.reviews} />
+        <ListingDetailClient listing={listing} ownerDetailsHidden={!showOwnerDetails} />
       </main>
       <PublicFooter />
     </div>
