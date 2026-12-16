@@ -32,6 +32,21 @@ export const VerificationSubmissions: CollectionConfig = {
     delete: isAppStaff,
   },
   hooks: {
+    beforeChange: [
+      ({ data, req, operation }) => {
+        if (!data) return data
+        if (!hasStaffReq(req) && operation === 'create') {
+          const user = getReqUser(req)
+          if (user?.collection === 'users' && user.id) {
+            data.user = user.id
+          }
+          data.status = 'pending'
+          delete data.rejectionCode
+          delete data.reviewerNotes
+        }
+        return data
+      },
+    ],
     afterChange: [
       async ({ doc, operation, req }) => {
         if (operation !== 'create' || doc.status !== 'pending') return doc
@@ -115,18 +130,18 @@ export const VerificationSubmissions: CollectionConfig = {
         { label: 'Approved', value: 'approved' },
         { label: 'Rejected', value: 'rejected' },
       ],
-      access: { update: isAppStaffField },
+      access: { create: isAppStaffField, update: isAppStaffField },
       admin: { position: 'sidebar' },
     },
     {
       name: 'rejectionCode',
       type: 'text',
-      access: { update: isAppStaffField },
+      access: { create: isAppStaffField, update: isAppStaffField },
     },
     {
       name: 'reviewerNotes',
       type: 'textarea',
-      access: { update: isAppStaffField },
+      access: { create: isAppStaffField, update: isAppStaffField },
     },
   ],
   timestamps: true,

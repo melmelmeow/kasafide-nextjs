@@ -21,6 +21,23 @@ export const Complaints: CollectionConfig = {
     update: isAppStaff,
     delete: isAppSuperAdmin,
   },
+  hooks: {
+    beforeChange: [
+      ({ data, req, operation }) => {
+        if (!data) return data
+        if (!hasStaffReq(req) && operation === 'create') {
+          const user = getReqUser(req)
+          if (user?.collection === 'users' && user.id) {
+            data.complainant = user.id
+          }
+          data.status = 'open'
+          delete data.resolutionNotes
+          delete data.resolvedAt
+        }
+        return data
+      },
+    ],
+  },
   fields: [
     { name: 'complainant', type: 'relationship', relationTo: 'users', required: true, index: true },
     { name: 'againstUser', type: 'relationship', relationTo: 'users', index: true },
@@ -53,6 +70,7 @@ export const Complaints: CollectionConfig = {
         { label: 'Resolved', value: 'resolved' },
         { label: 'Dismissed', value: 'dismissed' },
       ],
+      access: { create: isAppStaffField, update: isAppStaffField },
       admin: { position: 'sidebar' },
     },
     {
@@ -60,10 +78,16 @@ export const Complaints: CollectionConfig = {
       type: 'textarea',
       access: {
         read: isAppStaffField,
+        create: isAppStaffField,
         update: isAppStaffField,
       },
     },
-    { name: 'resolvedAt', type: 'date', admin: { position: 'sidebar' } },
+    {
+      name: 'resolvedAt',
+      type: 'date',
+      access: { create: isAppStaffField, update: isAppStaffField },
+      admin: { position: 'sidebar' },
+    },
   ],
   timestamps: true,
 }

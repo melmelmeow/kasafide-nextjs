@@ -32,6 +32,34 @@ export const ViewingRequests: CollectionConfig = {
     },
     delete: isAppStaff,
   },
+  hooks: {
+    beforeChange: [
+      ({ data, originalDoc, req, operation }) => {
+        if (!data) return data
+        if (!hasStaffReq(req)) {
+          const user = getReqUser(req)
+          if (operation === 'create') {
+            if (user?.collection === 'users' && user.id) {
+              data.buyer = user.id
+            }
+            data.status = 'pending'
+          } else if (
+            operation === 'update' &&
+            data.status !== undefined &&
+            data.status !== originalDoc?.status
+          ) {
+            const sellerVal = originalDoc?.seller
+            const sellerId =
+              sellerVal && typeof sellerVal === 'object' ? (sellerVal as { id?: unknown }).id : sellerVal
+            if (!user?.id || String(sellerId) !== String(user.id)) {
+              throw new Error('Only the property owner or staff can update viewing request status.')
+            }
+          }
+        }
+        return data
+      },
+    ],
+  },
   fields: [
     { name: 'listing', type: 'relationship', relationTo: 'listings', required: true, index: true },
     { name: 'buyer', type: 'relationship', relationTo: 'users', required: true, index: true },

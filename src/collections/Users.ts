@@ -92,17 +92,9 @@ If you did not request a password change, no<br>worries &#8212; simply ignore th
       if (hasStaffReq(req)) return true
       const user = getReqUser(req)
       if (user?.collection === 'users' && user.id) {
-        return {
-          or: [
-            { id: { equals: user.id } },
-            { role: { in: ['seller', 'buyer'] } },
-          ],
-        }
+        return { id: { equals: user.id } }
       }
-      // Public routes can resolve verified seller display names on approved listings
-      return {
-        role: { equals: 'seller' },
-      }
+      return false
     },
     update: ({ req }): AccessResult => {
       if (hasStaffReq(req)) return true
@@ -392,14 +384,14 @@ If you did not request a password change, no<br>worries &#8212; simply ignore th
           name: 'gcashNumber',
           type: 'text',
           access: {
-            read: ({ req }) => Boolean(req.user),
+            read: isSelfOrStaffField,
           },
         },
         {
           name: 'mayaNumber',
           type: 'text',
           access: {
-            read: ({ req }) => Boolean(req.user),
+            read: isSelfOrStaffField,
           },
         },
       ],
@@ -409,16 +401,16 @@ If you did not request a password change, no<br>worries &#8212; simply ignore th
     {
       type: 'row',
       fields: [
-        { name: 'gcashName', type: 'text', access: { read: ({ req }) => Boolean(req.user) } },
-        { name: 'mayaName', type: 'text', access: { read: ({ req }) => Boolean(req.user) } },
+        { name: 'gcashName', type: 'text', access: { read: isSelfOrStaffField } },
+        { name: 'mayaName', type: 'text', access: { read: isSelfOrStaffField } },
       ],
     },
     {
       type: 'row',
       fields: [
-        { name: 'bankName', type: 'text', access: { read: ({ req }) => Boolean(req.user) } },
-        { name: 'bankAccountNumber', type: 'text', access: { read: ({ req }) => Boolean(req.user) } },
-        { name: 'bankAccountName', type: 'text', access: { read: ({ req }) => Boolean(req.user) } },
+        { name: 'bankName', type: 'text', access: { read: isSelfOrStaffField } },
+        { name: 'bankAccountNumber', type: 'text', access: { read: isSelfOrStaffField } },
+        { name: 'bankAccountName', type: 'text', access: { read: isSelfOrStaffField } },
       ],
     },
     // The seller's e-wallet: any provider (GCash, Maya, ShopeePay, GrabPay, Coins.ph or one they
@@ -427,9 +419,9 @@ If you did not request a password change, no<br>worries &#8212; simply ignore th
     {
       type: 'row',
       fields: [
-        { name: 'ewalletProvider', type: 'text', access: { read: ({ req }) => Boolean(req.user) } },
-        { name: 'ewalletNumber', type: 'text', access: { read: ({ req }) => Boolean(req.user) } },
-        { name: 'ewalletName', type: 'text', access: { read: ({ req }) => Boolean(req.user) } },
+        { name: 'ewalletProvider', type: 'text', access: { read: isSelfOrStaffField } },
+        { name: 'ewalletNumber', type: 'text', access: { read: isSelfOrStaffField } },
+        { name: 'ewalletName', type: 'text', access: { read: isSelfOrStaffField } },
       ],
     },
     {

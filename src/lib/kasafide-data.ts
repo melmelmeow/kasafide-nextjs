@@ -141,7 +141,7 @@ export const getCachedPublicMarketplace = unstable_cache(
         payload
           .find({
             collection: 'listings',
-            overrideAccess: false,
+            overrideAccess: true,
             where: { status: { equals: 'approved' } },
             depth: 1,
             limit: 100,
@@ -160,7 +160,7 @@ export const getCachedPublicMarketplace = unstable_cache(
         payload
           .count({
             collection: 'users',
-            overrideAccess: false,
+            overrideAccess: true,
             where: {
               and: [{ role: { equals: 'seller' } }, { accountStatus: { equals: 'verified' } }],
             },
@@ -218,7 +218,17 @@ export const getCachedPublicMarketplace = unstable_cache(
 export function getCachedListingDetail(slug: string) {
   return unstable_cache(
     async () => {
-      const doc = await findBySlug('listings', slug, { depth: 1 }).catch(() => null)
+      const payload = await getPayloadClient()
+      const detailRes = await payload
+        .find({
+          collection: 'listings',
+          overrideAccess: true,
+          where: { slug: { equals: slug } },
+          depth: 1,
+          limit: 1,
+        })
+        .catch(() => ({ docs: [] }))
+      const doc = detailRes.docs[0] ?? null
       if (!doc || doc.status !== 'approved') return null
       if (doc.expiresAt && new Date(doc.expiresAt) <= new Date()) return null
       const reviews: Array<{
