@@ -3,7 +3,7 @@ import { mapListingDoc } from '@/lib/kasafide-data'
 import { requirePortalUser } from '@/lib/portal-guard'
 import { PortalShell } from '@/components/kasafide/PortalShell'
 import { SavedListingsClient } from '@/components/kasafide/SavedListingsClient'
-import { redactListings } from '@/components/kasafide/listingPrivacy'
+import { redactListings, viewerCanSeeOwnerDetails } from '@/components/kasafide/listingPrivacy'
 
 export default async function SellerSavedPage() {
   const { rawUser, user, notifications, unreadMessageCount } = await requirePortalUser()
@@ -30,6 +30,7 @@ export default async function SellerSavedPage() {
     : { docs: [] }
 
   const cards = redactListings(savedRes.docs.map(mapListingDoc))
+  const locationLocked = !(await viewerCanSeeOwnerDetails())
 
   return (
     <PortalShell
@@ -40,6 +41,7 @@ export default async function SellerSavedPage() {
     >
       <SavedListingsClient
         initialListings={cards}
+        locationLocked={locationLocked}
         detailHrefPrefix="/listings"
         emptyHref="/browse"
         emptyCtaLabel="Browse Properties"

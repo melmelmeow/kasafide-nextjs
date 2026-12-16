@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { KasafideLogo } from '@/components/kasafide/KasafideLogo'
 import { AuthShell } from '@/components/auth/AuthShell'
-import { FieldError, PasswordChecklist } from '@/components/kasafide/AuthFieldFeedback'
+import { FieldError, PasswordChecklist, PasswordMatchHint } from '@/components/kasafide/AuthFieldFeedback'
 import { validateConfirmPassword, validateNewPassword } from '@/components/kasafide/authValidation'
 
 export function ResetPasswordClient({ token }: { token: string }) {
@@ -146,6 +146,7 @@ export function ResetPasswordClient({ token }: { token: string }) {
                 aria-describedby={confirmError ? 'confirmPassword-error' : undefined}
               />
               <FieldError id="confirmPassword-error" message={confirmError} />
+              <PasswordMatchHint password={password} confirm={confirm} errorShown={!!confirmError} />
             </div>
             <label className="flex items-center gap-2 text-xs font-bold text-[var(--text-muted)] cursor-pointer">
               <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />

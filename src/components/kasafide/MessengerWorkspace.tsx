@@ -324,7 +324,7 @@ export function MessengerWorkspace({
       }
 
       const replyPrefix = currentReply
-        ? `? Replying to "${(parseQrMessage(currentReply.body)?.text ?? currentReply.body).slice(0, 70)}${currentReply.body.length > 70 ? '…' : ''}"\n\n`
+        ? `↪ Replying to "${(parseQrMessage(currentReply.body)?.text ?? currentReply.body).slice(0, 70)}${currentReply.body.length > 70 ? '…' : ''}"\n\n`
         : ''
       const attachmentSuffix = uploadedUrls.length > 0 ? `\n\n📎 Attachments:\n${uploadedUrls.join('\n')}` : ''
       const fullBody = `${replyPrefix}${rawDraft}${attachmentSuffix}`.trim()

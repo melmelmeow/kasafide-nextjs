@@ -7,6 +7,8 @@ import { changePasswordAction, updateProfileSettingsAction } from '@/app/actions
 import type { PortalUserSummary } from '@/lib/portal-guard'
 import { toast } from '@/lib/toast'
 import { MfaDialog } from '@/components/auth/MfaDialog'
+import { FieldError, PasswordChecklist, PasswordMatchHint, PasswordToggle } from './AuthFieldFeedback'
+import { invalidInputClass, validateConfirmPassword, validateNewPassword } from './authValidation'
 
 export { IdentityVerificationForm } from './IdentityVerificationForm'
 
@@ -85,7 +87,11 @@ export function AccountSettingsForm({ user }: { user: PortalUserSummary }) {
       <div>
         <h2 className="text-base font-extrabold text-[var(--text)]">Profile Information</h2>
         <p className="text-xs text-[var(--text-muted)] mt-1">
-          Your name and bio appear on your verified listings and messages with buyers.
+          {user.role === 'seller'
+            ? 'Your name and bio appear on your verified listings and in messages with buyers.'
+            : user.role === 'buyer'
+              ? 'Your name and bio appear in your messages with sellers.'
+              : 'Your name appears on the actions you take in Kasafide.'}
         </p>
       </div>
 
@@ -163,7 +169,11 @@ export function AccountSettingsForm({ user }: { user: PortalUserSummary }) {
           maxLength={500}
           value={form.bio}
           onChange={(e) => set('bio')(e.target.value)}
-          placeholder="Share a quick intro about your properties, location in Sta. Maria, or preferred viewing hours..."
+          placeholder={
+            user.role === 'seller'
+              ? 'Share a quick intro about your properties, location in Sta. Maria, or preferred viewing hours...'
+              : 'Tell sellers a little about yourself, e.g. who will live in the property or when you are free for viewings...'
+          }
           className={`${inputClass} resize-y min-h-[88px]`}
         />
       </div>
@@ -222,17 +232,27 @@ function PhoneField({
   )
 }
 
-const PASSWORD_MIN = 8
-
 export function ChangePasswordForm() {
   const [isPending, startTransition] = useTransition()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [show, setShow] = useState(false)
+  const [showCurrent, setShowCurrent] = useState(false)
+  const [showNext, setShowNext] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState('')
 
-  const filled = Boolean(current && next && confirm)
+  // Same rules as Sign Up; field errors appear after the first Update press.
+  const fieldErrors = {
+    current: current ? '' : 'Enter your current password.',
+    next:
+      validateNewPassword(next) ||
+      (next && next === current ? 'The new password must be different from the current one.' : ''),
+    confirm: validateConfirmPassword(next, confirm),
+  }
+  const shown = (key: keyof typeof fieldErrors) => (submitted ? fieldErrors[key] : '')
+  const invalid = (key: keyof typeof fieldErrors) => (shown(key) ? invalidInputClass : '')
 
   return (
     <form
@@ -241,10 +261,12 @@ export function ChangePasswordForm() {
       onSubmit={(e) => {
         e.preventDefault()
         setError('')
-        if (!current) return setError('Enter your current password.')
-        if (next.length < PASSWORD_MIN) return setError(`Use at least ${PASSWORD_MIN} characters.`)
-        if (next !== confirm) return setError('The new passwords do not match.')
-        if (next === current) return setError('The new password must be different from the current one.')
+        setSubmitted(true)
+        const firstInvalid = (Object.keys(fieldErrors) as (keyof typeof fieldErrors)[]).find((k) => fieldErrors[k])
+        if (firstInvalid) {
+          document.getElementById(`pw-${firstInvalid}`)?.focus()
+          return
+        }
         startTransition(async () => {
           const res = await changePasswordAction({
             currentPassword: current,
@@ -258,14 +280,15 @@ export function ChangePasswordForm() {
           setCurrent('')
           setNext('')
           setConfirm('')
+          setSubmitted(false)
         })
       }}
-      className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-xs p-6 space-y-5 w-full scroll-mt-24"
+      className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-xs p-6 space-y-4 w-full scroll-mt-24"
     >
       <div>
         <h2 className="text-base font-extrabold text-[var(--text)]">Change Password</h2>
         <p className="text-xs text-[var(--text-muted)] mt-1">
-          Use at least {PASSWORD_MIN} characters. You&apos;ll stay signed in on this device.{' '}
+          You&apos;ll stay signed in on this device.{' '}
           <a href="/auth/forgot-password" className="font-bold text-[var(--primary)] hover:underline">
             Forgot your current password?
           </a>
@@ -273,55 +296,63 @@ export function ChangePasswordForm() {
       </div>
 
       <div>
-        <label htmlFor="currentPassword" className="block text-xs font-bold text-[var(--text)] mb-1.5">
+        <label htmlFor="pw-current" className="block text-xs font-bold text-[var(--text)] mb-1.5">
           Current Password
         </label>
-        <input
-          id="currentPassword"
-          type={show ? 'text' : 'password'}
-          autoComplete="current-password"
-          value={current}
-          onChange={(e) => setCurrent(e.target.value)}
-          className={inputClass}
-        />
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <div>
-          <label htmlFor="newPassword" className="block text-xs font-bold text-[var(--text)] mb-1.5">
-            New Password
-          </label>
+        <div className="relative">
           <input
-            id="newPassword"
-            type={show ? 'text' : 'password'}
+            id="pw-current"
+            type={showCurrent ? 'text' : 'password'}
+            autoComplete="current-password"
+            value={current}
+            onChange={(e) => setCurrent(e.target.value)}
+            aria-invalid={Boolean(shown('current'))}
+            className={`${inputClass} pr-10 ${invalid('current')}`}
+          />
+          <PasswordToggle visible={showCurrent} onToggle={() => setShowCurrent((v) => !v)} />
+        </div>
+        <FieldError id="pw-current-error" message={shown('current')} />
+      </div>
+
+      <div>
+        <label htmlFor="pw-next" className="block text-xs font-bold text-[var(--text)] mb-1.5">
+          New Password
+        </label>
+        <div className="relative">
+          <input
+            id="pw-next"
+            type={showNext ? 'text' : 'password'}
             autoComplete="new-password"
             value={next}
             onChange={(e) => setNext(e.target.value)}
-            className={inputClass}
+            aria-invalid={Boolean(shown('next'))}
+            className={`${inputClass} pr-10 ${invalid('next')}`}
           />
+          <PasswordToggle visible={showNext} onToggle={() => setShowNext((v) => !v)} />
         </div>
-        <div>
-          <label htmlFor="confirmNewPassword" className="block text-xs font-bold text-[var(--text)] mb-1.5">
-            Confirm New Password
-          </label>
+        <FieldError id="pw-next-error" message={shown('next')} />
+        <PasswordChecklist id="pw-next-rules" password={next} submitted={submitted} />
+      </div>
+
+      <div>
+        <label htmlFor="pw-confirm" className="block text-xs font-bold text-[var(--text)] mb-1.5">
+          Confirm New Password
+        </label>
+        <div className="relative">
           <input
-            id="confirmNewPassword"
-            type={show ? 'text' : 'password'}
+            id="pw-confirm"
+            type={showConfirm ? 'text' : 'password'}
             autoComplete="new-password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
-            className={inputClass}
+            aria-invalid={Boolean(shown('confirm'))}
+            className={`${inputClass} pr-10 ${invalid('confirm')}`}
           />
+          <PasswordToggle visible={showConfirm} onToggle={() => setShowConfirm((v) => !v)} />
         </div>
+        <FieldError id="pw-confirm-error" message={shown('confirm')} />
+        <PasswordMatchHint password={next} confirm={confirm} errorShown={Boolean(shown('confirm'))} />
       </div>
-      <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer select-none">
-        <input
-          type="checkbox"
-          checked={show}
-          onChange={(e) => setShow(e.target.checked)}
-          className="w-4 h-4 rounded accent-[var(--primary)] cursor-pointer"
-        />
-        Show passwords
-      </label>
 
       {error && (
         <p role="alert" className="text-xs font-bold text-[var(--danger)]">
@@ -332,7 +363,7 @@ export function ChangePasswordForm() {
       <div className="pt-1">
         <button
           type="submit"
-          disabled={isPending || !filled}
+          disabled={isPending}
           className="px-6 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-sm cursor-pointer transition-opacity disabled:opacity-45 disabled:cursor-not-allowed"
         >
           {isPending ? 'Updating…' : 'Update Password'}

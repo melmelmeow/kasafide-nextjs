@@ -197,3 +197,12 @@
 .kf-policy .policy-doc-title { font-size: 22px; }
 .kf-policy .section-title { font-size: 18px; }
 }
+
+/* Same documents inside the sign-up Terms pop-up: no page padding, no contents sidebar. */
+.kf-policy.kf-policy-modal .policy-main { min-height: 0; padding: 24px 24px 40px; }
+.kf-policy.kf-policy-modal .policy-layout { grid-template-columns: 1fr; gap: 0; }
+.kf-policy.kf-policy-modal .policy-toc-sidebar { display: none; }
+.kf-policy.kf-policy-modal .policy-doc-title { font-size: 26px; }
+@media (max-width: 480px) {
+.kf-policy.kf-policy-modal .policy-main { padding: 18px 16px 32px; }
+}

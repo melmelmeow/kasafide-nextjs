@@ -7,6 +7,7 @@ import { markAllNotificationsReadAction } from '@/app/actions/kasafide'
 import { switchPortalModeAction, updateUserPreferencesAction } from '@/app/actions/portal'
 import { signOutInPlace } from '@/lib/app-session-browser'
 import { THEME_EVENT, THEME_KEY } from '@/lib/theme-script'
+import { Moon, Sun } from 'lucide-react'
 import type { PortalNotificationItem, PortalUserSummary } from '@/lib/portal-guard'
 import { KasafideLogo } from './KasafideLogo'
 import { GuidedTour, startGuidedTour } from './GuidedTour'
@@ -470,46 +471,12 @@ export function PortalShell({
             })}
           </nav>
 
-          <div className="mt-5 pt-4 border-t border-white/10 space-y-1">
-            <div className="kf-rail-label px-3 mb-1.5 text-[10px] font-extrabold tracking-widest text-white/40 uppercase whitespace-nowrap overflow-hidden">
-              PROFILE &amp; ACCOUNT
-            </div>
-            <Link
-              href={`/module/${nav.folder}/settings`}
-              className={`flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-semibold transition ${
-                activePage === 'settings' || activePage === 'profile'
-                  ? 'bg-[#FF8A65]/18 text-[#FBF6F0]'
-                  : 'text-white/65 hover:text-white hover:bg-white/8'
-              }`}
-            >
-              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
-              </svg>
-              <span className="kf-rail-label whitespace-nowrap overflow-hidden transition-all">
-                Profile &amp; Settings
-              </span>
-            </Link>
-            <Link
-              href={`/module/${nav.folder}/help`}
-              className={`flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-semibold transition ${
-                activePage === 'help'
-                  ? 'bg-[#FF8A65]/18 text-[#FBF6F0]'
-                  : 'text-white/65 hover:text-white hover:bg-white/8'
-              }`}
-            >
-              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                <line x1="12" y1="17" x2="12.01" y2="17" />
-              </svg>
-              <span className="kf-rail-label whitespace-nowrap overflow-hidden transition-all">
-                Help &amp; Support
-              </span>
-            </Link>
-          </div>
-
           <div className="mt-auto pt-3 border-t border-white/10 space-y-1">
+            {/* Light / dark theme switch (moved here from the topbar) */}
+            <div className="flex items-center gap-3 px-3 py-2 text-[13.5px] font-semibold text-white/65">
+              <span className="kf-rail-label flex-1 whitespace-nowrap overflow-hidden transition-all">Theme</span>
+              <ThemeSwitch theme={theme} onToggle={toggleTheme} />
+            </div>
             <button
               type="button"
               onClick={() => void logout()}
@@ -542,7 +509,7 @@ export function PortalShell({
               {roleBadgeLabel}
             </span>
 
-            {canPostProperty && (
+            {canPostProperty && effectiveNavRole === 'seller' && (
               <Link
                 href={postPropertyHref}
                 data-tour="post-property"
@@ -555,32 +522,6 @@ export function PortalShell({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {/* Live Theme Toggle */}
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="w-9 h-9 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] flex items-center justify-center text-[var(--text)] hover:border-[var(--primary)] transition cursor-pointer"
-            >
-              {theme === 'dark' ? (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="5" />
-                  <line x1="12" y1="1" x2="12" y2="3" />
-                  <line x1="12" y1="21" x2="12" y2="23" />
-                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-                  <line x1="1" y1="12" x2="3" y2="12" />
-                  <line x1="21" y1="12" x2="23" y2="12" />
-                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-                </svg>
-              ) : (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                </svg>
-              )}
-            </button>
 
             {/* Notification Bell */}
             <div className="relative">
@@ -736,6 +677,7 @@ export function PortalShell({
                     {needsVerification && (
                       <Link
                         href={`/module/${nav.folder}/verification`}
+                        data-tour="menu-verify"
                         onClick={() => setProfileOpen(false)}
                         className="block mx-2 mb-1 px-3 py-2 rounded-xl bg-[var(--primary)]/12 text-[var(--primary)] font-extrabold hover:bg-[var(--primary)]/20"
                       >
@@ -753,6 +695,7 @@ export function PortalShell({
                       <Link
                         key={sub.href}
                         href={sub.href}
+                        data-tour={`menu-${sub.href.split('/').pop()}`}
                         onClick={() => setProfileOpen(false)}
                         className="block px-4 py-2 hover:bg-[var(--surface-soft)]"
                       >
@@ -763,6 +706,7 @@ export function PortalShell({
                       <div className="flex items-center hover:bg-[var(--surface-soft)]">
                         <Link
                           href={`/module/${nav.folder}/help`}
+                          data-tour="menu-help"
                           onClick={() => setProfileOpen(false)}
                           className="flex-1 px-4 py-2"
                         >
@@ -779,18 +723,6 @@ export function PortalShell({
                           Take the tour
                         </button>
                       </div>
-                    )}
-                    {!(user.role === 'buyer' || user.role === 'seller') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setProfileOpen(false)
-                          startGuidedTour(user.role)
-                        }}
-                        className="w-full text-left px-4 py-2 hover:bg-[var(--surface-soft)] cursor-pointer"
-                      >
-                        Take the tour
-                      </button>
                     )}
                   </div>
                   <div className="border-t border-[var(--border)] py-1.5 text-xs font-semibold">
@@ -888,6 +820,7 @@ export function PortalShell({
                 <Link
                   key={extra.id}
                   href={extra.href}
+                  data-tour={`nav-${extra.id}`}
                   onClick={() => setMoreSheetOpen(false)}
                   className="px-4 py-3 rounded-xl bg-[var(--surface-soft)] text-sm font-bold text-[var(--text)]"
                 >
@@ -934,16 +867,22 @@ export function PortalShell({
                     : 'Switch to Buyer Mode ->'}
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                setMoreSheetOpen(false)
-                startGuidedTour(user.role)
-              }}
-              className="w-full py-3 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] font-extrabold text-sm"
-            >
-              Kasafide Guide (how it works)
-            </button>
+            {(user.role === 'buyer' || user.role === 'seller') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreSheetOpen(false)
+                  startGuidedTour(user.role)
+                }}
+                className="w-full py-3 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] font-extrabold text-sm"
+              >
+                Kasafide Guide (how it works)
+              </button>
+            )}
+            <div className="w-full py-2.5 px-4 rounded-xl bg-[var(--surface-soft)] text-[var(--text)] font-extrabold text-sm flex items-center justify-between">
+              <span>Theme</span>
+              <ThemeSwitch theme={theme} onToggle={toggleTheme} />
+            </div>
             <button
               type="button"
               onClick={() => void logout()}
@@ -961,5 +900,34 @@ export function PortalShell({
   )
 }
 
-
-
+/** Pill switch for light/dark. The knob shows a sun in light mode and a moon in dark mode. */
+function ThemeSwitch({ theme, onToggle }: { theme: 'light' | 'dark'; onToggle: () => void }) {
+  const dark = theme === 'dark'
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={dark}
+      aria-label="Dark theme"
+      title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+      onClick={onToggle}
+      className={`relative inline-flex h-7 w-[52px] shrink-0 items-center rounded-full border transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A65] ${
+        dark ? 'bg-[#4E3188] border-white/15' : 'bg-[#FFD9B3] border-[#FF8A65]/40'
+      }`}
+    >
+      <Sun className={`absolute left-1.5 h-3.5 w-3.5 transition-opacity ${dark ? 'opacity-40 text-white' : 'opacity-0'}`} aria-hidden="true" />
+      <Moon className={`absolute right-1.5 h-3.5 w-3.5 transition-opacity ${dark ? 'opacity-0' : 'opacity-50 text-[#7A4B2A]'}`} aria-hidden="true" />
+      <span
+        className={`absolute top-0.5 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white shadow-md transition-transform duration-200 ${
+          dark ? 'translate-x-[26px]' : 'translate-x-0.5'
+        }`}
+      >
+        {dark ? (
+          <Moon className="h-3.5 w-3.5 text-[#4E3188]" aria-hidden="true" />
+        ) : (
+          <Sun className="h-3.5 w-3.5 text-[#FF8A65]" aria-hidden="true" />
+        )}
+      </span>
+    </button>
+  )
+}

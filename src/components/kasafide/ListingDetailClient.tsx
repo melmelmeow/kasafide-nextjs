@@ -22,6 +22,7 @@ import {
   ExternalLink,
   FileWarning,
   Flag,
+  Heart,
   Home,
   MapPin,
   Lock,
@@ -33,12 +34,14 @@ import {
   Tag,
   Wifi,
   X,
+  FileCheck2,
 } from 'lucide-react'
 import type { ListingCardView } from '@/lib/kasafide-data'
 import { TrustBadge } from './VerificationBadge'
 import { GlassButton } from './GlassButton'
 import { getBarangayLatLng } from './GooglePropertyMap'
 import { Toaster } from './Toaster'
+import { LockedLocation } from './LockedLocation'
 import { toast } from '@/lib/toast'
 
 /** Today's date as YYYY-MM-DD in the visitor's own timezone (for date inputs). */
@@ -161,6 +164,9 @@ export function ListingDetailClient({
 
   const propertyAddress =
     listing.address || `Brgy. ${listing.barangayName}, ${listing.city}, ${listing.province}`
+  // Viewers who are not verified (public or signed-in but unverified) see only asterisks in the
+  // booking forms' address fields.
+  const formAddress = ownerDetailsHidden ? '*'.repeat(24) : propertyAddress
 
   function handleAuthRequired(errText?: string) {
     if (errText && errText.toLowerCase().includes('sign in')) {
@@ -378,9 +384,13 @@ export function ListingDetailClient({
             <div className="flex flex-wrap items-center gap-4 text-sm">
               <div className="flex items-center gap-1.5 text-[var(--text-muted)]">
                 <MapPin className="h-4 w-4 shrink-0" />
-                <span>
-                  Brgy. {listing.barangayName}, {listing.city}, {listing.province}
-                </span>
+                {ownerDetailsHidden ? (
+                  <LockedLocation city={`${listing.city}, ${listing.province}`} />
+                ) : (
+                  <span>
+                    Brgy. {listing.barangayName}, {listing.city}, {listing.province}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -427,7 +437,7 @@ export function ListingDetailClient({
                 <Lock className="h-6 w-6 text-[var(--primary)]" aria-hidden="true" />
                 <p className="text-sm font-bold text-[var(--text)]">Verify your account to see the exact location</p>
                 <p className="text-xs text-[var(--text-muted)]">
-                  This property is in Brgy. {listing.barangayName}, {listing.city}, {listing.province}.
+                  This property is in {listing.city}, {listing.province}.
                 </p>
               </div>
             </div>
@@ -473,21 +483,25 @@ export function ListingDetailClient({
                 <div className="flex items-center justify-between pb-4">
                   <span className="text-[var(--text-muted)]">Status</span>
                   <span className="font-medium capitalize text-[var(--text)]">
-                    {listing.listingType === 'rent' ? 'For Rent' : listing.listingType === 'event_1day' ? 'For Event' : 'For Sale'} �{' '}
+                    {listing.listingType === 'rent' ? 'For Rent' : listing.listingType === 'event_1day' ? 'For Event' : 'For Sale'} •{' '}
                     {listing.propertyType}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-4 py-4">
                   <span className="shrink-0 text-[var(--text-muted)]">Location</span>
                   <span className="text-right font-medium text-[var(--text)]">
-                    {propertyAddress}
+                    {ownerDetailsHidden ? (
+                      <LockedLocation city={`${listing.city}, ${listing.province}`} />
+                    ) : (
+                      propertyAddress
+                    )}
                   </span>
                 </div>
                 <div className="flex items-center justify-between pt-4">
                   <span className="text-[var(--text-muted)]">Living Space</span>
                   <span className="font-medium text-[var(--text)]">
                     {listing.floorAreaSqm > 0 ? `${listing.floorAreaSqm.toLocaleString()} sqm floor` : ''}
-                    {listing.floorAreaSqm > 0 && listing.lotAreaSqm > 0 ? ' � ' : ''}
+                    {listing.floorAreaSqm > 0 && listing.lotAreaSqm > 0 ? ' · ' : ''}
                     {listing.lotAreaSqm > 0 ? `${listing.lotAreaSqm.toLocaleString()} sqm lot` : ''}
                     {listing.floorAreaSqm === 0 && listing.lotAreaSqm === 0 ? 'Not specified' : ''}
                   </span>
@@ -525,18 +539,16 @@ export function ListingDetailClient({
                     )}
                   </h3>
                   <p className="text-xs font-semibold text-[var(--success)]">
-                    ? Government ID &amp; MOA Verified Seller
+                    ✓ Government ID &amp; MOA Verified Seller
                   </p>
                 </div>
               </div>
 
               <div className="space-y-2.5 text-sm">
-                <div className="flex justify-between gap-2">
-                  <span className="text-[var(--text-muted)]">Doc Checked:</span>
-                  <span className="font-medium uppercase text-[var(--text)]">
-                    {listing.ownershipDocType}
-                  </span>
-                </div>
+                <p className="flex items-center gap-2 font-medium text-[var(--text)]">
+                  <FileCheck2 className="h-4 w-4 shrink-0 text-[var(--success)]" aria-hidden="true" />
+                  Documents approved by Kasafide
+                </p>
                 {listing.hasMultipleUnits && (
                   <div className="flex justify-between gap-2">
                     <span className="text-[var(--text-muted)]">Units Available:</span>
@@ -575,7 +587,12 @@ export function ListingDetailClient({
                   }}
                   className="w-full cursor-pointer !rounded-full px-4 py-2 text-xs font-bold"
                 >
-                  {initialSaved ? '? Saved in Shortlist' : '? Save Property'}
+                  <Heart
+                    className={`h-[18px] w-[18px] shrink-0 ${initialSaved ? 'fill-current' : ''}`}
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                  {initialSaved ? 'Saved in Shortlist' : 'Save Property'}
                 </GlassButton>
               </div>
 
@@ -600,7 +617,7 @@ export function ListingDetailClient({
             <div className="mb-4 space-y-1">
               <h3 className="text-lg font-bold text-[var(--text)]">Schedule tour</h3>
               <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-                See your future home up close � book a tour with {listing.sellerName} today!
+                See your future home up close — book a tour with {listing.sellerName} today!
               </p>
             </div>
 
@@ -608,7 +625,7 @@ export function ListingDetailClient({
               <div className="space-y-1.5">
                 <label className="text-xs text-[var(--text-muted)]">Property Address</label>
                 <input
-                  value={propertyAddress}
+                  value={formAddress}
                   readOnly
                   disabled
                   className="w-full cursor-not-allowed rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text-muted)] opacity-85"
@@ -675,7 +692,7 @@ export function ListingDetailClient({
                 onClick={submitScheduleTour}
                 className="w-full cursor-pointer !rounded-full px-4 py-2.5 text-sm font-bold disabled:opacity-50"
               >
-                {isPending ? 'Scheduling�' : 'Schedule'}
+                {isPending ? 'Scheduling…' : 'Schedule'}
               </GlassButton>
             </div>
           </div>
@@ -780,7 +797,7 @@ export function ListingDetailClient({
             </div>
             <div className="space-y-3">
               <input
-                value={propertyAddress}
+                value={formAddress}
                 readOnly
                 disabled
                 className="w-full cursor-not-allowed rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2 text-xs text-[var(--text-muted)]"
@@ -811,7 +828,7 @@ export function ListingDetailClient({
                 rows={2}
                 value={viewNotes}
                 onChange={(e) => setViewNotes(e.target.value)}
-                placeholder="Optional notes or questions�"
+                placeholder="Optional notes or questions…"
                 className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
               />
             </div>
@@ -821,7 +838,7 @@ export function ListingDetailClient({
               onClick={submitScheduleTour}
               className="w-full cursor-pointer rounded-xl bg-[var(--primary)] py-2.5 text-sm font-semibold text-[var(--on-primary)]"
             >
-              {isPending ? 'Scheduling�' : 'Schedule'}
+              {isPending ? 'Scheduling…' : 'Schedule'}
             </button>
           </div>
         </div>
@@ -978,7 +995,7 @@ export function ListingDetailClient({
                       e.preventDefault()
                       const trimmedDetails = reportDetails.trim()
                       if (!trimmedDetails) return
-                      setReportRefId('#RPT-SYNC�')
+                      setReportRefId('#RPT-SYNC…')
                       setReportSubmitted(true)
                       startTransition(async () => {
                         const res = await submitListingReportAction({
@@ -1086,7 +1103,7 @@ export function ListingDetailClient({
                         disabled={isPending || !reportDetails.trim()}
                         className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 !rounded-full px-5 py-2.5 text-sm font-bold disabled:opacity-50"
                       >
-                        <span>{isPending ? 'Submitting�' : 'Submit Report'}</span>
+                        <span>{isPending ? 'Submitting…' : 'Submit Report'}</span>
                         <Send className="h-4 w-4" />
                       </GlassButton>
                     </div>

@@ -10,17 +10,21 @@ import { toggleSavedListingAction } from '@/app/actions/kasafide'
 import type { ListingCardView } from '@/lib/kasafide-data'
 import { TrustBadge } from './VerificationBadge'
 import { FALLBACK_IMAGE } from './imageFallback'
+import { LockedLocation } from './LockedLocation'
 
 export function PropertyCard({
   property,
   detailHrefPrefix = '/listings',
   isSaved = false,
   showSaveButton = false,
+  locationLocked = false,
 }: {
   property: ListingCardView
   detailHrefPrefix?: string
   isSaved?: boolean
   showSaveButton?: boolean
+  /** Viewer is not verified: show a locked placeholder instead of the barangay. */
+  locationLocked?: boolean
 }) {
   const router = useRouter()
   const [optimisticSaved, setOptimisticSaved] = useState(isSaved)
@@ -148,9 +152,13 @@ export function PropertyCard({
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
             <circle cx="12" cy="10" r="3" />
           </svg>
-          <span className="truncate">
-            {property.barangayName}, {property.city}
-          </span>
+          {locationLocked ? (
+            <LockedLocation city={property.city} />
+          ) : (
+            <span className="truncate">
+              {property.barangayName}, {property.city}
+            </span>
+          )}
         </div>
 
         {/* Slots: only for listings with more than one unit (apartments, boarding houses) */}

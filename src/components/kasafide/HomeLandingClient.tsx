@@ -332,7 +332,7 @@ export function HomeLandingClient({
         >
           {listings.map((prop) => (
             <div key={prop.id} className="min-w-[290px] sm:min-w-[340px] max-w-[350px] snap-start shrink-0">
-              <PropertyCard property={prop} showSaveButton />
+              <PropertyCard property={prop} showSaveButton locationLocked />
             </div>
           ))}
         </div>
@@ -708,7 +708,7 @@ export function HomeLandingClient({
         {filteredListings.length > 0 ? (
           <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-6 overflow-x-auto snap-x snap-mandatory pb-4 -mx-4 px-4 scrollbar-none">
             {filteredListings.map((item) => (
-              <PropertyCard key={item.id} property={item} showSaveButton />
+              <PropertyCard key={item.id} property={item} showSaveButton locationLocked />
             ))}
           </div>
         ) : (

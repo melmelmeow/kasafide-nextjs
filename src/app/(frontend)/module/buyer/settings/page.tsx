@@ -1,6 +1,7 @@
 import { requirePortalUser } from '@/lib/portal-guard'
 import { PortalShell } from '@/components/kasafide/PortalShell'
-import { ProfileCard } from '@/components/kasafide/ProfileCard'
+import { VerifyAccountBanner } from '@/components/kasafide/VerifyAccountBanner'
+import { ManageAccountCard, ProfileCard } from '@/components/kasafide/ProfileCard'
 import { UpgradeToSellerCard } from '@/components/kasafide/UpgradeToSellerCard'
 import {
   AccountSettingsForm,
@@ -8,9 +9,46 @@ import {
   TwoFactorSetting,
 } from '@/components/kasafide/ProfileSettingsForms'
 import { ThemeSetting } from '@/components/kasafide/ThemeSetting'
+import { SettingsTabs } from '@/components/kasafide/SettingsTabs'
+import { getPayloadClient } from '@/lib/payload'
+import type { RenterPreferences as RenterPreferencesView } from '@/components/kasafide/RenterPreferenceSurvey'
+import {
+  ForYouPreferencesCard,
+  PrivacyDataCard,
+  ReplayTourCard,
+  SellerSetupCard,
+  SignInMethodCard,
+  VerificationStatusCard,
+} from '@/components/kasafide/SettingsExtras'
 
 export default async function BuyerSettingsPage() {
-  const { user, notifications, unreadMessageCount } = await requirePortalUser()
+  const { rawUser, user, notifications, unreadMessageCount } = await requirePortalUser()
+  const isMember = user.role === 'buyer' || user.role === 'seller'
+
+  // Saved "For you" answers (same read as the buyer dashboard).
+  const payload = await getPayloadClient()
+  const prefDoc = (
+    await payload
+      .find({
+        collection: 'renter-preferences',
+        user: rawUser,
+        overrideAccess: false,
+        where: { user: { equals: rawUser.id } },
+        limit: 1,
+        depth: 0,
+      })
+      .catch(() => ({ docs: [] }))
+  ).docs[0]
+  const forYouPrefs: RenterPreferencesView | null = prefDoc
+    ? {
+        barangayNames: prefDoc.barangayNames ?? [],
+        budget: prefDoc.budget ?? '',
+        propertyTypes: (prefDoc.propertyTypes ?? []) as RenterPreferencesView['propertyTypes'],
+        occupants: prefDoc.occupants ?? '',
+        priorities: prefDoc.priorities ?? [],
+        completedAt: prefDoc.completedAt ?? '',
+      }
+    : null
   return (
     <PortalShell
       user={user}
@@ -18,19 +56,57 @@ export default async function BuyerSettingsPage() {
       notifications={notifications}
       unreadMessageCount={unreadMessageCount}
     >
-      <div className="mb-6">
-        <h1 className="text-2xl sm:text-3xl font-black text-[var(--text)]">Profile &amp; Settings</h1>
-        <p className="text-sm text-[var(--text-muted)] mt-1">
-          View your profile and update your personal details, appearance, and account security.
-        </p>
-      </div>
       <div className="space-y-6">
-        <ProfileCard user={user} />
-        {user.role === 'buyer' && <UpgradeToSellerCard />}
-        <AccountSettingsForm user={user} />
-        <ThemeSetting initial={user.themePreference} />
-        <ChangePasswordForm />
-        <TwoFactorSetting />
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-black text-[var(--text)]">Profile &amp; Settings</h1>
+          <p className="text-sm text-[var(--text-muted)] mt-1">
+            View your profile and update your personal details, appearance, and account security.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-6 items-start">
+          <aside className="lg:sticky lg:top-24">
+            <ProfileCard
+              user={user}
+              showManage={false}
+              stacked
+              footer={<VerifyAccountBanner role={user.role} accountStatus={user.accountStatus} compact />}
+            />
+          </aside>
+          <div className="min-w-0">
+            <SettingsTabs
+              profile={
+                <>
+                  <AccountSettingsForm user={user} />
+                  {isMember && (
+                    <VerificationStatusCard
+                      accountStatus={user.accountStatus}
+                      verifiedAt={rawUser.verifiedAt}
+                      verificationExpiry={rawUser.verificationExpiry}
+                      verifyHref="/module/buyer/verification"
+                    />
+                  )}
+                  {user.role === 'buyer' && <UpgradeToSellerCard />}
+                </>
+              }
+              security={
+                <>
+                  <SignInMethodCard authProvider={rawUser.authProvider} email={user.email} />
+                  <ChangePasswordForm />
+                  <TwoFactorSetting />
+                  <ManageAccountCard />
+                </>
+              }
+              preferences={
+                <>
+                  <ThemeSetting initial={user.themePreference} />
+                  {isMember && <ForYouPreferencesCard userId={user.id} initialPreferences={forYouPrefs} />}
+                  {isMember && <ReplayTourCard role={user.role} homeHref="/module/buyer" />}
+                </>
+              }
+              privacy={<PrivacyDataCard canRequest={isMember} />}
+            />
+          </div>
+        </div>
       </div>
     </PortalShell>
   )

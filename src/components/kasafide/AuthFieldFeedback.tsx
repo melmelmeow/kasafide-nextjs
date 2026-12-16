@@ -35,8 +35,16 @@ export function FieldError({ id, message }: { id: string; message: string }) {
  * stay neutral while typing and turn red only after the form has been submitted.
  */
 export function PasswordChecklist({ id, password, submitted }: { id: string; password: string; submitted: boolean }) {
+  const metCount = PASSWORD_RULES.filter((r) => r.test(password)).length
   return (
-    <ul id={id} className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1" aria-label="Password requirements">
+    <div className="mt-2 rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 py-2.5">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <span className="text-[11px] font-bold text-[var(--text)]">Your password needs:</span>
+        <span className="text-[10.5px] font-semibold text-[var(--text-muted)]">
+          {metCount} of {PASSWORD_RULES.length}
+        </span>
+      </div>
+      <ul id={id} className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1" aria-label="Password requirements">
       {PASSWORD_RULES.map((rule) => {
         const met = rule.test(password)
         const color = met
@@ -56,6 +64,29 @@ export function PasswordChecklist({ id, password, submitted }: { id: string; pas
           </li>
         )
       })}
-    </ul>
+      </ul>
+    </div>
+  )
+}
+
+/**
+ * Live "do the two passwords match" line under Confirm Password. Hidden until something is typed,
+ * and hidden while a submit error is already showing for the field (to avoid saying it twice).
+ */
+export function PasswordMatchHint({ password, confirm, errorShown }: { password: string; confirm: string; errorShown: boolean }) {
+  if (!confirm || errorShown) return null
+  const match = password === confirm
+  return (
+    <p
+      aria-live="polite"
+      className={`mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold ${
+        match ? 'text-[var(--success)]' : 'text-[var(--text-muted)]'
+      }`}
+    >
+      <span aria-hidden="true" className="w-3 text-center">
+        {match ? '✓' : '•'}
+      </span>
+      {match ? 'Passwords match' : 'Passwords do not match yet'}
+    </p>
   )
 }

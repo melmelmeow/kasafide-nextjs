@@ -11,7 +11,7 @@ import type { ListingCardView } from '@/lib/kasafide-data'
 
 const STAFF_ROLES = new Set(['admin', 'superadmin', 'super_duper_admin'])
 
-export const HIDDEN_OWNER_NAME = 'Verified Owner'
+export const HIDDEN_OWNER_NAME = 'Verified Seller'
 
 /** True when the person viewing the page may see owner names, street addresses and exact maps. */
 export async function viewerCanSeeOwnerDetails(): Promise<boolean> {

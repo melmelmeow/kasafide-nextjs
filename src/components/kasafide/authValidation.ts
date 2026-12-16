@@ -13,9 +13,18 @@ const PH_MOBILE = /^9\d{9}$/
 
 export const NAME_MAX = 50
 
-/** Drops anything a name can't contain (digits, symbols) as it is typed or pasted. */
+/**
+ * Drops anything a name can't contain (digits, symbols) as it is typed or pasted, and capitalizes
+ * the first letter of every word ("dela cruz" -> "Dela Cruz", "santos-reyes" -> "Santos-Reyes").
+ * Other letters are left as typed, so names like "McDonald" stay intact.
+ */
 export function cleanNameInput(value: string): string {
-  return value.replace(/[^\p{L} .'-]/gu, '').replace(/\s{2,}/g, ' ').trimStart().slice(0, NAME_MAX)
+  return value
+    .replace(/[^\p{L} .'-]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trimStart()
+    .slice(0, NAME_MAX)
+    .replace(/(^|[\s-])(\p{Ll})/gu, (_, sep: string, letter: string) => sep + letter.toUpperCase())
 }
 
 /** Digits only, at most 10, and the first digit must be 9 (PH mobile numbers start with 9). */
@@ -49,11 +58,11 @@ export function validatePhone(value: string): string {
 }
 
 export const PASSWORD_RULES: { id: string; label: string; test: (pw: string) => boolean }[] = [
-  { id: 'length', label: 'At least 8 characters', test: (pw) => pw.length >= 8 },
-  { id: 'upper', label: 'One uppercase letter (A–Z)', test: (pw) => /[A-Z]/.test(pw) },
-  { id: 'lower', label: 'One lowercase letter (a–z)', test: (pw) => /[a-z]/.test(pw) },
-  { id: 'number', label: 'One number (0–9)', test: (pw) => /\d/.test(pw) },
-  { id: 'special', label: 'One special character (e.g. ! @ # $ %)', test: (pw) => /[^A-Za-z0-9\s]/.test(pw) },
+  { id: 'length', label: '8 or more characters', test: (pw) => pw.length >= 8 },
+  { id: 'upper', label: 'An uppercase letter (A–Z)', test: (pw) => /[A-Z]/.test(pw) },
+  { id: 'lower', label: 'A lowercase letter (a–z)', test: (pw) => /[a-z]/.test(pw) },
+  { id: 'number', label: 'A number (0–9)', test: (pw) => /\d/.test(pw) },
+  { id: 'special', label: 'A symbol (! @ # $ %)', test: (pw) => /[^A-Za-z0-9\s]/.test(pw) },
 ]
 
 export function validateNewPassword(value: string): string {

@@ -8,6 +8,7 @@ import { Heart } from 'lucide-react'
 import { toggleSavedListingAction } from '@/app/actions/kasafide'
 import type { ListingCardView } from '@/lib/kasafide-data'
 import { TrustBadge } from './VerificationBadge'
+import { LockedLocation } from './LockedLocation'
 
 export function SavedListingsClient({
   initialListings,
@@ -15,12 +16,15 @@ export function SavedListingsClient({
   emptyHref = '/browse',
   emptyCtaLabel = 'Browse Properties',
   subtitlePrefix = 'Your shortlisted Sta. Maria properties',
+  locationLocked = false,
 }: {
   initialListings: ListingCardView[]
   detailHrefPrefix?: string
   emptyHref?: string
   emptyCtaLabel?: string
   subtitlePrefix?: string
+  /** Viewer is not verified: hide the barangay. */
+  locationLocked?: boolean
 }) {
   const router = useRouter()
   const [listings, setListings] = useState<ListingCardView[]>(initialListings)
@@ -183,8 +187,14 @@ export function SavedListingsClient({
                         {property.title}
                       </Link>
                       <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1">
-                        {property.address ? `${property.address}, ` : ''}
-                        Brgy. {property.barangayName}, {property.city}
+                        {locationLocked ? (
+                          <LockedLocation city={property.city} />
+                        ) : (
+                          <>
+                            {property.address ? `${property.address}, ` : ''}
+                            Brgy. {property.barangayName}, {property.city}
+                          </>
+                        )}
                       </p>
                     </div>
 

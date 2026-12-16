@@ -15,7 +15,8 @@ import { Label } from '@/components/ui/label'
 import { KasafideLogo } from './KasafideLogo'
 import { SlowAmbientGlow } from './SlowAmbientGlow'
 import { ShaderBackground } from './ShaderBackground'
-import { FieldError, PasswordChecklist, PasswordToggle } from './AuthFieldFeedback'
+import { FieldError, PasswordChecklist, PasswordMatchHint, PasswordToggle } from './AuthFieldFeedback'
+import { PolicyConsentDialog, type PolicyTab } from './PolicyConsentDialog'
 import {
   cleanNameInput,
   cleanPhoneInput,
@@ -45,6 +46,17 @@ export function SignUpClient() {
   const [showPw, setShowPw] = useState(false)
   const [showConfirmPw, setShowConfirmPw] = useState(false)
   const [agreed, setAgreed] = useState(false)
+  // Terms can be ticked only after both documents were read to the end in the pop-up.
+  const [policiesRead, setPoliciesRead] = useState(false)
+  const [policyOpen, setPolicyOpen] = useState(false)
+  const [policyTab, setPolicyTab] = useState<PolicyTab>('terms')
+  // Separate, unbundled consent to personal-data processing (RA 10173).
+  const [dataConsent, setDataConsent] = useState(false)
+
+  function openPolicy(tab: PolicyTab) {
+    setPolicyTab(tab)
+    setPolicyOpen(true)
+  }
 
   // Age gate runs BEFORE the signup form is shown, so under-18 users (email or
   // Google) never reach it. The server re-checks this on submit.
@@ -61,7 +73,7 @@ export function SignUpClient() {
   const [verifyError, setVerifyError] = useState('')
   const [verifyBusy, setVerifyBusy] = useState(false)
 
-  const canSubmit = agreed
+  const canSubmit = agreed && dataConsent
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -119,6 +131,10 @@ export function SignUpClient() {
     }
     if (!agreed) {
       setError('Please agree to Kasafide Terms of Service and Privacy Policy.')
+      return
+    }
+    if (!dataConsent) {
+      setError('Please give your consent to the processing of your personal data.')
       return
     }
 
@@ -532,7 +548,7 @@ export function SignUpClient() {
                   autoComplete="tel-national"
                   value={phoneLocal}
                   onChange={(e) => setPhoneLocal(cleanPhoneInput(e.target.value))}
-                  placeholder="9170000000"
+                  placeholder="9XXXXXXXXX"
                   className="w-full py-2.5 pr-3 bg-transparent text-sm outline-none"
                   {...aria('phone', 'signup-phone-error')}
                 />
@@ -541,8 +557,8 @@ export function SignUpClient() {
             </div>
           </div>
 
-          {/* Password & Confirm Password Pair */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Password, then its checklist, then Confirm Password: stacked so each hint sits under its own field */}
+          <div className="space-y-4">
             <div>
               <label htmlFor="signup-password" className="block text-xs font-bold text-[var(--text)] mb-1.5">Password</label>
               <div className="relative">
@@ -560,6 +576,7 @@ export function SignUpClient() {
                 <PasswordToggle visible={showPw} onToggle={() => setShowPw((s) => !s)} />
               </div>
               <FieldError id="signup-password-error" message={shown('password')} />
+              <PasswordChecklist id="signup-password-rules" password={password} submitted={submitted} />
             </div>
             <div>
               <label htmlFor="signup-confirmPw" className="block text-xs font-bold text-[var(--text)] mb-1.5">
@@ -579,29 +596,78 @@ export function SignUpClient() {
                 <PasswordToggle visible={showConfirmPw} onToggle={() => setShowConfirmPw((s) => !s)} />
               </div>
               <FieldError id="signup-confirmPw-error" message={shown('confirmPw')} />
+              <PasswordMatchHint password={password} confirm={confirmPw} errorShown={!!shown('confirmPw')} />
             </div>
           </div>
-          <div className="-mt-2">
-            <PasswordChecklist id="signup-password-rules" password={password} submitted={submitted} />
+
+          <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5">
+            <div className="flex items-start gap-2.5 text-xs text-[var(--text-muted)]">
+              <Checkbox
+                id="signup-terms"
+                checked={agreed}
+                onCheckedChange={(v) => {
+                  // Not read yet: open the documents instead of ticking the box.
+                  if (v && !policiesRead) {
+                    openPolicy('terms')
+                    return
+                  }
+                  setAgreed(v === true)
+                }}
+                className="mt-0.5"
+              />
+              <span>
+                <label htmlFor="signup-terms" className="cursor-pointer">
+                  I have read and agree to Kasafide&apos;s
+                </label>{' '}
+                <button
+                  type="button"
+                  onClick={() => openPolicy('terms')}
+                  className="font-bold text-[var(--primary)] hover:underline"
+                >
+                  Terms of Service
+                </button>{' '}
+                and{' '}
+                <button
+                  type="button"
+                  onClick={() => openPolicy('privacy')}
+                  className="font-bold text-[var(--primary)] hover:underline"
+                >
+                  Privacy Policy
+                </button>
+                .
+                {!policiesRead && (
+                  <span className="mt-1 block text-[11px]">Open and read both to the end to tick this box.</span>
+                )}
+              </span>
+            </div>
+
+            <label className="flex items-start gap-2.5 text-xs text-[var(--text-muted)] cursor-pointer">
+              <Checkbox
+                id="signup-data-consent"
+                checked={dataConsent}
+                onCheckedChange={(v) => setDataConsent(v === true)}
+                className="mt-0.5"
+              />
+              <span>
+                <strong className="text-[var(--text)]">Data Privacy Consent.</strong> I consent to Kasafide
+                collecting and processing my personal information (name, email, mobile number, date of birth,
+                and the government ID I submit for verification) to create my account, verify my identity, and
+                keep transactions safe, as described in the Privacy Policy and in line with{' '}
+                <strong className="text-[var(--text)]">RA 10173 (Data Privacy Act of 2012)</strong>. I can
+                withdraw this consent at any time by contacting Kasafide.
+              </span>
+            </label>
           </div>
 
-          <label className="flex items-start gap-2.5 text-xs text-[var(--text-muted)] cursor-pointer">
-            <Checkbox id="signup-terms" checked={agreed} onCheckedChange={setAgreed} className="mt-0.5" />
-            <span>
-              I have read and agree to Kasafide&apos;s{' '}
-              <Link href="/terms" className="font-bold text-[var(--primary)] hover:underline">
-                Terms of Service
-              </Link>{' '}
-              and{' '}
-              <Link
-                href="/privacy-policy"
-                className="font-bold text-[var(--primary)] hover:underline"
-              >
-                Privacy Policy
-              </Link>
-              .
-            </span>
-          </label>
+          <PolicyConsentDialog
+            open={policyOpen}
+            initialTab={policyTab}
+            onOpenChange={setPolicyOpen}
+            onAgree={() => {
+              setPoliciesRead(true)
+              setAgreed(true)
+            }}
+          />
 
           <p className="text-[11px] text-[var(--text-muted)]">
             Date of birth on file: <strong className="text-[var(--text)]">{dob}</strong>{' '}
@@ -641,7 +707,7 @@ export function SignUpClient() {
         </div>
         {!canSubmit && (
           <p className="mt-2 text-[11px] text-center text-[var(--text-muted)]">
-            Check the Terms box above to sign up with Google.
+            Check both boxes above to sign up with Google.
           </p>
         )}
 

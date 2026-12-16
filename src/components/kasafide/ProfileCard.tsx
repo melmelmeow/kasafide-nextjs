@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, useTransition } from 'react'
+import { useRef, useState, useTransition, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { updateAvatarAction } from '@/app/actions/kasafide'
@@ -31,10 +31,19 @@ export function ProfileCard({
   user,
   settingsHref,
   extra,
+  showManage = true,
+  stacked = false,
+  footer,
 }: {
   user: PortalUserSummary
   settingsHref?: string
   extra?: Array<{ label: string; value: string }>
+  /** Settings pages with tabs show the Manage Account links under Security instead. */
+  showManage?: boolean
+  /** Narrow, centred card for a side column. */
+  stacked?: boolean
+  /** Extra content at the bottom of the card (e.g. the verification call-to-action). */
+  footer?: ReactNode
 }) {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -68,15 +77,17 @@ export function ProfileCard({
   }
 
   const details: Array<{ label: string; value: string }> = [
-    { label: 'Email', value: user.email },
-    { label: 'Phone', value: user.phone || 'Not set' },
-    { label: 'Member Since', value: formatDate(user.createdAt) },
+    { label: 'Member since', value: formatDate(user.createdAt) },
     ...(extra ?? []),
   ]
 
   return (
     <div className="space-y-5 w-full">
-      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center gap-5">
+      <section
+        className={`rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 flex flex-col gap-5 ${
+          stacked ? 'items-center text-center' : 'sm:flex-row sm:items-center'
+        }`}
+      >
         <div className="relative w-24 h-24 shrink-0">
           <div className="w-24 h-24 rounded-full overflow-hidden bg-[#4E3188] text-[#FAF6F0] font-black text-3xl flex items-center justify-center border-4 border-[var(--primary)]/40">
             {photo ? (
@@ -110,9 +121,11 @@ export function ProfileCard({
           />
         </div>
 
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl sm:text-3xl font-black text-[var(--text)] break-words">{user.fullName}</h1>
-          <div className="flex flex-wrap gap-1.5 mt-2">
+        <div className={`min-w-0 ${stacked ? 'w-full' : 'flex-1'}`}>
+          <h1 className={`${stacked ? 'text-xl' : 'text-2xl sm:text-3xl'} font-black text-[var(--text)] break-words`}>
+            {user.fullName}
+          </h1>
+          <div className={`flex flex-wrap gap-1.5 mt-2 ${stacked ? 'justify-center' : ''}`}>
             <span className="px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase bg-[var(--primary)]/15 text-[var(--primary)]">
               {ROLE_LABELS[user.role]}
             </span>
@@ -127,7 +140,15 @@ export function ProfileCard({
             </span>
           </div>
           {user.bio && <p className="text-sm text-[var(--text-soft)] mt-3">{user.bio}</p>}
-          <div className="flex flex-wrap gap-2 mt-3 text-xs">
+          <dl className={`mt-3 flex gap-x-5 gap-y-1 text-xs ${stacked ? 'flex-col items-center' : 'flex-wrap'}`}>
+            {details.map((d) => (
+              <div key={d.label} className="flex gap-1.5">
+                <dt className="text-[var(--text-muted)]">{d.label}:</dt>
+                <dd className="font-bold text-[var(--text)]">{d.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className={`flex flex-wrap gap-2 mt-3 text-xs ${stacked ? 'justify-center' : ''}`}>
             {uploading && <span className="font-bold text-[var(--text-muted)]">Uploading photo…</span>}
             {!busy && user.avatarUrl && (
               <button
@@ -152,53 +173,45 @@ export function ProfileCard({
             )}
           </div>
         </div>
+        {footer && <div className="w-full">{footer}</div>}
       </section>
 
-      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7">
-        <h2 className="text-xs font-extrabold uppercase tracking-wide text-[var(--text-muted)] mb-4">
-          Account Details
-        </h2>
-        <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {details.map((d) => (
-            <div key={d.label}>
-              <dt className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--text-muted)]">
-                {d.label}
-              </dt>
-              <dd className="mt-1 text-sm font-bold text-[var(--text)] break-words">{d.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7">
-        <h2 className="text-xs font-extrabold uppercase tracking-wide text-[var(--text-muted)] mb-4">
-          Manage Account
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          {settingsHref ? (
-            <>
-              <Link
-                href={settingsHref}
-                className="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-xs"
-              >
-                Edit Name &amp; Details
-              </Link>
-              <Link
-                href={`${settingsHref}#change-password`}
-                className="px-5 py-2.5 rounded-xl border border-[var(--border)] font-extrabold text-xs text-[var(--text)]"
-              >
-                Change Password
-              </Link>
-            </>
-          ) : null}
-          <Link
-            href="/auth/forgot-password"
-            className="px-5 py-2.5 rounded-xl border border-[var(--border)] font-extrabold text-xs text-[var(--text)]"
-          >
-            Forgot Password
-          </Link>
-        </div>
-      </section>
+      {showManage && <ManageAccountCard settingsHref={settingsHref} />}
     </div>
+  )
+}
+
+/** Account shortcuts (edit details, change password, forgot password). */
+export function ManageAccountCard({ settingsHref }: { settingsHref?: string }) {
+  return (
+    <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7">
+      <h2 className="text-xs font-extrabold uppercase tracking-wide text-[var(--text-muted)] mb-4">
+        Manage Account
+      </h2>
+      <div className="flex flex-wrap gap-2">
+        {settingsHref ? (
+          <>
+            <Link
+              href={settingsHref}
+              className="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-extrabold text-xs"
+            >
+              Edit Name &amp; Details
+            </Link>
+            <Link
+              href={`${settingsHref}#change-password`}
+              className="px-5 py-2.5 rounded-xl border border-[var(--border)] font-extrabold text-xs text-[var(--text)]"
+            >
+              Change Password
+            </Link>
+          </>
+        ) : null}
+        <Link
+          href="/auth/forgot-password"
+          className="px-5 py-2.5 rounded-xl border border-[var(--border)] font-extrabold text-xs text-[var(--text)]"
+        >
+          Forgot Password
+        </Link>
+      </div>
+    </section>
   )
 }

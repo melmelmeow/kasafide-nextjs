@@ -4,7 +4,8 @@ import { PortalShell } from '@/components/kasafide/PortalShell'
 import { BrowseCatalogClient } from '@/components/kasafide/BrowseCatalogClient'
 import { getPayloadClient } from '@/lib/payload'
 import type { RenterPreferences as RenterPreferencesView } from '@/components/kasafide/RenterPreferenceSurvey'
-import { redactListings } from '@/components/kasafide/listingPrivacy'
+import { VerifyAccountBanner } from '@/components/kasafide/VerifyAccountBanner'
+import { redactListings, viewerCanSeeOwnerDetails } from '@/components/kasafide/listingPrivacy'
 
 export default async function BuyerDashboardPage() {
   const { rawUser, user, notifications, unreadMessageCount } = await requirePortalUser([
@@ -14,6 +15,7 @@ export default async function BuyerDashboardPage() {
     'super_duper_admin',
   ])
   const { listings, barangays } = await getCachedPublicMarketplace()
+  const locationLocked = !(await viewerCanSeeOwnerDetails())
 
   const savedIds = (rawUser.savedListings ?? []).map((s) =>
     typeof s === 'object' && s !== null ? String(s.id) : String(s),
@@ -56,7 +58,9 @@ export default async function BuyerDashboardPage() {
           Welcome back, {user.firstName}. Every property below is verified by a Kasafide administrator.
         </p>
       </div>
+      <VerifyAccountBanner role={user.role} accountStatus={user.accountStatus} className="mb-6" />
       <BrowseCatalogClient
+        locationLocked={locationLocked}
         listings={redactListings(listings)}
         barangays={barangays}
         detailHrefPrefix="/module/buyer/listing"

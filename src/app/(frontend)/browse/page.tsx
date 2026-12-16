@@ -41,7 +41,7 @@ export default async function BrowsePage() {
           </Link>
         </div>
         <Suspense fallback={<div className="min-h-[400px] animate-pulse rounded-2xl bg-[var(--surface)]" />}>
-          <BrowseCatalogClient listings={redactListings(listings)} barangays={barangays} />
+          <BrowseCatalogClient listings={redactListings(listings)} barangays={barangays} locationLocked />
         </Suspense>
       </main>
       <PublicFooter />

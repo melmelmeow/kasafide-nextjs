@@ -28,6 +28,7 @@ export function BrowseCatalogClient({
   preferencesUserId,
   initialPreferences = null,
   initialPreferencesSkipped = false,
+  locationLocked = false,
 }: {
   listings: ListingCardView[]
   barangays: BarangayPinView[]
@@ -37,9 +38,34 @@ export function BrowseCatalogClient({
   preferencesUserId?: string
   initialPreferences?: RenterPreferences | null
   initialPreferencesSkipped?: boolean
+  /** Viewer is not verified: cards hide the barangay. */
+  locationLocked?: boolean
 }) {
   const [prefs, setPrefs] = useState<RenterPreferences | null>(null)
-  const [prefsOn, setPrefsOn] = useState(true)
+  const [prefsOn, setPrefsOnState] = useState(true)
+  // Remember the "For you" on/off choice per account, so a refresh keeps it the way it was left.
+  const prefsKey = preferencesUserId ? `kf-for-you:${preferencesUserId}` : null
+  useEffect(() => {
+    if (!prefsKey) return
+    try {
+      if (localStorage.getItem(prefsKey) === 'off') setPrefsOnState(false)
+    } catch {
+      // Storage blocked: keep the default.
+    }
+  }, [prefsKey])
+  const setPrefsOn = (next: boolean | ((on: boolean) => boolean)) => {
+    setPrefsOnState((on) => {
+      const value = typeof next === 'function' ? next(on) : next
+      if (prefsKey) {
+        try {
+          localStorage.setItem(prefsKey, value ? 'on' : 'off')
+        } catch {
+          // Storage blocked: the choice lasts until the page reloads.
+        }
+      }
+      return value
+    })
+  }
   const [surveyOpen, setSurveyOpen] = useState(false)
   const prefsActive = Boolean(prefs && prefsOn)
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid')
@@ -171,7 +197,9 @@ export function BrowseCatalogClient({
           initialSkipped={initialPreferencesSkipped}
           onSaved={(p) => {
             setPrefs(p)
-            setPrefsOn(true)
+            // Only a survey the person just finished turns "For you" on; loading saved answers
+            // on page open must keep their on/off choice.
+            if (surveyOpen) setPrefsOn(true)
           }}
         />
       )}
@@ -237,6 +265,7 @@ export function BrowseCatalogClient({
                     detailHrefPrefix={detailHrefPrefix}
                     showSaveButton
                     isSaved={savedSet.has(String(item.id))}
+                    locationLocked={locationLocked}
                   />
                 </div>
               ))}
@@ -260,6 +289,7 @@ export function BrowseCatalogClient({
                 detailHrefPrefix={detailHrefPrefix}
                 showSaveButton
                 isSaved={savedSet.has(String(item.id))}
+                locationLocked={locationLocked}
               />
             ))}
           </div>
