@@ -69,3 +69,18 @@ export const isSelfOrStaffField: FieldAccess = ({ req, doc }) => {
   }
   return false
 }
+
+/**
+ * RA 10173 owner-privacy field access for Listings: visible only to staff,
+ * the listing's seller, or an ID-verified user (`accountStatus === 'verified'`).
+ */
+export const isVerifiedUserOrOwnerOrStaffField: FieldAccess = ({ req, doc }) => {
+  const user = getReqUser(req)
+  if (!user) return false
+  if (user.collection === 'admins') return true
+  if (user.role && STAFF_ROLES.has(user.role)) return true
+  if ((user as { accountStatus?: unknown }).accountStatus === 'verified') return true
+  const seller = (doc as { seller?: unknown } | undefined)?.seller
+  const sellerId = seller && typeof seller === 'object' ? (seller as { id?: unknown }).id : seller
+  return sellerId !== undefined && sellerId !== null && String(sellerId) === String(user.id)
+}

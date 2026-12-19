@@ -9,6 +9,7 @@ import * as migration_20261211_070706_email_otp_mfa from './20261211_070706_emai
 import * as migration_20261211_093417_payments_external_id from './20261211_093417_payments_external_id';
 import * as migration_20261212_075619_preferences_db from './20261212_075619_preferences_db';
 import * as migration_20261212_100842_email_verified_and_dob from './20261212_100842_email_verified_and_dob';
+import * as migration_20261216_195500_trust_safety_rls_and_constraints from './20261216_195500_trust_safety_rls_and_constraints';
 
 export const migrations = [
   {
@@ -65,5 +66,10 @@ export const migrations = [
     up: migration_20261212_100842_email_verified_and_dob.up,
     down: migration_20261212_100842_email_verified_and_dob.down,
     name: '20261212_100842_email_verified_and_dob'
+  },
+  {
+    up: migration_20261216_195500_trust_safety_rls_and_constraints.up,
+    down: migration_20261216_195500_trust_safety_rls_and_constraints.down,
+    name: '20261216_195500_trust_safety_rls_and_constraints',
   },
 ];

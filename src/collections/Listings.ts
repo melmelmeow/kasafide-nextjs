@@ -5,6 +5,7 @@ import {
   isAppStaff,
   isAppStaffField,
   isListingOwnerOrStaffField,
+  isVerifiedUserOrOwnerOrStaffField,
 } from '../access/kasafideAccess'
 import {
   revalidateListingAfterChange,
@@ -107,21 +108,43 @@ export const Listings: CollectionConfig = {
     delete: isAppStaff,
   },
   hooks: {
+    beforeValidate: [
+      ({ data, originalDoc }) => {
+        if (!data) return data
+        const price = data.price ?? originalDoc?.price
+        const listingType = data.listingType ?? originalDoc?.listingType
+        if (price !== undefined && listingType !== undefined) {
+          const err = validateListingPrice(price, listingType)
+          if (err) throw new Error(err)
+        }
+        return data
+      },
+    ],
     beforeChange: [
-      ({ data, req, operation }) => {
+      ({ data, originalDoc, req, operation }) => {
         if (!data) return data
         const user = getReqUser(req)
-        if (
-          operation === 'create' &&
-          !hasStaffReq(req) &&
-          user?.collection === 'users' &&
-          user.id
-        ) {
-          data.seller = user.id
-          if (data.status !== 'draft') {
-            data.status = 'pending'
+        if (!hasStaffReq(req)) {
+          if (operation === 'create' && user?.collection === 'users' && user.id) {
+            data.seller = user.id
+            data.status = data.status === 'draft' ? 'draft' : 'pending'
+            data.titleVerified = false
+          } else if (
+            operation === 'update' &&
+            data.status !== undefined &&
+            data.status !== originalDoc?.status
+          ) {
+            const allowedSellerStatuses = new Set(['draft', 'pending', 'closed'])
+            if (!allowedSellerStatuses.has(String(data.status))) {
+              throw new Error('Only Kasafide staff can approve or reject listings.')
+            }
           }
-          data.titleVerified = false
+        }
+        const nextStatus = data.status ?? originalDoc?.status
+        if (nextStatus === 'approved' && !data.expiresAt && !originalDoc?.expiresAt) {
+          const exp = new Date()
+          exp.setMonth(exp.getMonth() + 6)
+          data.expiresAt = exp.toISOString()
         }
         return data
       },
@@ -144,6 +167,7 @@ export const Listings: CollectionConfig = {
         { label: 'Approved (Live)', value: 'approved' },
         { label: 'Rejected', value: 'rejected' },
         { label: 'Closed / Occupied', value: 'closed' },
+        { label: 'Expired (Hidden)', value: 'expired' },
       ],
       admin: { position: 'sidebar' },
     },
@@ -153,6 +177,7 @@ export const Listings: CollectionConfig = {
       relationTo: 'users',
       required: true,
       index: true,
+      access: { read: isVerifiedUserOrOwnerOrStaffField, update: isAppStaffField },
       admin: { position: 'sidebar' },
     },
     {
@@ -202,7 +227,12 @@ export const Listings: CollectionConfig = {
           required: true,
           index: true,
         },
-        { name: 'address', type: 'text', required: true },
+        {
+          name: 'address',
+          type: 'text',
+          required: true,
+          access: { read: isVerifiedUserOrOwnerOrStaffField },
+        },
       ],
     },
     {
@@ -269,6 +299,19 @@ export const Listings: CollectionConfig = {
       ],
     },
     {
+      type: 'row',
+      fields: [
+        { name: 'registryOfDeeds', type: 'text', index: true },
+        { name: 'titleNumber', type: 'text', index: true },
+      ],
+    },
+    {
+      name: 'expiresAt',
+      type: 'date',
+      index: true,
+      admin: { position: 'sidebar', description: 'Automatically hidden 6 months after approval.' },
+    },
+    {
       name: 'ownershipDocType',
       type: 'select',
       defaultValue: 'tct',
@@ -298,8 +341,8 @@ export const Listings: CollectionConfig = {
     {
       type: 'row',
       fields: [
-        { name: 'latitude', type: 'number' },
-        { name: 'longitude', type: 'number' },
+        { name: 'latitude', type: 'number', access: { read: isVerifiedUserOrOwnerOrStaffField } },
+        { name: 'longitude', type: 'number', access: { read: isVerifiedUserOrOwnerOrStaffField } },
       ],
     },
     {

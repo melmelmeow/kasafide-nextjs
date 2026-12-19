@@ -45,7 +45,11 @@ export default async function AdminUsersPage() {
           Verify buyer and seller government IDs or manage account standing.
         </p>
       </div>
-      <AdminUsersClient rows={rows} />
+      <AdminUsersClient
+        rows={rows}
+        canDelete={['superadmin', 'super_duper_admin'].includes(user.role)}
+        currentUserId={String(user.id)}
+      />
     </PortalShell>
   )
 }

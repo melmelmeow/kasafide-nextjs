@@ -3,7 +3,8 @@
 import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
 import { createPaymongoRefund } from '@/lib/paymongo'
-import { ownsPath, ownsPublicUrl } from '@/lib/storage'
+import { createHash } from 'node:crypto'
+import { deletePrivateObject, ownsPath, ownsPublicUrl, readPrivateObject } from '@/lib/storage'
 import { isVerifiedMember } from '@/lib/verified-member'
 import { validateListingPrice } from '@/lib/listing-price'
 import { platformFeeFor, sellerNetFor } from '@/lib/platform-fee'
@@ -1051,7 +1052,25 @@ export async function submitIdentityVerificationAction(input: {
     return { ok: false, error: 'Please take a live selfie with the camera.' }
   }
 
+  const idBlob = await readPrivateObject(input.idImagePath).catch(() => null)
+  const docHash = idBlob ? createHash('sha256').update(idBlob.data).digest('hex') : undefined
+
   const payload = await getPayloadClient()
+  if (docHash) {
+    const dup = await payload
+      .find({
+        collection: 'verification-submissions',
+        where: { sha256: { equals: docHash } },
+        limit: 1,
+        depth: 0,
+        overrideAccess: true,
+      })
+      .catch(() => ({ docs: [] }))
+    if (dup.docs.length > 0) {
+      return { ok: false, error: 'This government ID document has already been submitted.' }
+    }
+  }
+
   await payload.create({
     collection: 'verification-submissions',
     user,
@@ -1063,65 +1082,12 @@ export async function submitIdentityVerificationAction(input: {
       selfieCaptured: true,
       idImagePath: input.idImagePath,
       selfieImagePath: input.selfieImagePath,
+      ...(docHash ? { sha256: docHash } : {}),
       status: 'pending',
     },
   })
 
   return { ok: true, message: 'Government ID and live selfie submitted for Admin review!' }
-}
-
-export async function submitReviewAction(input: {
-  listingId: string
-  sellerId: string
-  rating: number
-  comment: string
-}): Promise<ActionResult> {
-  const user = await appAuth.getCurrentUser()
-  if (!user) return { ok: false, error: 'Please sign in to leave a review.' }
-  if (!input.comment.trim()) return { ok: false, error: 'Please write a short review.' }
-
-  const payload = await getPayloadClient()
-  await payload.create({
-    collection: 'reviews',
-    user,
-    overrideAccess: false,
-    context: { fromTransition: true },
-    data: {
-      listing: toRelId(input.listingId)!,
-      reviewer: user.id,
-      seller: toRelId(input.sellerId)!,
-      rating: Math.min(5, Math.max(1, Math.round(input.rating))),
-      comment: input.comment.trim(),
-    },
-  })
-  return { ok: true, message: 'Thank you! Your verified review is now live.' }
-}
-
-export async function updateReviewAction(input: {
-  reviewId: string
-  rating: number
-  comment: string
-}): Promise<ActionResult> {
-  const user = await appAuth.getCurrentUser()
-  if (!user) return { ok: false, error: 'Please sign in to edit your review.' }
-  if (!input.comment.trim()) return { ok: false, error: 'Please write a short review.' }
-
-  const reviewId = toRelId(input.reviewId)
-  if (!reviewId) return { ok: false, error: 'Invalid review reference.' }
-
-  const payload = await getPayloadClient()
-  await payload.update({
-    collection: 'reviews',
-    id: reviewId,
-    user,
-    overrideAccess: false,
-    context: { fromTransition: true },
-    data: {
-      rating: Math.min(5, Math.max(1, Math.round(input.rating))),
-      comment: input.comment.trim(),
-    },
-  })
-  return { ok: true, message: 'Your review has been updated!' }
 }
 
 export async function submitListingReportAction(input: {
@@ -1438,6 +1404,163 @@ export async function adminModerateUserAction(input: {
   return { ok: true, message: `User updated to ${input.accountStatus}.` }
 }
 
+export async function adminDeleteUserAction(targetUserId: string): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user || !['superadmin', 'super_duper_admin'].includes(user.role)) {
+    return { ok: false, error: 'Super Admin privileges required to delete users.' }
+  }
+
+  const targetId = toRelId(targetUserId)
+  if (!targetId) return { ok: false, error: 'Invalid user ID.' }
+  if (String(targetId) === String(user.id)) {
+    return { ok: false, error: 'You cannot delete your own account.' }
+  }
+
+  const payload = await getPayloadClient()
+  const target = await payload
+    .findByID({
+      collection: 'users',
+      id: targetId,
+      user,
+      overrideAccess: false,
+      depth: 0,
+    })
+    .catch(() => null)
+
+  if (!target) return { ok: false, error: 'User not found.' }
+  if (['superadmin', 'super_duper_admin'].includes(target.role)) {
+    return { ok: false, error: 'Super Admin accounts cannot be deleted here.' }
+  }
+
+  // Delete dependent records before deleting the user so foreign-key constraints
+  // (email-otps, renter-preferences, verification-submissions, etc.) do not block deletion.
+  const sellerListings = await payload
+    .find({
+      collection: 'listings',
+      where: { seller: { equals: targetId } },
+      limit: 1000,
+      depth: 0,
+      overrideAccess: true,
+    })
+    .catch(() => ({ docs: [] }))
+  const listingIds = sellerListings.docs.map((d) => d.id)
+  const listingFilter = listingIds.length ? [{ listing: { in: listingIds } }] : []
+
+  // Collect private file paths (IDs, selfies, ownership docs, payment proofs) before deleting rows
+  const [verifications, userPayments] = await Promise.all([
+    payload
+      .find({
+        collection: 'verification-submissions',
+        where: { user: { equals: targetId } },
+        limit: 1000,
+        depth: 0,
+        overrideAccess: true,
+      })
+      .catch(() => ({ docs: [] })),
+    payload
+      .find({
+        collection: 'payments',
+        where: { or: [{ payer: { equals: targetId } }, { payee: { equals: targetId } }, ...listingFilter] },
+        limit: 1000,
+        depth: 0,
+        overrideAccess: true,
+      })
+      .catch(() => ({ docs: [] })),
+  ])
+
+  const privatePathsToPurge = new Set<string>()
+  for (const v of verifications.docs) {
+    if (typeof v.idImagePath === 'string' && v.idImagePath) privatePathsToPurge.add(v.idImagePath)
+    if (typeof v.selfieImagePath === 'string' && v.selfieImagePath) privatePathsToPurge.add(v.selfieImagePath)
+  }
+  for (const l of sellerListings.docs) {
+    if (typeof l.ownershipDocPath === 'string' && l.ownershipDocPath) privatePathsToPurge.add(l.ownershipDocPath)
+  }
+  for (const p of userPayments.docs) {
+    if (typeof p.proofPath === 'string' && p.proofPath) privatePathsToPurge.add(p.proofPath)
+  }
+
+  const cleanups: Array<Promise<unknown>> = [
+    payload.delete({ collection: 'email-otps', where: { user: { equals: targetId } }, overrideAccess: true }),
+    payload.delete({ collection: 'renter-preferences', where: { user: { equals: targetId } }, overrideAccess: true }),
+    payload.delete({
+      collection: 'verification-submissions',
+      where: { user: { equals: targetId } },
+      overrideAccess: true,
+    }),
+    payload.delete({ collection: 'notifications', where: { recipient: { equals: targetId } }, overrideAccess: true }),
+    payload.delete({
+      collection: 'messages',
+      where: { or: [{ sender: { equals: targetId } }, { recipient: { equals: targetId } }, ...listingFilter] },
+      overrideAccess: true,
+    }),
+    payload.delete({
+      collection: 'viewing-requests',
+      where: { or: [{ buyer: { equals: targetId } }, { seller: { equals: targetId } }, ...listingFilter] },
+      overrideAccess: true,
+    }),
+    payload.delete({
+      collection: 'consent-logs',
+      where: { user: { equals: targetId } },
+      overrideAccess: true,
+    }),
+    payload.delete({
+      collection: 'complaints',
+      where: { or: [{ complainant: { equals: targetId } }, { againstUser: { equals: targetId } }, ...listingFilter] },
+      overrideAccess: true,
+    }),
+    payload.delete({
+      collection: 'payments',
+      where: { or: [{ payer: { equals: targetId } }, { payee: { equals: targetId } }, ...listingFilter] },
+      overrideAccess: true,
+    }),
+    payload.delete({
+      collection: 'listing-reports',
+      where: { or: [{ reporter: { equals: targetId } }, ...listingFilter] },
+      overrideAccess: true,
+    }),
+  ]
+
+  await Promise.all(cleanups)
+
+  if (listingIds.length > 0) {
+    await payload.delete({
+      collection: 'listings',
+      where: { id: { in: listingIds } },
+      overrideAccess: true,
+    })
+  }
+
+  await payload.delete({
+    collection: 'users',
+    id: targetId,
+    user,
+    overrideAccess: false,
+  })
+
+  if (privatePathsToPurge.size > 0) {
+    await Promise.allSettled([...privatePathsToPurge].map((p) => deletePrivateObject(p)))
+  }
+
+  await payload
+    .create({
+      collection: 'audit-logs',
+      user,
+      overrideAccess: false,
+      data: {
+        actorName: user.fullName,
+        actorEmail: user.email,
+        actorRole: 'superadmin',
+        action: `Deleted User Account (${target.email})`,
+        status: 'warning',
+        details: `Deleted ${target.fullName} (${target.role}) and associated records from Users Directory.`,
+      },
+    })
+    .catch(() => {})
+
+  return { ok: true, message: `Deleted ${target.fullName} and their associated records.` }
+}
+
 export async function adminResolveReportAction(input: {
   reportId: string
   status: 'investigating' | 'resolved' | 'dismissed'
@@ -1513,27 +1636,6 @@ export async function superAdminCreateAdminAction(input: {
   })
 
   return { ok: true, message: `Admin ${created.fullName} created!` }
-}
-
-
-
-
-export async function deleteReviewAction(reviewId: string): Promise<ActionResult> {
-  const user = await appAuth.getCurrentUser()
-  if (!user) return { ok: false, error: 'Please sign in to delete a review.' }
-
-  const id = toRelId(reviewId)
-  if (!id) return { ok: false, error: 'Invalid review reference.' }
-
-  const payload = await getPayloadClient()
-  await payload.delete({
-    collection: 'reviews',
-    id,
-    user,
-    overrideAccess: false,
-    context: { fromTransition: true },
-  })
-  return { ok: true, message: 'Review deleted.' }
 }
 
 

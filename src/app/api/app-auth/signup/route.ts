@@ -112,7 +112,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error('Signup error details:', err)
     const msg = err instanceof Error ? err.message : String(err)
-    if (msg.toLowerCase().includes('email') || msg.toLowerCase().includes('unique')) {
+    if (isUniqueEmailError(err, msg)) {
       return Response.json(
         { error: 'An account with this email already exists. Try signing in instead.' },
         { status: 409 },
@@ -123,4 +123,52 @@ export async function POST(request: Request) {
       { status: 400 },
     )
   }
+}
+
+function isUniqueEmailError(err: unknown, msg: string): boolean {
+  if (err && typeof err === 'object') {
+    const rec = err as {
+      code?: unknown
+      constraint?: unknown
+      detail?: unknown
+      cause?: { code?: unknown; constraint?: unknown; detail?: unknown; message?: unknown }
+      data?: { errors?: Array<{ field?: unknown; path?: unknown; message?: unknown }> }
+    }
+
+    // Payload ValidationError: only treat field=email unique/already-registered errors as duplicate email
+    const errors = rec.data?.errors
+    if (Array.isArray(errors)) {
+      for (const item of errors) {
+        const field = item?.field ?? item?.path
+        const itemMsg = typeof item?.message === 'string' ? item.message : ''
+        if (
+          field === 'email' &&
+          /unique|already\s+(exists|registered|in\s+use)|duplicate/i.test(itemMsg)
+        ) {
+          return true
+        }
+      }
+    }
+
+    // Postgres unique violation (23505) on the users email index/column
+    const pgCode = rec.code ?? rec.cause?.code
+    if (pgCode === '23505') {
+      const pgMeta = [
+        rec.constraint,
+        rec.detail,
+        rec.cause?.constraint,
+        rec.cause?.detail,
+        rec.cause?.message,
+        msg,
+      ]
+        .filter((v): v is string => typeof v === 'string')
+        .join(' ')
+        .toLowerCase()
+      if (pgMeta.includes('email')) return true
+    }
+  }
+
+  return /duplicate key.*email|users_email_idx|email.*(?:already\s+(?:exists|registered|in\s+use)|must be unique)/i.test(
+    msg,
+  )
 }
