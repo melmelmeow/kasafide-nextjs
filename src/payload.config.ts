@@ -19,6 +19,7 @@ import { ViewingRequests } from './collections/ViewingRequests'
 import { Messages } from './collections/Messages'
 import { Payments } from './collections/Payments'
 import { ConsentLogs } from './collections/ConsentLogs'
+import { DataPrivacyRequests } from './collections/DataPrivacyRequests'
 import { WebhookEvents } from './collections/WebhookEvents'
 import { Complaints } from './collections/Complaints'
 import { VerificationSubmissions } from './collections/VerificationSubmissions'
@@ -53,6 +54,7 @@ export default buildConfig({
     Messages,
     Payments,
     ConsentLogs,
+    DataPrivacyRequests,
     WebhookEvents,
     Complaints,
     VerificationSubmissions,

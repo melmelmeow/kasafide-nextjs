@@ -36,10 +36,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const roleCookie = jar?.get('kasafide-oauth-role')?.value
         const modeCookie = jar?.get('kasafide-oauth-mode')?.value
         const dobCookie = jar?.get('kasafide-oauth-dob')?.value
+        const termsVersionCookie = jar?.get('kasafide-oauth-terms-version')?.value
         const synced = await syncGoogleUserToPayload({
           ...(roleCookie === 'seller' || roleCookie === 'buyer' ? { preferredRole: roleCookie } : {}),
           ...(modeCookie === 'signup' ? { mode: 'signup' as const } : {}),
           ...(dobCookie ? { dateOfBirth: decodeURIComponent(dobCookie) } : {}),
+          ...(termsVersionCookie ? { termsVersion: decodeURIComponent(termsVersionCookie) } : {}),
           providerId: String(profile.sub),
           email: typeof profile.email === 'string' ? profile.email : null,
           name: typeof profile.name === 'string' ? profile.name : null,

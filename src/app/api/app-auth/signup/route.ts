@@ -2,6 +2,7 @@ import { getPayloadClient } from '@/lib/payload'
 import { appAuth, getRoleHomePath } from '@/lib/app-auth'
 import { getClientIp, rateLimit } from '@/lib/rate-limit'
 import { isAdultBirthDate } from '@/lib/age'
+import { validatePasswordStrength } from '@/lib/password'
 
 export async function POST(request: Request) {
   try {
@@ -32,6 +33,9 @@ export async function POST(request: Request) {
       phone?: unknown
       password?: unknown
       dateOfBirth?: unknown
+      termsAccepted?: unknown
+      termsVersion?: unknown
+      dataConsentAccepted?: unknown
     } | null
 
     const firstName = typeof body?.firstName === 'string' ? body.firstName.trim() : ''
@@ -42,6 +46,12 @@ export async function POST(request: Request) {
     const password = typeof body?.password === 'string' ? body.password : ''
     const dateOfBirth = typeof body?.dateOfBirth === 'string' ? body.dateOfBirth.trim() : ''
     const role = body?.role === 'seller' ? 'seller' : 'buyer'
+    const termsVersion =
+      typeof body?.termsVersion === 'string' && body.termsVersion.trim()
+        ? body.termsVersion.trim().slice(0, 32)
+        : '2026-01'
+    const termsAccepted = body?.termsAccepted !== false
+    const dataConsentAccepted = body?.dataConsentAccepted !== false
 
     if (!firstName || !lastName) {
       return Response.json({ error: 'Please enter your first name and surname.' }, { status: 400 })
@@ -49,9 +59,13 @@ export async function POST(request: Request) {
     if (!email || !email.includes('@')) {
       return Response.json({ error: 'Please enter a valid email address.' }, { status: 400 })
     }
-    if (password.length < 8) {
+    const passwordError = validatePasswordStrength(password)
+    if (passwordError) {
+      return Response.json({ error: passwordError }, { status: 400 })
+    }
+    if (!termsAccepted || !dataConsentAccepted) {
       return Response.json(
-        { error: 'Password must be at least 8 characters long.' },
+        { error: 'Please accept the Terms of Service and Data Privacy consent to create an account.' },
         { status: 400 },
       )
     }
@@ -71,8 +85,9 @@ export async function POST(request: Request) {
     // Payload users collection on DATABASE_URI Postgres is the only account
     // store (Supabase Auth removed). New accounts start with emailVerified
     // false; the emailed 6-digit code (same infra as MFA) flips it on verify.
+    const nowIso = new Date().toISOString()
     const payload = await getPayloadClient()
-    await payload.create({
+    const createdUser = await payload.create({
       collection: 'users',
       overrideAccess: false,
       context: { isPublicSelfSignup: true },
@@ -89,8 +104,42 @@ export async function POST(request: Request) {
         authProvider: 'local',
         dateOfBirth: dobISO,
         emailVerified: false,
+        termsAcceptedAt: nowIso,
+        termsVersion,
+        dataConsentAt: nowIso,
       },
     })
+
+    // Record RA 10173 consent audit trail
+    const ua = request.headers.get('user-agent') || undefined
+    await Promise.allSettled([
+      payload.create({
+        collection: 'consent-logs',
+        overrideAccess: true,
+        data: {
+          user: createdUser.id,
+          consentType: 'terms_of_service',
+          policyVersion: termsVersion,
+          granted: true,
+          ipAddress: ip,
+          userAgent: ua,
+          consentedAt: nowIso,
+        },
+      }),
+      payload.create({
+        collection: 'consent-logs',
+        overrideAccess: true,
+        data: {
+          user: createdUser.id,
+          consentType: 'privacy_policy',
+          policyVersion: termsVersion,
+          granted: true,
+          ipAddress: ip,
+          userAgent: ua,
+          consentedAt: nowIso,
+        },
+      }),
+    ])
 
     // Triggers the email-code challenge (emailVerified is false).
     const login = await appAuth.loginWithEmailPasswordMfa(email, password)

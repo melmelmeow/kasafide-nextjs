@@ -153,6 +153,7 @@ export interface Config {
     messages: Message;
     payments: Payment;
     'consent-logs': ConsentLog;
+    'data-privacy-requests': DataPrivacyRequest;
     'webhook-events': WebhookEvent;
     complaints: Complaint;
     'verification-submissions': VerificationSubmission;
@@ -180,6 +181,7 @@ export interface Config {
     messages: MessagesSelect<false> | MessagesSelect<true>;
     payments: PaymentsSelect<false> | PaymentsSelect<true>;
     'consent-logs': ConsentLogsSelect<false> | ConsentLogsSelect<true>;
+    'data-privacy-requests': DataPrivacyRequestsSelect<false> | DataPrivacyRequestsSelect<true>;
     'webhook-events': WebhookEventsSelect<false> | WebhookEventsSelect<true>;
     complaints: ComplaintsSelect<false> | ComplaintsSelect<true>;
     'verification-submissions': VerificationSubmissionsSelect<false> | VerificationSubmissionsSelect<true>;
@@ -357,6 +359,15 @@ export interface User {
   ewalletName?: string | null;
   onboardingCompletedAt?: string | null;
   warningCount?: number | null;
+  termsAcceptedAt?: string | null;
+  termsVersion?: string | null;
+  dataConsentAt?: string | null;
+  emailNotificationsEnabled?: boolean | null;
+  inAppNotificationsEnabled?: boolean | null;
+  forYouEnabled?: boolean | null;
+  pendingEmail?: string | null;
+  emailChangeCodeHash?: string | null;
+  emailChangeExpiresAt?: string | null;
   savedListings?: (number | Listing)[] | null;
   createdBy?:
     | ({
@@ -576,6 +587,33 @@ export interface Listing {
   latitude?: number | null;
   longitude?: number | null;
   ownershipDocPath?: string | null;
+  posterIsOwner?: boolean | null;
+  /**
+   * Timestamp when an admin last approved/verified this listing.
+   */
+  lastVerifiedAt?: string | null;
+  /**
+   * List of approved document keys shown as verification chips.
+   */
+  approvedDocTypes?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  titleDocPath?: string | null;
+  titleDocStatus?: ('unverified' | 'pending' | 'action_required' | 'verified') | null;
+  sellerIdDocPath?: string | null;
+  sellerIdDocStatus?: ('unverified' | 'pending' | 'action_required' | 'verified') | null;
+  taxDeclarationDocPath?: string | null;
+  taxDeclarationDocStatus?: ('unverified' | 'pending' | 'action_required' | 'verified') | null;
+  livePropertyPhotoPath?: string | null;
+  livePropertyPhotoStatus?: ('unverified' | 'pending' | 'action_required' | 'verified') | null;
+  spaDocPath?: string | null;
+  spaDocStatus?: ('unverified' | 'pending' | 'action_required' | 'verified') | null;
   photoUrls?:
     | {
         [k: string]: unknown;
@@ -724,7 +762,7 @@ export interface Payment {
   payer: number | User;
   payee: number | User;
   paymentType: 'rent' | 'reservation' | 'security_deposit' | 'purchase';
-  method: 'qrph' | 'gcash' | 'maya' | 'ewallet' | 'bank_transfer';
+  method: 'qrph' | 'gcash' | 'maya' | 'ewallet' | 'bank_transfer' | 'cash';
   amount: number;
   periodLabel?: string | null;
   status: 'pending_verification' | 'confirmed' | 'rejected' | 'refund_requested' | 'refunded';
@@ -751,6 +789,9 @@ export interface Payment {
   methodLabel?: string | null;
   payerReference?: string | null;
   proofPath?: string | null;
+  receiptNumber?: string | null;
+  receiptDate?: string | null;
+  sellerConfirmedAt?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -785,6 +826,40 @@ export interface ConsentLog {
   ipAddress?: string | null;
   userAgent?: string | null;
   consentedAt: string;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "data-privacy-requests".
+ */
+export interface DataPrivacyRequest {
+  id: number;
+  user: number | User;
+  requestType: 'data_export' | 'account_deletion';
+  reason?: string | null;
+  status: 'pending' | 'in_progress' | 'completed' | 'rejected';
+  adminNotes?: string | null;
+  handledBy?: string | null;
+  completedAt?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -893,6 +968,15 @@ export interface VerificationSubmission {
   id: number;
   user: number | User;
   sha256?: string | null;
+  /**
+   * HMAC-SHA256 hash of normalized full ID number (never stored in plaintext).
+   */
+  idNumberHash?: string | null;
+  /**
+   * Flagged when another account submitted the same ID number hash.
+   */
+  duplicateIdFlag?: boolean | null;
+  duplicateOfSubmission?: (number | null) | VerificationSubmission;
   idType: 'drivers_license' | 'passport' | 'philid' | 'umid' | 'postal_id';
   idNumberLast4?: string | null;
   selfieCaptured?: boolean | null;
@@ -1156,6 +1240,10 @@ export interface PayloadLockedDocument {
         value: number | ConsentLog;
       } | null)
     | ({
+        relationTo: 'data-privacy-requests';
+        value: number | DataPrivacyRequest;
+      } | null)
+    | ({
         relationTo: 'webhook-events';
         value: number | WebhookEvent;
       } | null)
@@ -1353,6 +1441,15 @@ export interface UsersSelect<T extends boolean = true> {
   ewalletName?: T;
   onboardingCompletedAt?: T;
   warningCount?: T;
+  termsAcceptedAt?: T;
+  termsVersion?: T;
+  dataConsentAt?: T;
+  emailNotificationsEnabled?: T;
+  inAppNotificationsEnabled?: T;
+  forYouEnabled?: T;
+  pendingEmail?: T;
+  emailChangeCodeHash?: T;
+  emailChangeExpiresAt?: T;
   savedListings?: T;
   createdBy?: T;
   updatedBy?: T;
@@ -1443,6 +1540,19 @@ export interface ListingsSelect<T extends boolean = true> {
   latitude?: T;
   longitude?: T;
   ownershipDocPath?: T;
+  posterIsOwner?: T;
+  lastVerifiedAt?: T;
+  approvedDocTypes?: T;
+  titleDocPath?: T;
+  titleDocStatus?: T;
+  sellerIdDocPath?: T;
+  sellerIdDocStatus?: T;
+  taxDeclarationDocPath?: T;
+  taxDeclarationDocStatus?: T;
+  livePropertyPhotoPath?: T;
+  livePropertyPhotoStatus?: T;
+  spaDocPath?: T;
+  spaDocStatus?: T;
   photoUrls?: T;
   rejectionReason?: T;
   createdBy?: T;
@@ -1512,6 +1622,9 @@ export interface PaymentsSelect<T extends boolean = true> {
   methodLabel?: T;
   payerReference?: T;
   proofPath?: T;
+  receiptNumber?: T;
+  receiptDate?: T;
+  sellerConfirmedAt?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1529,6 +1642,23 @@ export interface ConsentLogsSelect<T extends boolean = true> {
   ipAddress?: T;
   userAgent?: T;
   consentedAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "data-privacy-requests_select".
+ */
+export interface DataPrivacyRequestsSelect<T extends boolean = true> {
+  user?: T;
+  requestType?: T;
+  reason?: T;
+  status?: T;
+  adminNotes?: T;
+  handledBy?: T;
+  completedAt?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1578,6 +1708,9 @@ export interface ComplaintsSelect<T extends boolean = true> {
 export interface VerificationSubmissionsSelect<T extends boolean = true> {
   user?: T;
   sha256?: T;
+  idNumberHash?: T;
+  duplicateIdFlag?: T;
+  duplicateOfSubmission?: T;
   idType?: T;
   idNumberLast4?: T;
   selfieCaptured?: T;
@@ -1832,6 +1965,7 @@ export interface CollectionQueryWidget {
       | 'messages'
       | 'payments'
       | 'consent-logs'
+      | 'data-privacy-requests'
       | 'webhook-events'
       | 'complaints'
       | 'verification-submissions'
@@ -1873,6 +2007,7 @@ export interface ActivityWidget {
           | 'messages'
           | 'payments'
           | 'consent-logs'
+          | 'data-privacy-requests'
           | 'webhook-events'
           | 'complaints'
           | 'verification-submissions'

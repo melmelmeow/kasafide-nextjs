@@ -139,13 +139,16 @@ src/
 
 ### 🔌 API Routes & Server Actions
 * **Server Actions:**
-  * `src/app/actions/kasafide.ts` (listings, appointments, messaging, reviews)
+  * `src/app/actions/kasafide.ts` (listings & multi-document uploads, appointments, messaging, cash payments, KYC & duplicate ID hash check, data privacy requests, email change, user deletion)
   * `src/app/actions/portal.ts` (seller payout accounts, in-chat payment requests & payments, live-agent support, onboarding tour, buyer-to-seller upgrade)
 * **Auth APIs:**
   * `/api/app-auth/login`
   * `/api/app-auth/signup`
   * `/api/app-auth/logout`
   * `/api/app-auth/session`
+* **Files & Maintenance APIs:**
+  * `/api/files/[...path]` (public assets + session-authenticated, HMAC-signed private documents)
+  * `/api/cron/expire-listings` (6-month listing expiry job, protected by `CRON_SECRET` or Super Admin)
 * **Payment APIs (PayMongo):**
   * `/api/paymongo/create-checkout`
   * `/api/paymongo/create-qr`
@@ -249,23 +252,28 @@ sequenceDiagram
     App->>DB: Generates receipt notification for Buyer & Seller
 ```
 
-### 15 Core Payload Collections Overview
+### Core Payload Collections Overview
 
 | Collection Slug | Purpose | Key Relationships |
 | :--- | :--- | :--- |
-| `users` | All registered accounts (buyer, seller, admin, superadmin) | Has many `savedListings`, payout accounts (`ewallet*`, `bank*`), `onboardingCompletedAt` |
+| `users` | All registered accounts (buyer, seller, admin, superadmin) | Has many `savedListings`, payout accounts (`ewallet*`, `bank*`), consent timestamps, notification & `forYouEnabled` preferences |
 | `admins` | Staff accounts for `/admin` panel access | Built-in Payload Admin Auth |
-| `listings` | Properties, apartments, rooms, and commercial rentals | Relates to `users` (seller) and `barangays` |
+| `listings` | Properties, apartments, rooms, and commercial rentals | Relates to `users` (seller, restricted to verified/owner/staff) and `barangays`; multi-doc paths/statuses, `lastVerifiedAt`, `expiresAt` |
 | `barangays` | Geographic coverage in Sta. Maria, Bulacan | Referenced by listings for mapping and filtering |
-| `viewingRequests` | On-site property inspection appointments | Relates `buyer`, `seller`, and `listing` |
+| `viewing-requests` | On-site property inspection appointments | Relates `buyer`, `seller`, and `listing` |
 | `messages` | Direct buyer-seller chat threads, in-chat payment requests, and live-agent `support` chats | Relates `sender`, `recipient`, and optional `listing` |
-| `payments` | Transaction ledger (QR Ph, GCash, Maya, E-Wallet, Bank Transfer, Invoices) | Relates `payer`, `payee`, `listing`, and optional `requestMessage` |
-| `reviews` | Landlord & property reviews (1-5 stars) | Relates `buyer` to `listing` |
-| `verificationSubmissions` | Seller identity & property document verification | Relates to `users` and `media` (ID uploads) |
-| `listingReports` | User-flagged listings and dispute reports | Relates `reporter` to `listing` |
+| `payments` | Transaction ledger (QR Ph, GCash, Maya, E-Wallet, Bank Transfer, Cash + receipts) | Relates `payer`, `payee`, `listing`, and optional `requestMessage` |
+| `verification-submissions` | Seller/buyer KYC verification with SHA-256 doc hash & duplicate ID number hash flag | Relates to `users` and self-reference `duplicateOfSubmission` |
+| `listing-reports` | User-flagged listings and dispute reports | Relates `reporter` to `listing` |
+| `consent-logs` | Immutable RA 10173 consent audit trail (Terms, Privacy Policy, KYC) | Relates to `users` |
+| `data-privacy-requests` | RA 10173 data export & account deletion requests with admin status | Relates to `users` |
+| `complaints` | Trust & safety complaints against users or listings | Relates `complainant`, `againstUser`, and `listing` |
+| `webhook-events` | Inbound webhook delivery & processing log | Tracks `provider`, `eventId`, `status` |
 | `notifications` | In-app alerts for chats, approvals, and payments | Belongs to `recipient` user |
-| `auditLogs` | Immutable log of administrative actions | Tracks actor, action, and target ID |
-| `media` | Uploaded images, ID photos, and property documents | Payload Upload collection |
+| `audit-logs` | Immutable log of administrative actions | Tracks actor, action, and target ID |
+| `email-otps` | Encrypted one-time email verification & MFA codes | Relates to `users` |
+| `renter-preferences` | Saved renter search & budget preferences | Relates to `users` |
+| `media` | Uploaded images and media assets | Payload Upload collection |
 | `folders` | Media organization and asset grouping | Organizes media files |
 | `tags` | Listing amenities and feature tags | Categorizes listings |
 
@@ -318,8 +326,10 @@ Set these in `.env` (local) or `.env.production` / container environment config 
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes* | Supabase / GoTrue base URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes* | Supabase public anon key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Yes* | Supabase service role key (server-only, for storage/auth admin) |
-| `SUPABASE_PUBLIC_BUCKET` | No | Public Supabase storage bucket name |
-| `SUPABASE_PRIVATE_BUCKET` | No | Private Supabase storage bucket name (e.g. verification IDs) |
+| `SUPABASE_BUCKET_PUBLIC` / `SUPABASE_PUBLIC_BUCKET` | No | Public Supabase storage bucket name |
+| `SUPABASE_BUCKET_PRIVATE` / `SUPABASE_PRIVATE_BUCKET` | No | Private Supabase storage bucket name (e.g. verification IDs, ownership docs) |
+| `RESEND_API_KEY` | Yes (prod) | Resend API key for signup verification codes, MFA, password reset, and email change |
+| `CRON_SECRET` | No | Bearer secret authorizing `/api/cron/expire-listings` |
 | `AUTH_SECRET` | No | NextAuth secret for OAuth sessions |
 | `AUTH_URL` | No | NextAuth canonical URL (e.g. `https://kasafide.com`) |
 | `AUTH_GOOGLE_ID` | No | Google OAuth 2.0 Client ID |

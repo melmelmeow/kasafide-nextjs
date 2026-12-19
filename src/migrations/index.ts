@@ -10,6 +10,7 @@ import * as migration_20261211_093417_payments_external_id from './20261211_0934
 import * as migration_20261212_075619_preferences_db from './20261212_075619_preferences_db';
 import * as migration_20261212_100842_email_verified_and_dob from './20261212_100842_email_verified_and_dob';
 import * as migration_20261216_195500_trust_safety_rls_and_constraints from './20261216_195500_trust_safety_rls_and_constraints';
+import * as migration_20261219_222500_backend_batch_all from './20261219_222500_backend_batch_all';
 
 export const migrations = [
   {
@@ -71,5 +72,10 @@ export const migrations = [
     up: migration_20261216_195500_trust_safety_rls_and_constraints.up,
     down: migration_20261216_195500_trust_safety_rls_and_constraints.down,
     name: '20261216_195500_trust_safety_rls_and_constraints',
+  },
+  {
+    up: migration_20261219_222500_backend_batch_all.up,
+    down: migration_20261219_222500_backend_batch_all.down,
+    name: '20261219_222500_backend_batch_all',
   },
 ];

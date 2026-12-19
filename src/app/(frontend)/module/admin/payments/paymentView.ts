@@ -31,6 +31,7 @@ export const METHOD_LABELS: Record<Payment['method'], string> = {
   maya: 'Maya',
   ewallet: 'E-Wallet (other)',
   bank_transfer: 'Bank Transfer',
+  cash: 'Cash',
 }
 
 export const STATUS_LABELS: Record<Payment['status'], string> = {

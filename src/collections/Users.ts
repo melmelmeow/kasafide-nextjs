@@ -8,6 +8,7 @@ import {
 } from '../access/kasafideAccess'
 import { invalidateListingCaches } from '../hooks/revalidateKasafide'
 import { publishKasafideRealtime } from '../lib/realtime-bus'
+import { validatePasswordStrength } from '../lib/password'
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -128,6 +129,12 @@ If you did not request a password change, no<br>worries &#8212; simply ignore th
     beforeChange: [
       ({ data, req, operation }) => {
         if (!data) return data
+        if (typeof data.password === 'string' && data.password.length > 0) {
+          const pwError = validatePasswordStrength(data.password)
+          if (pwError) {
+            throw new Error(pwError)
+          }
+        }
         // Prevent unprivileged self-signup from escalating role or verification state
         const staff = hasStaffReq(req)
         const isUntrustedPublicWrite =
@@ -438,6 +445,67 @@ If you did not request a password change, no<br>worries &#8212; simply ignore th
       defaultValue: 0,
       access: { read: isSelfOrStaffField, update: isAppStaffField },
       admin: { position: 'sidebar' },
+    },
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'termsAcceptedAt',
+          type: 'date',
+          access: { read: isSelfOrStaffField },
+        },
+        {
+          name: 'termsVersion',
+          type: 'text',
+          access: { read: isSelfOrStaffField },
+        },
+        {
+          name: 'dataConsentAt',
+          type: 'date',
+          access: { read: isSelfOrStaffField },
+        },
+      ],
+    },
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'emailNotificationsEnabled',
+          type: 'checkbox',
+          defaultValue: true,
+          access: { read: isSelfOrStaffField },
+        },
+        {
+          name: 'inAppNotificationsEnabled',
+          type: 'checkbox',
+          defaultValue: true,
+          access: { read: isSelfOrStaffField },
+        },
+        {
+          name: 'forYouEnabled',
+          type: 'checkbox',
+          defaultValue: true,
+          access: { read: isSelfOrStaffField },
+        },
+      ],
+    },
+    {
+      name: 'pendingEmail',
+      type: 'text',
+      access: { read: isSelfOrStaffField, update: isAppStaffField },
+      admin: { hidden: true },
+    },
+    {
+      name: 'emailChangeCodeHash',
+      type: 'text',
+      access: { read: () => false, update: () => false },
+      admin: { hidden: true },
+    },
+    {
+      name: 'emailChangeExpiresAt',
+      type: 'date',
+      access: { read: () => false, update: () => false },
+      admin: { hidden: true },
     },
     {
       name: 'savedListings',

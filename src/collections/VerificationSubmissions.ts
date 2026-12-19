@@ -102,6 +102,28 @@ export const VerificationSubmissions: CollectionConfig = {
       access: { read: isAppStaffField },
     },
     {
+      name: 'idNumberHash',
+      type: 'text',
+      index: true,
+      admin: { readOnly: true, position: 'sidebar', description: 'HMAC-SHA256 hash of normalized full ID number (never stored in plaintext).' },
+      access: { read: isAppStaffField, create: isAppStaffField, update: isAppStaffField },
+    },
+    {
+      name: 'duplicateIdFlag',
+      type: 'checkbox',
+      defaultValue: false,
+      index: true,
+      admin: { position: 'sidebar', description: 'Flagged when another account submitted the same ID number hash.' },
+      access: { read: isAppStaffField, create: isAppStaffField, update: isAppStaffField },
+    },
+    {
+      name: 'duplicateOfSubmission',
+      type: 'relationship',
+      relationTo: 'verification-submissions',
+      admin: { position: 'sidebar' },
+      access: { read: isAppStaffField, create: isAppStaffField, update: isAppStaffField },
+    },
+    {
       name: 'idType',
       type: 'select',
       required: true,

@@ -3,8 +3,10 @@
 import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
 import { createPaymongoRefund } from '@/lib/paymongo'
-import { createHash } from 'node:crypto'
+import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import { deletePrivateObject, ownsPath, ownsPublicUrl, readPrivateObject } from '@/lib/storage'
+import { sendEmail } from '@/lib/email'
+import { validatePasswordStrength } from '@/lib/password'
 import { isVerifiedMember } from '@/lib/verified-member'
 import { validateListingPrice } from '@/lib/listing-price'
 import { platformFeeFor, sellerNetFor } from '@/lib/platform-fee'
@@ -321,6 +323,132 @@ export async function submitPaymentAction(input: {
   return {
     ok: true,
     message: 'Payment recorded. Kasafide will verify it once the payment is confirmed.',
+  }
+}
+
+export async function submitCashPaymentAction(input: {
+  listingId: string
+  payeeId: string
+  paymentType: 'rent' | 'reservation' | 'security_deposit' | 'purchase'
+  amount?: number
+  periodLabel: string
+  proofPath: string
+  payerReference?: string
+  notes?: string
+  requestMessageId?: string
+}): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Please sign in to submit a cash payment.' }
+  if (!ownsPath(String(user.id), 'payment-proof', input.proofPath)) {
+    return { ok: false, error: 'Please upload a photo of your cash payment receipt or proof.' }
+  }
+
+  const payload = await getPayloadClient()
+  const listing = await payload.findByID({
+    collection: 'listings',
+    id: input.listingId,
+    user,
+    overrideAccess: false,
+    depth: 0,
+  })
+  if (!listing) return { ok: false, error: 'Listing not found.' }
+
+  const basePrice = Number(listing.price) || 10000
+  const computedAmount =
+    input.amount && Number.isFinite(Number(input.amount)) && Number(input.amount) > 0
+      ? Number(input.amount)
+      : input.paymentType === 'reservation'
+        ? Math.min(5000, Math.round(basePrice * 0.25))
+        : input.paymentType === 'security_deposit'
+          ? basePrice * 2
+          : basePrice
+
+  const suffix = String(Math.floor(100000 + Math.random() * 900000))
+  await payload.create({
+    collection: 'payments',
+    user,
+    overrideAccess: false,
+    data: {
+      referenceCode: `KF-CASH-${suffix}`,
+      listing: listing.id,
+      payer: user.id,
+      payee: toRelId(input.payeeId)!,
+      paymentType: input.paymentType,
+      method: 'cash',
+      methodLabel: 'Cash',
+      amount: computedAmount,
+      periodLabel: input.periodLabel.trim() || 'Current Period',
+      status: 'pending_verification',
+      proofPath: input.proofPath,
+      payerReference: input.payerReference?.trim() || '',
+      notes: input.notes?.trim() || '',
+      ...(input.requestMessageId ? { requestMessage: toRelId(input.requestMessageId) } : {}),
+    },
+  })
+
+  return {
+    ok: true,
+    message: 'Cash payment proof submitted! Waiting for the seller to confirm and issue a receipt.',
+  }
+}
+
+export async function confirmCashPaymentAction(input: {
+  paymentId: string
+  decision: 'confirmed' | 'rejected'
+  receiptNumber?: string
+  receiptDate?: string
+}): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Please sign in first.' }
+
+  const payload = await getPayloadClient()
+  const payment = await payload
+    .findByID({
+      collection: 'payments',
+      id: input.paymentId,
+      user,
+      overrideAccess: false,
+      depth: 0,
+    })
+    .catch(() => null)
+  if (!payment) return { ok: false, error: 'Payment not found.' }
+  if (payment.method !== 'cash') {
+    return { ok: false, error: 'Only cash payments can be confirmed directly by the seller.' }
+  }
+  const payeeId = extractIdValue(payment.payee)
+  if (String(payeeId) !== String(user.id) && !STAFF_ROLES.includes(user.role)) {
+    return { ok: false, error: 'Only the seller or staff can confirm this cash payment.' }
+  }
+
+  const nowIso = new Date().toISOString()
+  const receiptNumber =
+    input.receiptNumber?.trim() ||
+    `RCP-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String(payment.id).padStart(4, '0')}`
+  const receiptDate = input.receiptDate ? new Date(input.receiptDate).toISOString() : nowIso
+
+  await payload.update({
+    collection: 'payments',
+    id: payment.id,
+    user,
+    overrideAccess: false,
+    data: {
+      status: input.decision,
+      ...(input.decision === 'confirmed'
+        ? {
+            sellerConfirmedAt: nowIso,
+            receiptNumber,
+            receiptDate,
+          }
+        : {}),
+    },
+  })
+
+  return {
+    ok: true,
+    message:
+      input.decision === 'confirmed'
+        ? `Cash payment confirmed. Receipt ${receiptNumber} recorded.`
+        : 'Cash payment marked as rejected.',
   }
 }
 
@@ -808,7 +936,14 @@ export async function createSellerListingAction(input: {
   /** Public URLs returned by /api/uploads (kind 'listing-photo'); the first one is the cover. */
   photoUrls: string[]
   /** Private path returned by /api/uploads (kind 'ownership-doc'). */
-  ownershipDocPath: string
+  ownershipDocPath?: string
+  /** Task-list multi-document uploads (private paths). */
+  titleDocPath?: string
+  sellerIdDocPath?: string
+  taxDeclarationDocPath?: string
+  livePropertyPhotoPath?: string
+  posterIsOwner?: boolean
+  spaDocPath?: string
 }): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
   if (!user || (user.role !== 'seller' && !['admin', 'superadmin', 'super_duper_admin'].includes(user.role))) {
@@ -843,11 +978,30 @@ export async function createSellerListingAction(input: {
   if (photoUrls.length === 0) {
     return { ok: false, error: 'Please attach at least one photo of the property.' }
   }
-  if (!ownsPath(String(user.id), 'ownership-doc', input.ownershipDocPath)) {
+  const primaryDocPath = input.titleDocPath || input.ownershipDocPath || ''
+  if (!ownsPath(String(user.id), 'ownership-doc', primaryDocPath)) {
     return {
       ok: false,
-      error: 'Please attach your ownership document (title, deed of sale, or tax declaration).',
+      error: 'Please attach your land title (TCT/CCT) or ownership document.',
     }
+  }
+  if (input.sellerIdDocPath && !ownsPath(String(user.id), 'id-photo', input.sellerIdDocPath) && !ownsPath(String(user.id), 'ownership-doc', input.sellerIdDocPath)) {
+    return { ok: false, error: 'Invalid seller government ID document path.' }
+  }
+  if (input.taxDeclarationDocPath && !ownsPath(String(user.id), 'ownership-doc', input.taxDeclarationDocPath)) {
+    return { ok: false, error: 'Invalid Tax Declaration document path.' }
+  }
+  if (
+    input.livePropertyPhotoPath &&
+    !ownsPath(String(user.id), 'ownership-doc', input.livePropertyPhotoPath) &&
+    !ownsPath(String(user.id), 'selfie', input.livePropertyPhotoPath) &&
+    !ownsPublicUrl(String(user.id), 'listing-photo', input.livePropertyPhotoPath)
+  ) {
+    return { ok: false, error: 'Invalid live property photo path.' }
+  }
+  const posterIsOwner = input.posterIsOwner !== false
+  if (!posterIsOwner && !ownsPath(String(user.id), 'ownership-doc', input.spaDocPath)) {
+    return { ok: false, error: 'Please upload the Special Power of Attorney (SPA) when posting on behalf of the owner.' }
   }
 
   // The cover is the first uploaded photo (photoUrls[0]); no Payload media document is needed.
@@ -898,7 +1052,13 @@ export async function createSellerListingAction(input: {
         totalUnits,
         availableUnits,
         ownershipDocType: input.ownershipDocType as 'tct' | 'deed_of_sale' | 'tax_declaration',
-        ownershipDocPath: input.ownershipDocPath,
+        ownershipDocPath: primaryDocPath,
+        posterIsOwner,
+        ...(input.titleDocPath ? { titleDocPath: input.titleDocPath, titleDocStatus: 'pending' as const } : {}),
+        ...(input.sellerIdDocPath ? { sellerIdDocPath: input.sellerIdDocPath, sellerIdDocStatus: 'pending' as const } : {}),
+        ...(input.taxDeclarationDocPath ? { taxDeclarationDocPath: input.taxDeclarationDocPath, taxDeclarationDocStatus: 'pending' as const } : {}),
+        ...(input.livePropertyPhotoPath ? { livePropertyPhotoPath: input.livePropertyPhotoPath, livePropertyPhotoStatus: 'pending' as const } : {}),
+        ...(input.spaDocPath ? { spaDocPath: input.spaDocPath, spaDocStatus: 'pending' as const } : {}),
         photoUrls,
       },
     })
@@ -1034,6 +1194,8 @@ export async function signSellerMoaAction(signatureName: string, signaturePng?: 
 export async function submitIdentityVerificationAction(input: {
   idType: 'drivers_license' | 'passport' | 'philid' | 'umid' | 'postal_id'
   idNumberLast4: string
+  /** Optional full ID number; hashed immediately with HMAC-SHA256 and never stored in plaintext. */
+  idNumber?: string
   /** Private paths returned by /api/uploads (kinds 'id-photo' and 'selfie'). */
   idImagePath: string
   selfieImagePath: string
@@ -1055,6 +1217,16 @@ export async function submitIdentityVerificationAction(input: {
   const idBlob = await readPrivateObject(input.idImagePath).catch(() => null)
   const docHash = idBlob ? createHash('sha256').update(idBlob.data).digest('hex') : undefined
 
+  const normalizedIdNum = String(input.idNumber || '')
+    .replace(/[^A-Za-z0-9]/g, '')
+    .toUpperCase()
+  const idNumberHash =
+    normalizedIdNum.length >= 6
+      ? createHmac('sha256', process.env.PAYLOAD_SECRET || 'kasafide-id-hash')
+          .update(`${input.idType}:${normalizedIdNum}`)
+          .digest('hex')
+      : undefined
+
   const payload = await getPayloadClient()
   if (docHash) {
     const dup = await payload
@@ -1071,6 +1243,27 @@ export async function submitIdentityVerificationAction(input: {
     }
   }
 
+  let duplicateMatchId: number | undefined
+  if (idNumberHash) {
+    const idDup = await payload
+      .find({
+        collection: 'verification-submissions',
+        where: {
+          and: [
+            { idNumberHash: { equals: idNumberHash } },
+            { user: { not_equals: user.id } },
+          ],
+        },
+        limit: 1,
+        depth: 0,
+        overrideAccess: true,
+      })
+      .catch(() => ({ docs: [] }))
+    if (idDup.docs[0]) {
+      duplicateMatchId = Number(idDup.docs[0].id)
+    }
+  }
+
   await payload.create({
     collection: 'verification-submissions',
     user,
@@ -1083,6 +1276,8 @@ export async function submitIdentityVerificationAction(input: {
       idImagePath: input.idImagePath,
       selfieImagePath: input.selfieImagePath,
       ...(docHash ? { sha256: docHash } : {}),
+      ...(idNumberHash ? { idNumberHash } : {}),
+      ...(duplicateMatchId ? { duplicateIdFlag: true, duplicateOfSubmission: duplicateMatchId } : {}),
       status: 'pending',
     },
   })
@@ -1134,6 +1329,9 @@ export async function updateProfileSettingsAction(input: {
   lastName: string
   phone?: string
   bio?: string
+  emailNotificationsEnabled?: boolean
+  inAppNotificationsEnabled?: boolean
+  forYouEnabled?: boolean
 }): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
   if (!user) return { ok: false, error: 'Unauthorized' }
@@ -1162,6 +1360,15 @@ export async function updateProfileSettingsAction(input: {
       lastName: input.lastName.trim() || user.lastName,
       phone: input.phone?.trim() || '',
       bio: input.bio?.trim() || '',
+      ...(typeof input.emailNotificationsEnabled === 'boolean'
+        ? { emailNotificationsEnabled: input.emailNotificationsEnabled }
+        : {}),
+      ...(typeof input.inAppNotificationsEnabled === 'boolean'
+        ? { inAppNotificationsEnabled: input.inAppNotificationsEnabled }
+        : {}),
+      ...(typeof input.forYouEnabled === 'boolean'
+        ? { forYouEnabled: input.forYouEnabled }
+        : {}),
     },
   })
   return { ok: true, message: 'Profile saved!' }
@@ -1189,8 +1396,6 @@ export async function updateAvatarAction(avatarUrl: string | null): Promise<Acti
   return { ok: true, message: avatarUrl ? 'Profile photo updated.' : 'Profile photo removed.' }
 }
 
-const MIN_PASSWORD_LENGTH = 8
-
 export async function changePasswordAction(input: {
   currentPassword: string
   newPassword: string
@@ -1207,11 +1412,9 @@ export async function changePasswordAction(input: {
 
   const currentPassword = String(input.currentPassword ?? '')
   const newPassword = String(input.newPassword ?? '')
-  if (newPassword.length < MIN_PASSWORD_LENGTH) {
-    return { ok: false, error: `Use at least ${MIN_PASSWORD_LENGTH} characters for the new password.` }
-  }
-  if (newPassword.length > 256) {
-    return { ok: false, error: 'That password is too long.' }
+  const pwError = validatePasswordStrength(newPassword)
+  if (pwError) {
+    return { ok: false, error: pwError }
   }
   if (newPassword === currentPassword) {
     return { ok: false, error: 'The new password must be different from the current one.' }
@@ -1241,6 +1444,174 @@ export async function changePasswordAction(input: {
   await appAuth.loginWithEmailPassword(user.email, newPassword).catch(() => null)
 
   return { ok: true, message: 'Password updated. Use your new password next time you sign in.' }
+}
+
+export async function requestEmailChangeAction(input: {
+  newEmail: string
+  currentPassword?: string
+}): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Please sign in first.' }
+
+  const nextEmail = String(input.newEmail || '').trim().toLowerCase()
+  if (!nextEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
+    return { ok: false, error: 'Please enter a valid email address.' }
+  }
+  if (nextEmail === user.email.toLowerCase()) {
+    return { ok: false, error: 'That is already your current email address.' }
+  }
+
+  const payload = await getPayloadClient()
+  if (user.authProvider !== 'google') {
+    if (!input.currentPassword) {
+      return { ok: false, error: 'Enter your current password to change your email.' }
+    }
+    try {
+      await payload.login({
+        collection: 'users',
+        data: { email: user.email, password: input.currentPassword },
+      })
+    } catch {
+      return { ok: false, error: 'Your current password is incorrect.' }
+    }
+  }
+
+  const existing = await payload
+    .find({
+      collection: 'users',
+      where: { email: { equals: nextEmail } },
+      limit: 1,
+      depth: 0,
+      overrideAccess: true,
+    })
+    .catch(() => ({ docs: [] }))
+  if (existing.docs.length > 0) {
+    return { ok: false, error: 'An account with this email already exists.' }
+  }
+
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
+  const codeHash = createHash('sha256').update(`${user.id}:${nextEmail}:${code}`).digest('hex')
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString()
+
+  await payload.update({
+    collection: 'users',
+    id: user.id,
+    data: {
+      pendingEmail: nextEmail,
+      emailChangeCodeHash: codeHash,
+      emailChangeExpiresAt: expiresAt,
+    },
+    overrideAccess: true,
+  })
+
+  const sent = await sendEmail({
+    to: nextEmail,
+    subject: 'Confirm your new Kasafide email',
+    text: `Your Kasafide email-change verification code is ${code}. It expires in 15 minutes.`,
+  })
+  if (!sent && process.env.NODE_ENV === 'production') {
+    return { ok: false, error: 'Unable to send verification email right now. Please try again later.' }
+  }
+
+  return { ok: true, message: `Verification code sent to ${nextEmail}.` }
+}
+
+export async function confirmEmailChangeAction(code: string): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Please sign in first.' }
+
+  const payload = await getPayloadClient()
+  const full = await payload.findByID({
+    collection: 'users',
+    id: user.id,
+    depth: 0,
+    overrideAccess: true,
+  })
+  const pendingEmail = typeof full.pendingEmail === 'string' ? full.pendingEmail.trim().toLowerCase() : ''
+  const expectedHash = typeof full.emailChangeCodeHash === 'string' ? full.emailChangeCodeHash : ''
+  const expiresAt = full.emailChangeExpiresAt ? new Date(full.emailChangeExpiresAt).getTime() : 0
+
+  if (!pendingEmail || !expectedHash || Date.now() > expiresAt) {
+    return { ok: false, error: 'Email change request expired. Please request a new code.' }
+  }
+
+  const givenHash = createHash('sha256').update(`${user.id}:${pendingEmail}:${code.trim()}`).digest('hex')
+  const a = Buffer.from(givenHash)
+  const b = Buffer.from(expectedHash)
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    return { ok: false, error: 'Invalid verification code.' }
+  }
+
+  await payload.update({
+    collection: 'users',
+    id: user.id,
+    data: {
+      email: pendingEmail,
+      emailVerified: true,
+      pendingEmail: '',
+      emailChangeCodeHash: '',
+      emailChangeExpiresAt: null,
+    },
+    overrideAccess: true,
+  })
+
+  return { ok: true, message: `Your account email has been updated to ${pendingEmail}.` }
+}
+
+export async function submitDataPrivacyRequestAction(input: {
+  requestType: 'data_export' | 'account_deletion'
+  reason?: string
+}): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Please sign in first.' }
+
+  const payload = await getPayloadClient()
+  await payload.create({
+    collection: 'data-privacy-requests',
+    user,
+    overrideAccess: false,
+    data: {
+      user: user.id,
+      requestType: input.requestType,
+      reason: input.reason?.trim().slice(0, 1000) || '',
+      status: 'pending',
+    },
+  })
+
+  return {
+    ok: true,
+    message:
+      input.requestType === 'data_export'
+        ? 'Your data copy request has been logged for our Privacy team.'
+        : 'Your account deletion request has been logged for our Privacy team.',
+  }
+}
+
+export async function adminUpdateDataPrivacyRequestAction(input: {
+  requestId: string
+  status: 'pending' | 'in_progress' | 'completed' | 'rejected'
+  adminNotes?: string
+}): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user || !STAFF_ROLES.includes(user.role)) {
+    return { ok: false, error: 'Admin privileges required.' }
+  }
+
+  const payload = await getPayloadClient()
+  await payload.update({
+    collection: 'data-privacy-requests',
+    id: toRelId(input.requestId) ?? input.requestId,
+    user,
+    overrideAccess: false,
+    data: {
+      status: input.status,
+      ...(input.adminNotes !== undefined ? { adminNotes: input.adminNotes.trim().slice(0, 1000) } : {}),
+      handledBy: user.fullName || user.email,
+      ...(input.status === 'completed' ? { completedAt: new Date().toISOString() } : {}),
+    },
+  })
+
+  return { ok: true, message: `Privacy request marked as ${input.status}.` }
 }
 
 export async function markAllNotificationsReadAction(): Promise<ActionResult> {
@@ -1276,6 +1647,7 @@ export async function adminModerateListingAction(input: {
   status: 'approved' | 'rejected' | 'closed'
   titleVerified?: boolean
   rejectionReason?: string
+  approvedDocTypes?: string[]
 }): Promise<ActionResult> {
   const user = await appAuth.getCurrentUser()
   if (!user || !['admin', 'superadmin', 'super_duper_admin'].includes(user.role)) {
@@ -1284,9 +1656,28 @@ export async function adminModerateListingAction(input: {
 
   const payload = await getPayloadClient()
   try {
+    const id = Number(input.listingId) || input.listingId
+    const existing = await payload
+      .findByID({ collection: 'listings', id, user, overrideAccess: false, depth: 0 })
+      .catch(() => null)
+
+    const derivedApprovedDocs =
+      Array.isArray(input.approvedDocTypes) && input.approvedDocTypes.length > 0
+        ? input.approvedDocTypes
+        : existing
+          ? [
+              ...(existing.titleDocPath || existing.ownershipDocPath ? [existing.ownershipDocType || 'tct'] : []),
+              ...(existing.sellerIdDocPath ? ['seller_id'] : []),
+              ...(existing.taxDeclarationDocPath ? ['tax_declaration'] : []),
+              ...(existing.livePropertyPhotoPath ? ['live_photo'] : []),
+              ...(existing.spaDocPath ? ['spa'] : []),
+            ]
+          : []
+
+    const nowIso = new Date().toISOString()
     const updated = await payload.update({
       collection: 'listings',
-      id: Number(input.listingId) || input.listingId,
+      id,
       user,
       overrideAccess: false,
       context: { fromTransition: true },
@@ -1294,6 +1685,17 @@ export async function adminModerateListingAction(input: {
         status: input.status,
         titleVerified: input.status === 'approved' ? true : Boolean(input.titleVerified),
         rejectionReason: input.rejectionReason?.trim() || '',
+        ...(input.status === 'approved'
+          ? {
+              lastVerifiedAt: nowIso,
+              approvedDocTypes: derivedApprovedDocs,
+              ...(existing?.titleDocPath ? { titleDocStatus: 'verified' as const } : {}),
+              ...(existing?.sellerIdDocPath ? { sellerIdDocStatus: 'verified' as const } : {}),
+              ...(existing?.taxDeclarationDocPath ? { taxDeclarationDocStatus: 'verified' as const } : {}),
+              ...(existing?.livePropertyPhotoPath ? { livePropertyPhotoStatus: 'verified' as const } : {}),
+              ...(existing?.spaDocPath ? { spaDocStatus: 'verified' as const } : {}),
+            }
+          : {}),
       },
     })
 
@@ -1517,6 +1919,11 @@ export async function adminDeleteUserAction(targetUserId: string): Promise<Actio
     payload.delete({
       collection: 'listing-reports',
       where: { or: [{ reporter: { equals: targetId } }, ...listingFilter] },
+      overrideAccess: true,
+    }),
+    payload.delete({
+      collection: 'data-privacy-requests',
+      where: { user: { equals: targetId } },
       overrideAccess: true,
     }),
   ]

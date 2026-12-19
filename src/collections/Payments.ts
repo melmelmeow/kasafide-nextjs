@@ -71,13 +71,27 @@ export const Payments: CollectionConfig = {
         // Non-staff can only REQUEST a refund. Confirming/rejecting payment,
         // ruling on disputes, and releasing funds to the seller are admin-only
         // (staff bypass above); admins read the chat transcript to adjudicate.
+        const isCash = originalDoc.method === 'cash'
         const allowed: Record<string, string[]> = {
-          pending_verification: isPayer || isPayee ? ['refund_requested'] : [],
+          pending_verification: [
+            ...(isPayer || isPayee ? ['refund_requested'] : []),
+            ...(isCash && isPayee ? ['confirmed', 'rejected'] : []),
+          ],
           confirmed: isPayer || isPayee ? ['refund_requested'] : [],
           refund_requested: [],
         }
         if (next && next !== originalDoc.status && !(allowed[originalDoc.status] ?? []).includes(next)) {
           throw new Error('You cannot change this payment to that status.')
+        }
+        // Allow seller confirmation metadata on cash payments
+        if (isCash && isPayee && next === 'confirmed') {
+          return {
+            ...originalDoc,
+            status: 'confirmed',
+            sellerConfirmedAt: data?.sellerConfirmedAt ?? new Date().toISOString(),
+            receiptNumber: data?.receiptNumber ?? originalDoc.receiptNumber,
+            receiptDate: data?.receiptDate ?? originalDoc.receiptDate,
+          }
         }
         // Everything else stays as it was recorded.
         return { ...originalDoc, status: next ?? originalDoc.status }
@@ -145,6 +159,7 @@ export const Payments: CollectionConfig = {
             { label: 'Maya', value: 'maya' },
             { label: 'E-Wallet (other)', value: 'ewallet' },
             { label: 'Bank Transfer', value: 'bank_transfer' },
+            { label: 'Cash', value: 'cash' },
           ],
         },
         { name: 'amount', type: 'number', required: true, min: 1 },
@@ -220,6 +235,10 @@ export const Payments: CollectionConfig = {
     { name: 'payerReference', type: 'text' },
     // Private storage path of the receipt screenshot (kind 'payment-proof').
     { name: 'proofPath', type: 'text' },
+    // Cash payment receipt & seller confirmation
+    { name: 'receiptNumber', type: 'text', index: true },
+    { name: 'receiptDate', type: 'date' },
+    { name: 'sellerConfirmedAt', type: 'date' },
   ],
   timestamps: true,
 }

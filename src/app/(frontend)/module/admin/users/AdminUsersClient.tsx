@@ -6,12 +6,7 @@ import { DidYouMean } from '@/components/kasafide/search/DidYouMean'
 import Link from 'next/link'
 import { Search, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-<<<<<<< HEAD
-import { adminModerateUserAction } from '@/app/actions/kasafide'
-=======
 import { adminDeleteUserAction, adminModerateUserAction } from '@/app/actions/kasafide'
-import { AdminVerificationReviewDrawer } from '@/components/kasafide/AdminVerificationReviewDrawer'
->>>>>>> 501efbe98d51e3a7b0d372a69c54aedaf532407a
 import { VerificationStatusBadge } from '@/components/kasafide/VerificationBadge'
 import { withToast } from '@/lib/toast'
 

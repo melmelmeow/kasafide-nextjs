@@ -346,13 +346,119 @@ export const Listings: CollectionConfig = {
       ],
     },
     {
-      // Supabase Storage path (private bucket) of the scanned title / deed / tax declaration the
-      // seller attached. Opened by admins through a short-lived signed link.
+      // Storage path of the land title / deed: owner and staff only, never the public API.
       name: 'ownershipDocPath',
       type: 'text',
-      // Storage path of the land title / deed: owner and staff only, never the public API.
       access: { read: isListingOwnerOrStaffField },
       admin: { position: 'sidebar', readOnly: true },
+    },
+    {
+      name: 'posterIsOwner',
+      type: 'checkbox',
+      defaultValue: true,
+    },
+    {
+      name: 'lastVerifiedAt',
+      type: 'date',
+      access: { update: isAppStaffField },
+      admin: { position: 'sidebar', description: 'Timestamp when an admin last approved/verified this listing.' },
+    },
+    {
+      name: 'approvedDocTypes',
+      type: 'json',
+      access: { update: isAppStaffField },
+      admin: { position: 'sidebar', description: 'List of approved document keys shown as verification chips.' },
+    },
+    // Multi-document verification uploads (each with its own private path and admin review status)
+    {
+      name: 'titleDocPath',
+      type: 'text',
+      access: { read: isListingOwnerOrStaffField },
+      admin: { readOnly: true },
+    },
+    {
+      name: 'titleDocStatus',
+      type: 'select',
+      defaultValue: 'pending',
+      options: [
+        { label: 'Unverified', value: 'unverified' },
+        { label: 'Pending Review', value: 'pending' },
+        { label: 'Action Required', value: 'action_required' },
+        { label: 'Verified', value: 'verified' },
+      ],
+      access: { read: isListingOwnerOrStaffField, update: isAppStaffField },
+    },
+    {
+      name: 'sellerIdDocPath',
+      type: 'text',
+      access: { read: isListingOwnerOrStaffField },
+      admin: { readOnly: true },
+    },
+    {
+      name: 'sellerIdDocStatus',
+      type: 'select',
+      defaultValue: 'pending',
+      options: [
+        { label: 'Unverified', value: 'unverified' },
+        { label: 'Pending Review', value: 'pending' },
+        { label: 'Action Required', value: 'action_required' },
+        { label: 'Verified', value: 'verified' },
+      ],
+      access: { read: isListingOwnerOrStaffField, update: isAppStaffField },
+    },
+    {
+      name: 'taxDeclarationDocPath',
+      type: 'text',
+      access: { read: isListingOwnerOrStaffField },
+      admin: { readOnly: true },
+    },
+    {
+      name: 'taxDeclarationDocStatus',
+      type: 'select',
+      defaultValue: 'pending',
+      options: [
+        { label: 'Unverified', value: 'unverified' },
+        { label: 'Pending Review', value: 'pending' },
+        { label: 'Action Required', value: 'action_required' },
+        { label: 'Verified', value: 'verified' },
+      ],
+      access: { read: isListingOwnerOrStaffField, update: isAppStaffField },
+    },
+    {
+      name: 'livePropertyPhotoPath',
+      type: 'text',
+      access: { read: isListingOwnerOrStaffField },
+      admin: { readOnly: true },
+    },
+    {
+      name: 'livePropertyPhotoStatus',
+      type: 'select',
+      defaultValue: 'pending',
+      options: [
+        { label: 'Unverified', value: 'unverified' },
+        { label: 'Pending Review', value: 'pending' },
+        { label: 'Action Required', value: 'action_required' },
+        { label: 'Verified', value: 'verified' },
+      ],
+      access: { read: isListingOwnerOrStaffField, update: isAppStaffField },
+    },
+    {
+      name: 'spaDocPath',
+      type: 'text',
+      access: { read: isListingOwnerOrStaffField },
+      admin: { readOnly: true },
+    },
+    {
+      name: 'spaDocStatus',
+      type: 'select',
+      defaultValue: 'unverified',
+      options: [
+        { label: 'Unverified', value: 'unverified' },
+        { label: 'Pending Review', value: 'pending' },
+        { label: 'Action Required', value: 'action_required' },
+        { label: 'Verified', value: 'verified' },
+      ],
+      access: { read: isListingOwnerOrStaffField, update: isAppStaffField },
     },
     {
       // Public Supabase Storage URLs of the seller's own photos, first one is the cover.

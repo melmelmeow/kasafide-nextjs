@@ -13,6 +13,9 @@ export type GoogleProfileInput = {
   preferredRole?: 'buyer' | 'seller'
   mode?: 'signup' | 'signin'
   dateOfBirth?: string | null
+  termsVersion?: string | null
+  termsAcceptedAt?: string | null
+  dataConsentAt?: string | null
 }
 
 /**
@@ -87,8 +90,12 @@ export async function syncGoogleUserToPayload(input: GoogleProfileInput): Promis
   const emailToUse = normalizedEmail || `google-${cleanSub}@oauth.kasafide.local`
   const generatedPassword = `${randomBytes(24).toString('hex')}Aa1!`
   const role = input.preferredRole === 'seller' ? 'seller' : 'buyer'
+  const nowIso = new Date().toISOString()
+  const termsAcceptedAt = input.termsAcceptedAt || nowIso
+  const dataConsentAt = input.dataConsentAt || nowIso
+  const termsVersion = input.termsVersion || '2026-01'
 
-  return await payload.create({
+  const created = await payload.create({
     collection: 'users',
     data: {
       email: emailToUse,
@@ -104,8 +111,38 @@ export async function syncGoogleUserToPayload(input: GoogleProfileInput): Promis
       dateOfBirth: dobISO,
       // Google has already verified ownership of this email address.
       emailVerified: true,
+      termsAcceptedAt,
+      termsVersion,
+      dataConsentAt,
     },
     context: { trustedSeedOrOAuth: true },
     overrideAccess: true,
   })
+
+  await Promise.allSettled([
+    payload.create({
+      collection: 'consent-logs',
+      overrideAccess: true,
+      data: {
+        user: created.id,
+        consentType: 'terms_of_service',
+        policyVersion: termsVersion,
+        granted: true,
+        consentedAt: termsAcceptedAt,
+      },
+    }),
+    payload.create({
+      collection: 'consent-logs',
+      overrideAccess: true,
+      data: {
+        user: created.id,
+        consentType: 'privacy_policy',
+        policyVersion: termsVersion,
+        granted: true,
+        consentedAt: dataConsentAt,
+      },
+    }),
+  ])
+
+  return created
 }

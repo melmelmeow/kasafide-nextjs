@@ -16,6 +16,7 @@ const CHANNEL_LABELS: Record<Payment['method'], string> = {
   maya: 'Maya (direct)',
   ewallet: 'Other e-wallet',
   bank_transfer: 'Bank transfer',
+  cash: 'Cash',
 }
 
 type Period = 'today' | 'week' | 'month'
@@ -36,6 +37,7 @@ const METHOD_COLOR: Record<Method, string> = {
   maya: 'var(--series-3)',
   ewallet: 'var(--series-4)',
   bank_transfer: 'var(--series-5)',
+  cash: 'var(--series-6, #10b981)',
 }
 
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'

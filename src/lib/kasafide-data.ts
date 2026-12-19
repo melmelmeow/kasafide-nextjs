@@ -41,6 +41,8 @@ export type ListingCardView = {
   sellerId: string
   sellerName: string
   sellerVerified: boolean
+  lastVerifiedAt?: string | null
+  approvedDocTypes?: string[]
   createdAt: string
 }
 
@@ -117,6 +119,10 @@ export function mapListingDoc(doc: Listing): ListingCardView {
     sellerId: seller ? String(seller.id) : String(doc.seller || ''),
     sellerName: seller?.fullName || 'Verified Kasafide Owner',
     sellerVerified: seller ? seller.accountStatus === 'verified' : Boolean(doc.titleVerified),
+    lastVerifiedAt: doc.lastVerifiedAt || null,
+    approvedDocTypes: Array.isArray(doc.approvedDocTypes)
+      ? doc.approvedDocTypes.filter((v): v is string => typeof v === 'string')
+      : [],
     createdAt: doc.createdAt,
   }
 }
