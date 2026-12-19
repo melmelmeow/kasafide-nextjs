@@ -244,13 +244,29 @@ export function MessengerWorkspace({
       return
     }
 
-    // Meowrie persona: instant canned answers (shared rules with the Help widget).
-    // Anything it can't answer offers the Live Support handoff to a real admin.
-    const ans = answerFor(question)
-    setMeowrieLines((prev) => [
-      ...prev,
-      { id: `b-${Date.now()}`, from: 'bot', text: ans.text, offerAgent: ans.offerAgent },
-    ])
+    // Meowrie AI support (Gemini / OpenAI via /api/meowrie, with FAQ fallback).
+    setMeowrieLoading(true)
+    try {
+      const res = await fetch('/api/meowrie', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, history: meowrieLines }),
+      })
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; text?: string; offerAgent?: boolean } | null
+      const ans = data?.ok && data.text ? { text: data.text, offerAgent: Boolean(data.offerAgent) } : answerFor(question)
+      setMeowrieLines((prev) => [
+        ...prev,
+        { id: `b-${Date.now()}`, from: 'bot', text: ans.text, offerAgent: ans.offerAgent },
+      ])
+    } catch {
+      const ans = answerFor(question)
+      setMeowrieLines((prev) => [
+        ...prev,
+        { id: `b-${Date.now()}`, from: 'bot', text: ans.text, offerAgent: ans.offerAgent },
+      ])
+    } finally {
+      setMeowrieLoading(false)
+    }
   }
 
   // Subscribe to real-time updates (SSE + visible-tab fallback) so messages, Meowrie admin replies, and refunds appear live.
