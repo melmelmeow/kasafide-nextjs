@@ -1,28 +1,112 @@
+import Link from 'next/link'
 import { getPayloadClient } from '@/lib/payload'
-import { formatPeso } from '@/lib/kasafide-data'
 import { platformFeeFor, sellerNetFor } from '@/lib/platform-fee'
 import { requirePortalUser } from '@/lib/portal-guard'
 import { PortalShell } from '@/components/kasafide/PortalShell'
-import { AdminReleaseControl } from './AdminReleaseControl'
 import type { Listing, Payment, User } from '@/payload-types'
+import { AdminRefundsClient } from '../refunds/AdminRefundsClient'
+import { loadRefundCases } from '../refunds/loadRefundCases'
+import { AdminPaymentsClient } from './AdminPaymentsClient'
+import { PaymentMethodAnalytics } from './PaymentMethodAnalytics'
+import {
+  METHOD_LABELS,
+  maskName,
+  maskNumber,
+  maskReference,
+  type AdminPaymentRow,
+} from './paymentView'
 
-export default async function AdminPaymentsPage() {
+type Tab = 'transactions' | 'refunds' | 'analytics'
+
+/** The seller's current payout account: bank first, then their e-wallet (newer fields, then the older GCash/Maya ones). */
+function payoutAccount(seller: User | null): AdminPaymentRow['payoutTo'] {
+  if (!seller) return null
+  if (seller.bankAccountNumber) {
+    return {
+      provider: seller.bankName || 'Bank',
+      nameMasked: maskName(seller.bankAccountName || seller.fullName),
+      numberMasked: maskNumber(seller.bankAccountNumber),
+    }
+  }
+  const wallet = seller.ewalletNumber
+    ? { provider: seller.ewalletProvider || 'E-Wallet', number: seller.ewalletNumber, name: seller.ewalletName }
+    : seller.gcashNumber
+      ? { provider: 'GCash', number: seller.gcashNumber, name: seller.gcashName }
+      : seller.mayaNumber
+        ? { provider: 'Maya', number: seller.mayaNumber, name: seller.mayaName }
+        : null
+  if (!wallet) return null
+  return {
+    provider: wallet.provider,
+    nameMasked: maskName(wallet.name || seller.fullName),
+    numberMasked: maskNumber(wallet.number),
+  }
+}
+
+function toRow(p: Payment): AdminPaymentRow {
+  const payer = typeof p.payer === 'object' && p.payer ? (p.payer as User) : null
+  const payee = typeof p.payee === 'object' && p.payee ? (p.payee as User) : null
+  const listing = typeof p.listing === 'object' && p.listing ? (p.listing as Listing) : null
+  const amount = Number(p.amount) || 0
+  return {
+    id: String(p.id),
+    referenceCode: p.referenceCode,
+    createdAt: p.createdAt,
+    status: p.status,
+    paymentType: p.paymentType,
+    method: p.method,
+    paidWith: p.methodLabel || METHOD_LABELS[p.method] || p.method,
+    payerReferenceMasked: maskReference(p.payerReference),
+    buyerMasked: maskName(payer?.fullName || 'Buyer'),
+    buyerHref: payer ? `/module/admin/users/${payer.id}` : '',
+    sellerMasked: maskName(payee?.fullName || 'Seller'),
+    sellerHref: payee ? `/module/admin/users/${payee.id}` : '',
+    listingTitle: listing?.title || 'Property',
+    amount,
+    fee: p.releasedAt ? Number(p.platformFeeAmount) || 0 : platformFeeFor(amount),
+    net: p.releasedAt ? Number(p.sellerNetAmount) || 0 : sellerNetFor(amount),
+    payoutTo: payoutAccount(payee),
+    releasedAt: p.releasedAt || null,
+    payoutReference: maskReference(p.payoutReference),
+  }
+}
+
+export default async function AdminPaymentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string | string[] }>
+}) {
+  const { tab: rawTab } = await searchParams
+  const tab: Tab = rawTab === 'refunds' || rawTab === 'analytics' ? rawTab : 'transactions'
+
   const { rawUser, user, notifications, unreadMessageCount } = await requirePortalUser([
     'admin',
     'superadmin',
     'super_duper_admin',
   ])
   const payload = await getPayloadClient()
-  const res = await payload
-    .find({
-      collection: 'payments',
-      user: rawUser,
-      overrideAccess: false,
-      depth: 1,
-      limit: 100,
-      sort: '-createdAt',
-    })
-    .catch(() => ({ docs: [] }))
+  const [res, refundCases] = await Promise.all([
+    payload
+      .find({
+        collection: 'payments',
+        user: rawUser,
+        overrideAccess: false,
+        depth: 1,
+        limit: 2000,
+        sort: '-createdAt',
+      })
+      .catch(() => ({ docs: [] as Payment[] })),
+    tab === 'refunds' ? loadRefundCases() : Promise.resolve(null),
+  ])
+
+  const rows = (res.docs as Payment[]).map(toRow)
+  const openRefunds = rows.filter((r) => r.status === 'refund_requested').length
+
+  const tabs: Array<{ id: Tab; label: string; badge?: number }> = [
+    { id: 'transactions', label: 'Transactions' },
+    { id: 'refunds', label: 'Refund disputes', badge: openRefunds },
+    { id: 'analytics', label: 'Analytics' },
+  ]
 
   return (
     <PortalShell
@@ -31,84 +115,50 @@ export default async function AdminPaymentsPage() {
       notifications={notifications}
       unreadMessageCount={unreadMessageCount}
     >
-      <div className="mb-6">
-        <h1 className="text-2xl sm:text-3xl font-black text-[var(--text)]">Payments Overview</h1>
+      <div className="mb-5">
+        <h1 className="text-2xl sm:text-3xl font-black text-[var(--text)]">Payments</h1>
         <p className="text-sm text-[var(--text-muted)] mt-1">
-          Platform-wide QR Ph, GCash, and Maya transactions across Sta. Maria listings.
+          Transactions, refund disputes, and which payment methods people use. Names and account
+          numbers are masked.
         </p>
       </div>
 
-      <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden md:overflow-x-auto">
-        <table className="kf-data-table w-full text-sm md:min-w-[1100px]">
-          <thead>
-            <tr className="border-b border-[var(--border)] bg-[var(--surface-soft)] text-left text-xs font-extrabold uppercase text-[var(--text-muted)]">
-              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Reference</th>
-              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Buyer</th>
-              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Seller</th>
-              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Property</th>
-              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Method</th>
-              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Amount</th>
-              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Kasafide Fee</th>
-              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Seller Net</th>
-              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Status</th>
-              <th className="py-3.5 px-3 first:pl-5 last:pr-5 whitespace-nowrap">Release to Seller</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--border)]/50">
-            {res.docs.map((p: Payment) => {
-              const payer = typeof p.payer === 'object' && p.payer ? (p.payer as User) : null
-              const payee = typeof p.payee === 'object' && p.payee ? (p.payee as User) : null
-              const listing =
-                typeof p.listing === 'object' && p.listing ? (p.listing as Listing) : null
-              return (
-                <tr key={String(p.id)}>
-                  <td data-label="Reference" className="py-3.5 px-3 md:pl-5 font-mono text-[11px] font-extrabold text-[var(--primary)] break-all md:max-w-[170px]">
-                    {p.referenceCode}
-                  </td>
-                  <td data-label="Buyer" className="py-3.5 px-3 text-xs md:max-w-[120px]">
-                    {payer?.fullName || 'Buyer'}
-                  </td>
-                  <td data-label="Seller" className="py-3.5 px-3 text-xs md:max-w-[120px]">
-                    {payee?.fullName || 'Seller'}
-                  </td>
-                  <td data-label="Property" className="py-3.5 px-3 text-xs font-semibold md:max-w-[160px]">
-                    {listing?.title || 'Property'}
-                  </td>
-                  <td data-label="Method" className="py-3.5 px-3 uppercase text-xs font-bold whitespace-nowrap">
-                    {p.method}
-                  </td>
-                  <td data-label="Amount" className="py-3.5 px-3 font-black whitespace-nowrap">
-                    {formatPeso(p.amount)}
-                  </td>
-                  <td data-label="Kasafide Fee" className="py-3.5 px-3 text-xs font-bold text-[var(--primary)] whitespace-nowrap">
-                    {formatPeso(p.releasedAt ? Number(p.platformFeeAmount) || 0 : platformFeeFor(Number(p.amount)))}
-                  </td>
-                  <td data-label="Seller Net" className="py-3.5 px-3 text-xs font-bold whitespace-nowrap">
-                    {formatPeso(p.releasedAt ? Number(p.sellerNetAmount) || 0 : sellerNetFor(Number(p.amount)))}
-                  </td>
-                  <td data-label="Status" className="py-3.5 px-3">
-                    <span className="inline-block px-2.5 py-1 rounded-full bg-[var(--surface-soft)] text-[11px] font-extrabold capitalize whitespace-nowrap">
-                      {p.status.replace(/_/g, ' ')}
-                    </span>
-                    {p.releasedAt && (
-                      <div className="text-[10px] text-[var(--text-muted)] mt-1">
-                        Released {new Date(p.releasedAt).toLocaleDateString()} · {p.payoutReference || ''}
-                      </div>
-                    )}
-                  </td>
-                  <td data-label="Release" className="py-3.5 px-3 md:pr-5 md:min-w-[190px]">
-                    {p.status === 'confirmed' ? (
-                      <AdminReleaseControl paymentId={String(p.id)} released={Boolean(p.releasedAt)} />
-                    ) : (
-                      <span className="text-[11px] text-[var(--text-muted)] whitespace-nowrap">After verification</span>
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+      <nav aria-label="Payments sections" className="flex gap-1.5 mb-6 overflow-x-auto border-b border-[var(--border)]">
+        {tabs.map((t) => {
+          const active = t.id === tab
+          return (
+            <Link
+              key={t.id}
+              href={t.id === 'transactions' ? '/module/admin/payments' : `/module/admin/payments?tab=${t.id}`}
+              aria-current={active ? 'page' : undefined}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 -mb-px border-b-2 text-sm font-extrabold whitespace-nowrap transition ${
+                active
+                  ? 'border-[var(--primary)] text-[var(--primary)]'
+                  : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              {t.label}
+              {t.badge ? (
+                <span className="min-w-5 px-1.5 rounded-full bg-[var(--warning)]/20 text-[var(--warning)] text-[11px] text-center">
+                  {t.badge}
+                </span>
+              ) : null}
+            </Link>
+          )
+        })}
+      </nav>
+
+      {tab === 'transactions' && <AdminPaymentsClient rows={rows} />}
+      {tab === 'refunds' && refundCases && (
+        <div className="space-y-4">
+          <p className="text-xs sm:text-sm text-[var(--text-muted)]">
+            Review buyer and seller refund requests, check their message history for fraud or scams,
+            and approve or decline refunds.
+          </p>
+          <AdminRefundsClient cases={refundCases} />
+        </div>
+      )}
+      {tab === 'analytics' && <PaymentMethodAnalytics rows={rows} />}
     </PortalShell>
   )
 }

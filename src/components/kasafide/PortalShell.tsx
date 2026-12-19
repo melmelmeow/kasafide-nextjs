@@ -175,10 +175,10 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
       sectionHeading: 'ADMIN NAVIGATION',
       primary: [
         { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', href: '/module/admin', icon: 'grid' },
+        { id: 'review', label: 'Review Queue', shortLabel: 'Review', href: '/module/admin/review', icon: 'shield' },
         { id: 'listings', label: 'Listings Management', shortLabel: 'Listings', href: '/module/admin/listings', icon: 'home' },
         { id: 'users', label: 'Users', shortLabel: 'Users', href: '/module/admin/users', icon: 'users' },
         { id: 'support', label: 'Live Support', shortLabel: 'Support', href: '/module/admin/support', icon: 'headset' },
-        { id: 'refunds', label: 'Refund Disputes', shortLabel: 'Refunds', href: '/module/admin/refunds', icon: 'wallet' },
         { id: 'payments', label: 'Payments', shortLabel: 'Pay', href: '/module/admin/payments', icon: 'wallet' },
         { id: 'reports', label: 'Reports', shortLabel: 'Reports', href: '/module/admin/reports', icon: 'flag' },
         { id: 'analytics', label: 'Analytics', shortLabel: 'Stats', href: '/module/admin/analytics', icon: 'chart' },

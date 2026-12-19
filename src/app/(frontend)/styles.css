@@ -360,3 +360,19 @@ html,
   background: rgb(var(--primary-rgb) / 0.6);
   background-clip: padding-box;
 }
+
+/* Chart series colours for payment methods (validated for colour-blind separation on both themes). */
+.kf-viz {
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+}
+:root[data-theme="light"] .kf-viz {
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+}

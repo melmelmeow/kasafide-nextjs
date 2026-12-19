@@ -7,7 +7,6 @@ import Link from 'next/link'
 import { Search, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { adminModerateUserAction } from '@/app/actions/kasafide'
-import { AdminVerificationReviewDrawer } from '@/components/kasafide/AdminVerificationReviewDrawer'
 import { VerificationStatusBadge } from '@/components/kasafide/VerificationBadge'
 import { withToast } from '@/lib/toast'
 
@@ -25,7 +24,6 @@ export function AdminUsersClient({ rows }: { rows: AdminUserRow[] }) {
   const [isPending, startTransition] = useTransition()
   const [roleFilter, setRoleFilter] = useState('')
   const [query, setQuery] = useState('')
-  const [reviewUser, setReviewUser] = useState<AdminUserRow | null>(null)
 
   const q = query.trim().toLowerCase()
   const shown = rows.filter(
@@ -122,13 +120,14 @@ export function AdminUsersClient({ rows }: { rows: AdminUserRow[] }) {
                 </td>
                 <td data-label="Actions" className="py-3.5 px-5">
                   <div className="flex flex-wrap gap-1.5 justify-end md:justify-start">
-                    <button
-                      type="button"
-                      onClick={() => setReviewUser(u)}
-                      className="px-3 py-1.5 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] text-xs font-extrabold cursor-pointer"
-                    >
-                      Split Review
-                    </button>
+                    {u.accountStatus === 'pending' && (
+                      <Link
+                        href={`/module/admin/review?item=id-${u.id}`}
+                        className="px-3 py-1.5 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] text-xs font-extrabold"
+                      >
+                        Review
+                      </Link>
+                    )}
                     <Link
                       href={`/module/admin/users/${u.id}`}
                       className="px-3 py-1.5 rounded-xl bg-[var(--surface-soft)] text-[var(--text)] text-xs font-bold"
@@ -162,48 +161,6 @@ export function AdminUsersClient({ rows }: { rows: AdminUserRow[] }) {
         </table>
       </div>
 
-      {reviewUser && (
-        <AdminVerificationReviewDrawer
-          open={Boolean(reviewUser)}
-          onOpenChange={(open) => {
-            if (!open) setReviewUser(null)
-          }}
-          title={reviewUser.fullName}
-          subtitle={`${reviewUser.email} · Role: ${reviewUser.role}`}
-          status={reviewUser.accountStatus}
-          ocrFields={[
-            { label: 'Full Name', value: reviewUser.fullName },
-            { label: 'Account Role', value: reviewUser.role },
-            { label: 'MOA Signed', value: reviewUser.moaSigned ? 'Yes' : 'No' },
-            { label: 'Email', value: reviewUser.email },
-          ]}
-          busy={isPending}
-          onApprove={() => {
-            startTransition(async () => {
-              await withToast(
-                adminModerateUserAction({
-                  targetUserId: reviewUser.id,
-                  accountStatus: 'verified',
-                }),
-              )
-              setReviewUser(null)
-              router.refresh()
-            })
-          }}
-          onReject={() => {
-            startTransition(async () => {
-              await withToast(
-                adminModerateUserAction({
-                  targetUserId: reviewUser.id,
-                  accountStatus: 'rejected',
-                }),
-              )
-              setReviewUser(null)
-              router.refresh()
-            })
-          }}
-        />
-      )}
     </div>
   )
 }

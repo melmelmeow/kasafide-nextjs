@@ -140,7 +140,7 @@ export default async function AdminDashboardPage() {
           <h2 className="font-extrabold text-base mb-4">Pending Actions</h2>
           <div className="space-y-3 text-sm">
             <Link
-              href="/module/admin/listings"
+              href="/module/admin/review"
               className="flex items-center justify-between p-4 rounded-2xl bg-[var(--surface-soft)] hover:border-[var(--primary)] border border-transparent transition"
             >
               <div>
@@ -155,11 +155,11 @@ export default async function AdminDashboardPage() {
             </Link>
 
             <Link
-              href="/module/admin/users"
+              href="/module/admin/review"
               className="flex items-center justify-between p-4 rounded-2xl bg-[var(--surface-soft)] hover:border-[var(--primary)] border border-transparent transition"
             >
               <div>
-                <div className="font-extrabold">Seller ID Verifications</div>
+                <div className="font-extrabold">ID Verifications</div>
                 <div className="text-xs text-[var(--text-muted)]">
                   Government ID + live camera selfie queue
                 </div>

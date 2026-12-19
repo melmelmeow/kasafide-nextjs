@@ -1,22 +1,15 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useMemo, useState } from 'react'
 import { buildVocabulary, didYouMean, smartMatch } from '@/components/kasafide/search/smartSearch'
 import { DidYouMean } from '@/components/kasafide/search/DidYouMean'
 import Link from 'next/link'
 import { Search, X } from 'lucide-react'
-import { useRouter } from 'next/navigation'
-import { adminModerateListingAction } from '@/app/actions/kasafide'
-import { AdminVerificationReviewDrawer } from '@/components/kasafide/AdminVerificationReviewDrawer'
 import { VerificationStatusBadge } from '@/components/kasafide/VerificationBadge'
 import type { ListingCardView } from '@/lib/kasafide-data'
-import { withToast } from '@/lib/toast'
 
 export function AdminListingsClient({ listings }: { listings: ListingCardView[] }) {
-  const router = useRouter()
-  const [isPending, startTransition] = useTransition()
   const [statusFilter, setStatusFilter] = useState('')
-  const [reviewListing, setReviewListing] = useState<ListingCardView | null>(null)
   const [query, setQuery] = useState('')
 
   const shown = listings.filter((l) => {
@@ -124,31 +117,13 @@ export function AdminListingsClient({ listings }: { listings: ListingCardView[] 
                 </td>
                 <td data-label="Moderation" className="py-3.5 px-5">
                   <div className="flex flex-wrap gap-1.5 justify-end md:justify-start">
-                    <button
-                      type="button"
-                      onClick={() => setReviewListing(l)}
-                      className="px-3 py-1.5 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] text-xs font-extrabold cursor-pointer"
-                    >
-                      Split Review
-                    </button>
-                    {l.status !== 'approved' && (
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => {
-                          startTransition(async () => {
-                            await withToast(adminModerateListingAction({
-                              listingId: l.id,
-                              status: 'approved',
-                              titleVerified: true,
-                            }))
-                            router.refresh()
-                          })
-                        }}
-                        className="px-3 py-1.5 rounded-xl bg-[var(--success)]/20 text-[var(--success)] text-xs font-extrabold cursor-pointer"
+                    {l.status === 'pending' && (
+                      <Link
+                        href={`/module/admin/review?item=listing-${l.id}`}
+                        className="px-3 py-1.5 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] text-xs font-extrabold"
                       >
-                        Approve
-                      </button>
+                        Review
+                      </Link>
                     )}
                     <Link
                       href={`/module/admin/listings/${l.id}`}
@@ -179,53 +154,6 @@ export function AdminListingsClient({ listings }: { listings: ListingCardView[] 
           </tbody>
         </table>
       </div>
-
-      {reviewListing && (
-        <AdminVerificationReviewDrawer
-          open={Boolean(reviewListing)}
-          onOpenChange={(open) => {
-            if (!open) setReviewListing(null)
-          }}
-          title={reviewListing.title}
-          subtitle={`Seller: ${reviewListing.sellerName} · Brgy. ${reviewListing.barangayName}`}
-          status={reviewListing.status === 'approved' ? 'verified' : reviewListing.status}
-          documentUrl={reviewListing.coverUrl}
-          ocrFields={[
-            { label: 'Ownership Doc', value: reviewListing.ownershipDocType.toUpperCase() },
-            { label: 'Barangay', value: reviewListing.barangayName },
-            { label: 'Price', value: `${reviewListing.priceFormatted}${reviewListing.periodLabel}` },
-            { label: 'Title Verified', value: reviewListing.titleVerified ? 'Yes' : 'Pending' },
-          ]}
-          busy={isPending}
-          onApprove={() => {
-            startTransition(async () => {
-              await withToast(
-                adminModerateListingAction({
-                  listingId: reviewListing.id,
-                  status: 'approved',
-                  titleVerified: true,
-                }),
-              )
-              setReviewListing(null)
-              router.refresh()
-            })
-          }}
-          onReject={(reason) => {
-            startTransition(async () => {
-              await withToast(
-                adminModerateListingAction({
-                  listingId: reviewListing.id,
-                  status: 'rejected',
-                  titleVerified: false,
-                  rejectionReason: reason,
-                }),
-              )
-              setReviewListing(null)
-              router.refresh()
-            })
-          }}
-        />
-      )}
     </div>
   )
 }
