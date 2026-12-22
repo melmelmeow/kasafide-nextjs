@@ -9,6 +9,8 @@ import { formatPeso } from '@/lib/format'
 import { withToast } from '@/lib/toast'
 import { BANKS, EWALLET_PROVIDERS, ewalletLogo } from '@/lib/payout-options'
 import { QrCodeImage } from '@/components/kasafide/QrCodeImage'
+import { PaymentExportBar, printReceipt } from '@/components/kasafide/PaymentExport'
+import Link from 'next/link'
 
 type Accounts = {
   ewalletProvider: string
@@ -27,11 +29,13 @@ type ListingOption = {
 
 export function SellerPaymentsClient({
   rows,
+  memberName,
   listings = [],
   accounts,
   canEditAccounts,
 }: {
   rows: PaymentRowView[]
+  memberName: string
   listings?: ListingOption[]
   accounts: Accounts
   canEditAccounts: boolean
@@ -83,6 +87,8 @@ export function SellerPaymentsClient({
               { id: 'refunds', label: 'Refunds', count: refunds.length },
             ]}
           />
+          <div className="flex flex-wrap gap-2">
+          <PaymentExportBar rows={rows} counterpartyLabel="Buyer / Tenant" memberName={memberName} filename="kasafide-collections.csv" />
           {tab !== 'refunds' && (
             <button
               type="button"
@@ -98,6 +104,7 @@ export function SellerPaymentsClient({
               )}
             </button>
           )}
+          </div>
         </div>
         {tab === 'refunds' && (
           <p className="text-xs text-[var(--text-muted)] mb-4 -mt-1">
@@ -129,6 +136,23 @@ export function SellerPaymentsClient({
                 </span>
               )}
               {r.status === 'refunded' && <span className="text-xs font-bold text-[var(--text-muted)]">Refunded to buyer</span>}
+              {r.status === 'confirmed' && (
+                <button
+                  type="button"
+                  onClick={() => printReceipt(r, r.counterpartyName, memberName)}
+                  className="px-3 py-1.5 rounded-xl border border-[var(--border)] text-xs font-bold hover:border-[var(--primary)] cursor-pointer"
+                >
+                  Receipt
+                </button>
+              )}
+              {r.counterpartyId && (
+                <Link
+                  href={`/module/seller/reports?with=${encodeURIComponent(`${r.counterpartyId}:${r.listingId ?? ''}`)}`}
+                  className="text-xs font-bold text-[var(--text-muted)] hover:text-[var(--danger)]"
+                >
+                  Complaint
+                </Link>
+              )}
             </div>
           )}
         />

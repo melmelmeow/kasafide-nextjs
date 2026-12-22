@@ -4,6 +4,7 @@ import { Plus_Jakarta_Sans } from "next/font/google"
 import Script from "next/script"
 import { SystemTheme } from "@/components/kasafide/SystemTheme"
 import { AnalyticsAndConsent } from "@/components/kasafide/AnalyticsAndConsent"
+import { LawsButton } from "@/components/kasafide/LawsButton"
 import { THEME_INIT_SCRIPT } from "@/lib/theme-script"
 import "./styles.css"
 
@@ -84,6 +85,7 @@ export default function RootLayout({
         </div>
         <SystemTheme />
         <AnalyticsAndConsent />
+        <LawsButton />
       </body>
     </html>
   )

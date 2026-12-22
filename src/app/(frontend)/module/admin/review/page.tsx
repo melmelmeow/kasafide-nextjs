@@ -141,6 +141,37 @@ export default async function AdminReviewQueuePage({
     }),
   )
 
+  // Possible duplicates: another listing with the same title number (and registry, when both are given).
+  const titleNumbers = [
+    ...new Set(
+      (listingsRes.docs as Listing[]).map((d) => (d.titleNumber || '').trim()).filter((t) => t.length >= 3),
+    ),
+  ]
+  const sameTitle = titleNumbers.length
+    ? ((
+        await payload
+          .find({
+            collection: 'listings',
+            user: rawUser,
+            overrideAccess: false,
+            where: { titleNumber: { in: titleNumbers } },
+            limit: 300,
+            depth: 0,
+          })
+          .catch(() => ({ docs: [] as Listing[] }))
+      ).docs as Listing[])
+    : []
+  const norm = (s?: string | null) => (s || '').trim().toLowerCase().replace(/\s+/g, ' ')
+  const duplicatesOf = (doc: Listing) =>
+    sameTitle
+      .filter(
+        (o) =>
+          String(o.id) !== String(doc.id) &&
+          norm(o.titleNumber) === norm(doc.titleNumber) &&
+          (!doc.registryOfDeeds || !o.registryOfDeeds || norm(o.registryOfDeeds) === norm(doc.registryOfDeeds)),
+      )
+      .map((o) => ({ id: String(o.id), title: o.title, status: o.status }))
+
   const listingItems: ReviewItem[] = await Promise.all(
     (listingsRes.docs as Listing[]).map(async (doc) => {
       const l = mapListingDoc(doc)
@@ -179,6 +210,8 @@ export default async function AdminReviewQueuePage({
         sellerName: seller?.fullName || l.sellerName || 'Unknown seller',
         sellerHref: seller ? `/module/admin/users/${seller.id}` : '',
         sellerStatus: seller?.accountStatus ?? '',
+        titleNumber: doc.titleNumber || '',
+        duplicates: duplicatesOf(doc),
       }
     }),
   )
@@ -213,7 +246,7 @@ export default async function AdminReviewQueuePage({
         </div>
       </div>
 
-      <ReviewQueueClient items={[...idItems, ...listingItems]} initialKey={initialKey} />
+      <ReviewQueueClient items={[...idItems, ...listingItems]} initialKey={initialKey} viewerName={user.fullName} />
     </PortalShell>
   )
 }

@@ -11,6 +11,7 @@
 import { cookies } from 'next/headers'
 import { appAuth } from '@/lib/app-auth'
 import { getPayloadClient } from '@/lib/payload'
+import { recordAudit } from '@/lib/audit'
 import { ownsPath } from '@/lib/storage'
 import { MOBILE_EWALLETS } from '@/lib/payout-options'
 import { createCheckoutSession, createQrPhPaymentIntent, createRedirectPaymentIntent } from '@/lib/paymongo'
@@ -118,6 +119,8 @@ export async function savePayoutAccountsAction(input: {
       ...bank,
     },
   })
+  await recordAudit(user, 'Updated payout accounts', 'E-wallet / bank details changed')
+
   return { ok: true, message: 'Payout settings saved. Buyers will see them when they pay your requests.' }
 }
 

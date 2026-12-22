@@ -38,6 +38,7 @@ import {
 } from 'lucide-react'
 import type { ListingCardView } from '@/lib/kasafide-data'
 import { TrustBadge } from './VerificationBadge'
+import { VerifiedDocs } from './VerifiedDocs'
 import { GlassButton } from './GlassButton'
 import { getBarangayLatLng } from './GooglePropertyMap'
 import { Toaster } from './Toaster'
@@ -363,6 +364,7 @@ export function ListingDetailClient({
                 {photos.length} {photos.length === 1 ? 'photo' : 'photos'}
               </span>
             </div>
+            <VerifiedDocs lastVerifiedAt={listing.lastVerifiedAt} approvedDocTypes={listing.approvedDocTypes} size="md" />
           </div>
 
           {/* Title, Price & Location */}

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { decidePaymentAction } from '@/app/actions/kasafide'
 import { formatPeso } from '@/lib/format'
 import { withToast } from '@/lib/toast'
+import { PaymentExportBar, printReceipt } from '@/components/kasafide/PaymentExport'
 
 export type PaymentRowView = {
   id: string
@@ -22,6 +23,11 @@ export type PaymentRowView = {
   payerReference?: string
   /** Short-lived link to the receipt screenshot, when one was attached. */
   proofUrl?: string | null
+  counterpartyId?: string
+  listingId?: string
+  receiptNumber?: string
+  receiptDate?: string | null
+  confirmedAt?: string | null
 }
 
 /** A seller's payment request in Messages that this buyer has not paid yet. */
@@ -43,6 +49,7 @@ export const METHOD_LABEL: Record<string, string> = {
   maya: 'Maya',
   ewallet: 'E-Wallet',
   bank_transfer: 'Bank Transfer',
+  cash: 'Cash',
 }
 export const TYPE_LABEL: Record<string, string> = {
   rent: 'Monthly Rent',
@@ -110,9 +117,11 @@ function fmtDate(d: string) {
 export function BuyerPaymentsClient({
   rows,
   openRequests,
+  memberName,
 }: {
   rows: PaymentRowView[]
   openRequests: OpenRequestView[]
+  memberName: string
 }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -124,6 +133,7 @@ export function BuyerPaymentsClient({
 
   return (
     <>
+      <div className="flex flex-wrap items-start justify-between gap-3">
       <Tabs
         value={tab}
         onChange={setTab}
@@ -133,6 +143,14 @@ export function BuyerPaymentsClient({
           { id: 'history', label: 'Purchase History', count: history.length },
         ]}
       />
+        <PaymentExportBar rows={rows} counterpartyLabel="Seller" memberName={memberName} filename="kasafide-my-payments.csv" />
+      </div>
+      {tab === 'progress' && inProgress.length > 0 && (
+        <p className="text-xs text-[var(--text-muted)] mb-4 -mt-1">
+          The seller has 48 hours to confirm a payment. If they don&apos;t, or they don&apos;t deliver what you paid for,{' '}
+          <Link href="/module/buyer/reports" className="font-bold text-[var(--primary)] underline">file a complaint</Link>.
+        </p>
+      )}
 
       {tab === 'topay' && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -176,8 +194,18 @@ export function BuyerPaymentsClient({
               ? 'No payments waiting for a seller right now.'
               : 'No finished payments yet. Confirmed, rejected and refunded payments are kept here.'
           }
-          action={(r) =>
-            r.status === 'confirmed' && r.paymentType === 'security_deposit' ? (
+          action={(r) => (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {r.status === 'confirmed' && (
+                <button
+                  type="button"
+                  onClick={() => printReceipt(r, memberName, r.counterpartyName)}
+                  className="px-3 py-1.5 rounded-xl border border-[var(--border)] text-xs font-bold hover:border-[var(--primary)] cursor-pointer"
+                >
+                  Receipt
+                </button>
+              )}
+              {r.status === 'confirmed' && r.paymentType === 'security_deposit' && (
               <button
                 type="button"
                 disabled={isPending}
@@ -191,8 +219,17 @@ export function BuyerPaymentsClient({
               >
                 Request Refund
               </button>
-            ) : null
-          }
+              )}
+              {r.counterpartyId && (
+                <Link
+                  href={`/module/buyer/reports?with=${encodeURIComponent(`${r.counterpartyId}:${r.listingId ?? ''}`)}`}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold text-[var(--text-muted)] hover:text-[var(--danger)]"
+                >
+                  Complaint
+                </Link>
+              )}
+            </div>
+          )}
         />
       )}
     </>

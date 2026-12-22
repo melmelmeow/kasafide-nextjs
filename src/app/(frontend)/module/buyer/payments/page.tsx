@@ -58,6 +58,11 @@ export default async function BuyerPaymentsPage() {
         createdAt: p.createdAt,
         payerReference: p.payerReference || '',
         proofUrl: p.proofPath ? await signedUrl(p.proofPath) : null,
+        counterpartyId: idOf(p.payee),
+        listingId: listing ? String(listing.id) : '',
+        receiptNumber: p.receiptNumber || '',
+        receiptDate: p.receiptDate || null,
+        confirmedAt: p.sellerConfirmedAt || null,
       }
     }),
   )
@@ -105,7 +110,7 @@ export default async function BuyerPaymentsPage() {
           <div className="text-xl font-black text-[var(--primary)]">{formatPeso(confirmedTotal)}</div>
         </div>
       </div>
-      <BuyerPaymentsClient rows={rows} openRequests={openRequests} />
+      <BuyerPaymentsClient rows={rows} openRequests={openRequests} memberName={user.fullName} />
     </PortalShell>
   )
 }

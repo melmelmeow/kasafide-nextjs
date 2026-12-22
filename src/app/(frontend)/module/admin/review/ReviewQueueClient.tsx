@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation'
 import {
   ArrowLeft,
   CheckCircle2,
+  AlertTriangle,
+  Eye,
   ExternalLink,
   FileText,
   Home,
@@ -16,6 +18,7 @@ import {
   ZoomOut,
 } from 'lucide-react'
 import { adminModerateListingAction, adminModerateUserAction } from '@/app/actions/kasafide'
+import { logSensitiveViewAction } from '@/app/actions/audit'
 import { RejectReasonDialog } from '@/components/kasafide/RejectReasonDialog'
 import { toast } from '@/lib/toast'
 
@@ -60,6 +63,9 @@ export type ListingReviewItem = Base & {
   sellerName: string
   sellerHref: string
   sellerStatus: string
+  titleNumber: string
+  /** Other listings with the same title number (and registry of deeds). */
+  duplicates: Array<{ id: string; title: string; status: string }>
 }
 
 export type ReviewItem = IdReviewItem | ListingReviewItem
@@ -109,7 +115,15 @@ function waitingLabel(iso: string): string {
   return `${Math.round(hours / 24)}d`
 }
 
-export function ReviewQueueClient({ items, initialKey }: { items: ReviewItem[]; initialKey?: string }) {
+export function ReviewQueueClient({
+  items,
+  initialKey,
+  viewerName,
+}: {
+  items: ReviewItem[]
+  initialKey?: string
+  viewerName: string
+}) {
   const router = useRouter()
   const [filter, setFilter] = useState<Filter>('all')
   const [done, setDone] = useState<Set<string>>(() => new Set())
@@ -253,6 +267,7 @@ export function ReviewQueueClient({ items, initialKey }: { items: ReviewItem[]; 
             total={shown.length}
             onBack={() => setMobilePanel(false)}
             onDecided={onDecided}
+            viewerName={viewerName}
           />
         ) : (
           <div className="rounded-3xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-12 text-center">
@@ -274,13 +289,18 @@ function ReviewPanel({
   total,
   onBack,
   onDecided,
+  viewerName,
 }: {
   item: ReviewItem
   position: number
   total: number
   onBack: () => void
   onDecided: (key: string) => void
+  viewerName: string
 }) {
+  const watermark = `Kasafide review only · ${viewerName} · ${new Date().toLocaleDateString('en-PH')}`
+  const logView = (label: string) =>
+    void logSensitiveViewAction({ kind: item.kind, targetId: item.targetId, subject: item.title, label }).catch(() => null)
   const [isPending, startTransition] = useTransition()
   const checks = item.kind === 'id' ? ID_CHECKS : LISTING_CHECKS
   const [ticked, setTicked] = useState<boolean[]>(() => checks.map(() => false))
@@ -353,12 +373,30 @@ function ReviewPanel({
         <div className="p-5 space-y-4 xl:border-r border-[var(--border)] bg-[var(--bg)]/40">
           {item.kind === 'id' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <DocumentPane label="Government ID" url={item.idUrl} />
-              <DocumentPane label="Live selfie" url={item.selfieUrl} />
+              <DocumentPane label="Government ID" url={item.idUrl} sensitive watermark={watermark} onReveal={logView} />
+              <DocumentPane label="Live selfie" url={item.selfieUrl} sensitive watermark={watermark} onReveal={logView} />
             </div>
           ) : (
             <>
-              <DocumentPane label={item.docLabel} url={item.docUrl} isPdf={item.docIsPdf} tall />
+              {item.duplicates.length > 0 && (
+                <div role="alert" className="rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-4 text-sm">
+                  <p className="flex items-center gap-1.5 font-extrabold text-[var(--danger)]">
+                    <AlertTriangle className="w-4 h-4" aria-hidden="true" /> Possible duplicate: title no. {item.titleNumber} is on{' '}
+                    {item.duplicates.length} other listing{item.duplicates.length === 1 ? '' : 's'}
+                  </p>
+                  <ul className="mt-1.5 space-y-0.5 text-xs">
+                    {item.duplicates.map((d) => (
+                      <li key={d.id}>
+                        <Link href={`/module/admin/listings/${d.id}`} className="font-bold text-[var(--text)] hover:underline">
+                          {d.title}
+                        </Link>{' '}
+                        <span className="text-[var(--text-muted)]">({d.status})</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <DocumentPane label={item.docLabel} url={item.docUrl} isPdf={item.docIsPdf} tall sensitive watermark={watermark} onReveal={logView} />
               <div>
                 <p className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--text-muted)] mb-2">
                   Photos ({item.photos.length})
@@ -533,12 +571,20 @@ function DocumentPane({
   url,
   isPdf = false,
   tall = false,
+  sensitive = false,
+  watermark,
+  onReveal,
 }: {
   label: string
   url: string | null
   isPdf?: boolean
   tall?: boolean
+  /** Blurred until the reviewer chooses to reveal it; each reveal is written to the audit trail. */
+  sensitive?: boolean
+  watermark?: string
+  onReveal?: (label: string) => void
 }) {
+  const [revealed, setRevealed] = useState(!sensitive)
   const [zoom, setZoom] = useState(1)
   const [rotation, setRotation] = useState(0)
   const btn =
@@ -552,7 +598,7 @@ function DocumentPane({
           <FileText className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
           {label}
         </span>
-        {url && (
+        {url && revealed && (
           <span className="flex items-center gap-1">
             {!isPdf && (
               <>
@@ -577,7 +623,33 @@ function DocumentPane({
           </span>
         )}
       </figcaption>
-      <div className={`${height} overflow-auto flex items-center justify-center bg-[var(--surface-soft)]`}>
+      <div className={`${height} relative overflow-auto flex items-center justify-center bg-[var(--surface-soft)]`}>
+        {url && !revealed && (
+          <button
+            type="button"
+            onClick={() => {
+              setRevealed(true)
+              onReveal?.(label)
+            }}
+            className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 bg-[var(--surface-soft)]/60 backdrop-blur-xl text-xs font-extrabold text-[var(--text)] cursor-pointer"
+          >
+            <Eye className="w-5 h-5 text-[var(--primary)]" aria-hidden="true" />
+            Click to reveal {label.toLowerCase()}
+            <span className="font-semibold text-[var(--text-muted)]">Hidden for privacy. Each view is logged.</span>
+          </button>
+        )}
+        {url && revealed && watermark && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10 flex flex-wrap content-center justify-center gap-x-10 gap-y-14 overflow-hidden -rotate-[20deg] scale-150 select-none"
+          >
+            {Array.from({ length: 12 }, (_, i) => (
+              <span key={i} className="text-[11px] font-black uppercase tracking-wider text-[var(--text)] opacity-15 whitespace-nowrap">
+                {watermark}
+              </span>
+            ))}
+          </div>
+        )}
         {!url ? (
           <p className="text-xs text-[var(--text-muted)] p-6 text-center">No {label.toLowerCase()} uploaded.</p>
         ) : isPdf ? (

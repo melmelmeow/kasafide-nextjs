@@ -7,6 +7,8 @@ import { SellerPaymentsClient } from './SellerPaymentsClient'
 import type { PaymentRowView } from '../../buyer/payments/BuyerPaymentsClient'
 import type { Listing, Payment, User } from '@/payload-types'
 
+const idOf = (v: unknown) => String(typeof v === 'object' && v !== null ? (v as { id: unknown }).id : v)
+
 export default async function SellerPaymentsPage() {
   const { rawUser, user, notifications, unreadMessageCount } = await requirePortalUser([
     'seller',
@@ -59,6 +61,11 @@ export default async function SellerPaymentsPage() {
         createdAt: p.createdAt,
         payerReference: p.payerReference || '',
         proofUrl: p.proofPath ? await signedUrl(p.proofPath) : null,
+        counterpartyId: idOf(p.payer),
+        listingId: listing ? String(listing.id) : '',
+        receiptNumber: p.receiptNumber || '',
+        receiptDate: p.receiptDate || null,
+        confirmedAt: p.sellerConfirmedAt || null,
       }
     }),
   )
@@ -87,6 +94,7 @@ export default async function SellerPaymentsPage() {
       </div>
       <SellerPaymentsClient
         rows={rows}
+        memberName={user.fullName}
         listings={sellerListings}
         accounts={{
           ewalletProvider: user.ewalletProvider,

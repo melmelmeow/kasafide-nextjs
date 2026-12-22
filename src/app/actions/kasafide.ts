@@ -10,6 +10,7 @@ import { validatePasswordStrength } from '@/lib/password'
 import { isVerifiedMember } from '@/lib/verified-member'
 import { validateListingPrice } from '@/lib/listing-price'
 import { platformFeeFor, sellerNetFor } from '@/lib/platform-fee'
+import { recordAudit } from '@/lib/audit'
 
 // Payload IDs in this schema are numeric; normalize any string form to number at the boundary.
 const STAFF_ROLES = ['admin', 'superadmin', 'super_duper_admin']
@@ -320,6 +321,8 @@ export async function submitPaymentAction(input: {
     },
   })
 
+  await recordAudit(user, 'Submitted payment', `KF-${prefix}-${suffix} · ${input.method} ${input.paymentType} ₱${computedAmount} · ${listing.title}`)
+
   return {
     ok: true,
     message: 'Payment recorded. Kasafide will verify it once the payment is confirmed.',
@@ -386,6 +389,8 @@ export async function submitCashPaymentAction(input: {
     },
   })
 
+  await recordAudit(user, 'Submitted cash payment', `${input.paymentType} ₱${computedAmount} · ${listing.title}`)
+
   return {
     ok: true,
     message: 'Cash payment proof submitted! Waiting for the seller to confirm and issue a receipt.',
@@ -443,6 +448,8 @@ export async function confirmCashPaymentAction(input: {
     },
   })
 
+  await recordAudit(user, input.decision === 'confirmed' ? 'Confirmed cash payment' : 'Rejected cash payment', `${payment.referenceCode}${input.decision === 'confirmed' ? ` · receipt ${receiptNumber}` : ''}`, input.decision === 'confirmed' ? 'success' : 'warning')
+
   return {
     ok: true,
     message:
@@ -478,6 +485,8 @@ export async function decidePaymentAction(input: {
     overrideAccess: false,
     data: { status: input.decision },
   })
+
+  await recordAudit(user, input.decision === 'refund_requested' ? 'Requested refund' : `Payment marked ${input.decision}`, `Payment #${input.paymentId}`)
 
   return { ok: true, message: `Payment updated to ${input.decision.replace('_', ' ')}.` }
 }
@@ -603,6 +612,8 @@ export async function processRefundInThreadAction(input: {
           : `❌ Refund request declined${refundNote ? `: ${refundNote}` : '.'}`,
     },
   })
+
+  await recordAudit(user, input.decision === 'refunded' ? 'Approved refund' : 'Declined refund', `${payment.referenceCode}${refundNote ? ` · ${refundNote}` : ''}`, input.decision === 'refunded' ? 'success' : 'warning')
 
   return {
     ok: true,
@@ -810,6 +821,8 @@ export async function adminDecideRefundAction(input: {
       ),
   ).catch(() => null)
 
+  await recordAudit(user, input.decision === 'refunded' ? 'Approved refund' : 'Declined refund', `${payment.referenceCode} · ${amountLabel}${input.note ? ` · ${input.note.trim()}` : ''}`, input.decision === 'refunded' ? 'success' : 'warning')
+
   return {
     ok: true,
     message:
@@ -908,6 +921,8 @@ export async function adminReleasePaymentAction(input: {
       }),
     ),
   ).catch(() => null)
+
+  await recordAudit(user, 'Released payment to seller', `${payment.referenceCode} · net ₱${net} · fee ₱${fee} · payout ref ${input.payoutReference}`)
 
   return { ok: true, message: `Released ₱${net.toLocaleString('en-PH')} to seller; ₱${fee.toLocaleString('en-PH')} platform fee retained.` }
 }
@@ -1989,6 +2004,8 @@ export async function adminResolveReportAction(input: {
       resolutionNotes: input.resolutionNotes?.trim() || '',
     },
   })
+  await recordAudit(user, `Listing report ${input.status}`, `Report #${input.reportId}${input.resolutionNotes?.trim() ? ` · ${input.resolutionNotes.trim()}` : ''}`)
+
   return { ok: true, message: `Report marked as ${input.status}.` }
 }
 

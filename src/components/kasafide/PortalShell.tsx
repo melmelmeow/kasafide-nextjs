@@ -161,6 +161,7 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
       secondary: [
         { label: 'Viewing Requests', href: '/module/seller/viewing-requests' },
         { label: 'Memorandum of Agreement (MOA)', href: '/module/seller/moa' },
+        { label: 'Reports & Complaints', href: '/module/seller/reports' },
         { label: 'Identity Verification', href: '/module/seller/verification' },
         { label: 'Notifications', href: '/module/seller/notifications' },
         { label: 'Profile & Settings', href: '/module/seller/settings' },
@@ -226,6 +227,7 @@ function getRoleNavigation(role: PortalUserSummary['role']): {
     secondary: [
       { label: 'Become a Seller', href: '/module/buyer/become-seller' },
       { label: 'Identity Verification', href: '/module/buyer/verification' },
+      { label: 'Reports & Complaints', href: '/module/buyer/reports' },
       { label: 'Notifications', href: '/module/buyer/notifications' },
       { label: 'Profile & Settings', href: '/module/buyer/settings' },
       { label: 'Help & Meowrie Assistant', href: '/module/buyer/help' },

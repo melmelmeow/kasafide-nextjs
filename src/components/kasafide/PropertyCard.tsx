@@ -11,6 +11,7 @@ import type { ListingCardView } from '@/lib/kasafide-data'
 import { TrustBadge } from './VerificationBadge'
 import { FALLBACK_IMAGE } from './imageFallback'
 import { LockedLocation } from './LockedLocation'
+import { VerifiedDocs } from './VerifiedDocs'
 
 export function PropertyCard({
   property,
@@ -159,6 +160,10 @@ export function PropertyCard({
               {property.barangayName}, {property.city}
             </span>
           )}
+        </div>
+
+        <div className="-mt-1.5 mb-3.5">
+          <VerifiedDocs lastVerifiedAt={property.lastVerifiedAt} approvedDocTypes={property.approvedDocTypes} />
         </div>
 
         {/* Slots: only for listings with more than one unit (apartments, boarding houses) */}
