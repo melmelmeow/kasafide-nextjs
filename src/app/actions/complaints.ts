@@ -39,7 +39,7 @@ export async function fileComplaintAction(input: {
     return { ok: false, error: 'Choose who the complaint is about.' }
   }
 
-  // Only someone you actually dealt with: a payment between the two of you.
+  // Only someone you actually dealt with: a payment between the two of   you.
   const payload = await getPayloadClient()
   const dealt = await payload
     .find({
@@ -122,4 +122,47 @@ export async function decideComplaintAction(input: {
   const label = input.status === 'investigating' ? 'Complaint under review' : input.status === 'resolved' ? 'Resolved complaint' : 'Dismissed complaint'
   await recordAudit(user, label, `${categoryLabel(existing.category)}: ${existing.subject}${notes ? ' – ' + notes : ''}`, input.status === 'dismissed' ? 'warning' : 'success')
   return { ok: true, message: input.status === 'investigating' ? 'Marked under review.' : 'Decision recorded.' }
+}
+
+/** The person complained about answers once; the collection hook enforces the 48 hours. */
+export async function respondToComplaintAction(input: {
+  complaintId: string
+  response: string
+}): Promise<ActionResult> {
+  const user = await appAuth.getCurrentUser()
+  if (!user) return { ok: false, error: 'Please sign in first.' }
+
+  const text = String(input.response || '').trim()
+  if (text.length < 10 || text.length > 2000) {
+    return { ok: false, error: 'Your answer must be 10 to 2,000 characters.' }
+  }
+
+  const payload = await getPayloadClient()
+  const existing = (await payload
+    .findByID({ collection: 'complaints', id: input.complaintId, user, overrideAccess: false, depth: 0 })
+    .catch(() => null)) as Complaint | null
+  if (!existing) return { ok: false, error: 'Complaint not found.' }
+  if (idOf(existing.againstUser) !== String(user.id)) {
+    return { ok: false, error: 'Only the person named in this complaint can respond.' }
+  }
+  if (existing.respondedAt) return { ok: false, error: 'You already responded to this complaint.' }
+  if (existing.status === 'resolved' || existing.status === 'dismissed') {
+    return { ok: false, error: 'This complaint has already been decided.' }
+  }
+
+  try {
+    await payload.update({
+      collection: 'complaints',
+      id: input.complaintId,
+      user,
+      overrideAccess: false,
+      depth: 0,
+      data: { response: text },
+    })
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'Could not send your answer.' }
+  }
+
+  await recordAudit(user, 'Responded to complaint', `${categoryLabel(existing.category)}: ${existing.subject}`)
+  return { ok: true, message: 'Your answer was sent to the Kasafide admins.' }
 }

@@ -939,6 +939,8 @@ export interface Complaint {
   status: 'open' | 'investigating' | 'resolved' | 'dismissed';
   resolutionNotes?: string | null;
   resolvedAt?: string | null;
+  response?: string | null;
+  respondedAt?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -1696,6 +1698,8 @@ export interface ComplaintsSelect<T extends boolean = true> {
   status?: T;
   resolutionNotes?: T;
   resolvedAt?: T;
+  response?: T;
+  respondedAt?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

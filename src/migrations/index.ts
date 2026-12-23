@@ -11,6 +11,7 @@ import * as migration_20261212_075619_preferences_db from './20261212_075619_pre
 import * as migration_20261212_100842_email_verified_and_dob from './20261212_100842_email_verified_and_dob';
 import * as migration_20261216_195500_trust_safety_rls_and_constraints from './20261216_195500_trust_safety_rls_and_constraints';
 import * as migration_20261219_222500_backend_batch_all from './20261219_222500_backend_batch_all';
+import * as migration_20261223_170000_complaint_response from './20261223_170000_complaint_response';
 
 export const migrations = [
   {
@@ -77,5 +78,10 @@ export const migrations = [
     up: migration_20261219_222500_backend_batch_all.up,
     down: migration_20261219_222500_backend_batch_all.down,
     name: '20261219_222500_backend_batch_all',
+  },
+  {
+    up: migration_20261223_170000_complaint_response.up,
+    down: migration_20261223_170000_complaint_response.down,
+    name: '20261223_170000_complaint_response',
   },
 ];
